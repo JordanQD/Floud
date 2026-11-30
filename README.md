@@ -1,30 +1,51 @@
 # Floud
 
-Floud 是应用仓库。Phase 2.5 中 `src/Floud.Core` 保留应用的账户资料路径与 SDK 接入点，通过 NuGet 使用 **Skykeep.Windows.SDK 0.1.46**。
+Your iCloud, fluently on Windows.
 
-## 本地构建
+Floud Notes 和 Floud Reminders 是两个独立的 WinUI 3 应用。两个应用共用 Fluent 主题和 Skykeep 基础设施。Notes 提供三栏界面，Reminders 提供双栏界面。两个应用均有显式启用的示例预览。
 
-工作区内的两个目录各自有独立 Git 元数据。
+## 本地构建和启动
 
-```text
-Floud/
-├── Floud.App/              Floud 应用仓库
-└── iCloud-Windows-SDK/     SDK 源码与打包仓库
-```
+需要 Windows 11 x64、.NET 10 SDK、Windows App Runtime 2.7.0，以及用于部署开发包的 WinApp CLI 0.8.0 或兼容版本。开发包部署使用 Windows Developer Mode。
 
-从 Floud.App 目录运行以下命令。
+连接 iCloud 还需要 Visual C++ v14 x64 运行库。Skykeep 的原生引擎依赖其中的 `VCRUNTIME140.dll`。在干净的 Windows 上先安装微软提供的运行库，再启动 Floud。 [Microsoft 下载说明](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist/)
 
-```powershell
-& ../iCloud-Windows-SDK/eng/Pack-And-Test.ps1
-dotnet build ./Floud.sln -c Release
-```
+应用通过 `Floud.Core` 精确依赖 `Skykeep.Windows.SDK` **0.1.46**。`NuGet.Config` 将 `SkykeepSdk` 源指向同级 SDK 仓库中的 `artifacts/nuget`。单独检出应用时，将该源指向含有 `Skykeep.Windows.SDK.0.1.46.nupkg` 的目录。可从 SDK 的 **Pack .NET SDK** 工作流获取 `skykeep-windows-sdk-nuget` 产物。NuGet 包已提供 Windows x64 原生引擎。 [SDK 仓库](https://github.com/JordanQD/iCloud-Windows-SDK) · [打包工作流](https://github.com/JordanQD/iCloud-Windows-SDK/actions/workflows/pack-dotnet-sdk.yml)
 
-`NuGet.Config` 默认从相邻 SDK 仓库的 `artifacts/nuget` 恢复固定包版本。单独检出应用时，可从 SDK 的 **Pack .NET SDK** 工作流下载 `skykeep-windows-sdk-nuget` 产物，解压后将命名源 `SkykeepSdk` 指向该目录。后台二进制和生成源随 NuGet 提供。 [SDK 仓库](https://github.com/JordanQD/iCloud-Windows-SDK) · [打包工作流](https://github.com/JordanQD/iCloud-Windows-SDK/actions/workflows/pack-dotnet-sdk.yml)
-
-`FloudProfile.CreateClient()` 使用 Phase 2 相同的 `%LOCALAPPDATA%\Floud\Skykeep` 路径，以复用本机可能已有的会话与资料库。当需要复测这个应用资料目录时，可在本机交互运行 SDK 控制台。
+在 `Floud.App` 中执行整套 Solution 构建。
 
 ```powershell
-dotnet run --project ../iCloud-Windows-SDK/tools/Skykeep.Console -c Release -- --state-directory "$env:LOCALAPPDATA\Floud\Skykeep"
+dotnet build ./Floud.sln -c Release -p:Platform=x64
 ```
 
-未来的 Notes、Reminders、UI 与 Host 项目可分别置于 `src/Floud.Notes`、`src/Floud.Reminders`、`src/Floud.UI` 和 `src/Floud.Host`。
+也可以单独构建任一应用。
+
+```powershell
+dotnet build ./src/Floud.Notes/Floud.Notes.csproj -c Release -p:Platform=x64
+dotnet build ./src/Floud.Reminders/Floud.Reminders.csproj -c Release -p:Platform=x64
+```
+
+按需运行以下任一命令，注册并启动对应的开发包。
+
+```powershell
+winapp run ./src/Floud.Notes -c Release --arch x64 --devtools off --detach
+winapp run ./src/Floud.Reminders -c Release --arch x64 --devtools off --detach
+```
+
+## 应用界面预览
+
+从应用仓库启动带隔离示例数据的界面预览。
+
+```powershell
+winapp run ./src/Floud.Notes -c Release --arch x64 --devtools off --detach -- --preview
+winapp run ./src/Floud.Reminders -c Release --arch x64 --devtools off --detach -- --preview
+```
+
+Notes 预览支持浏览、搜索和编辑示例备忘录。Reminders 预览支持智能列表、搜索、快速添加、完成和详情编辑。预览更改只保留在当前窗口内，重新启动即复原。
+
+普通启动会尝试恢复已保存的会话。首次连接时，从 Notes 或 Reminders 打开共享的 **Floud · iCloud** 引导窗口。引导已打开时，再启动任一应用会激活同一个窗口，登录完成后进入首先打开的应用。当前 SDK 一次只能由一个应用连接共享资料。要切换应用，可以关闭已连接的窗口，然后在另一端重试，登录会话会保留。
+
+- [开发路线图](docs/ROADMAP.md)
+- [应用架构](docs/ARCHITECTURE.md)
+- [开发约束](AGENTS.md)
+- [SDK 交付核查与接口需求](docs/SDK-REQUIREMENTS.md)

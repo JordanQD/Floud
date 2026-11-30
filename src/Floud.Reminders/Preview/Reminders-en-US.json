@@ -1,0 +1,96 @@
+{
+  "lists": [
+    {
+      "id": "personal",
+      "name": "Personal",
+      "colorIndex": 0
+    },
+    {
+      "id": "work",
+      "name": "Work",
+      "colorIndex": 2
+    },
+    {
+      "id": "errands",
+      "name": "Errands",
+      "colorIndex": 1
+    },
+    {
+      "id": "reading",
+      "name": "Reading",
+      "colorIndex": 3
+    }
+  ],
+  "reminders": [
+    {
+      "listId": "work",
+      "title": "Review the workshop outline",
+      "notes": "Check that every topic has an owner.",
+      "dayOffset": 0,
+      "hour": 10,
+      "priority": 3,
+      "isFlagged": true,
+      "isCompleted": false
+    },
+    {
+      "listId": "personal",
+      "title": "Return the library books",
+      "notes": "Bring the two books from the entryway.",
+      "dayOffset": 0,
+      "hour": null,
+      "priority": 0,
+      "isFlagged": false,
+      "isCompleted": false
+    },
+    {
+      "listId": "errands",
+      "title": "Pick up a repair kit",
+      "notes": "Ask the shop about replacement parts.",
+      "dayOffset": 1,
+      "hour": 16,
+      "priority": 1,
+      "isFlagged": false,
+      "isCompleted": false
+    },
+    {
+      "listId": "work",
+      "title": "Send the project summary",
+      "notes": "Include the decisions from the last review.",
+      "dayOffset": 2,
+      "hour": 14,
+      "priority": 2,
+      "isFlagged": true,
+      "isCompleted": false
+    },
+    {
+      "listId": "personal",
+      "title": "Sort the weekend photos",
+      "notes": "",
+      "dayOffset": null,
+      "hour": null,
+      "priority": 0,
+      "isFlagged": false,
+      "isCompleted": false
+    },
+    {
+      "listId": "work",
+      "title": "Confirm the meeting room",
+      "notes": "The booking has been confirmed.",
+      "dayOffset": -1,
+      "hour": null,
+      "priority": 0,
+      "isFlagged": false,
+      "isCompleted": true
+    },
+    {
+      "listId": "errands",
+      "title": "Buy mailing supplies",
+      "notes": "",
+      "dayOffset": -2,
+      "hour": null,
+      "priority": 1,
+      "isFlagged": false,
+      "isCompleted": true
+    }
+  ]
+}

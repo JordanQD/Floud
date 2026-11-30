@@ -1,0 +1,96 @@
+{
+  "lists": [
+    {
+      "id": "personal",
+      "name": "个人",
+      "colorIndex": 0
+    },
+    {
+      "id": "work",
+      "name": "工作",
+      "colorIndex": 2
+    },
+    {
+      "id": "errands",
+      "name": "出门杂事",
+      "colorIndex": 1
+    },
+    {
+      "id": "reading",
+      "name": "阅读",
+      "colorIndex": 3
+    }
+  ],
+  "reminders": [
+    {
+      "listId": "work",
+      "title": "核对工作坊大纲",
+      "notes": "确认每个议题都有负责人。",
+      "dayOffset": 0,
+      "hour": 10,
+      "priority": 3,
+      "isFlagged": true,
+      "isCompleted": false
+    },
+    {
+      "listId": "personal",
+      "title": "归还图书馆借书",
+      "notes": "带上放在玄关的两本书。",
+      "dayOffset": 0,
+      "hour": null,
+      "priority": 0,
+      "isFlagged": false,
+      "isCompleted": false
+    },
+    {
+      "listId": "errands",
+      "title": "取维修工具包",
+      "notes": "顺便问一下替换零件。",
+      "dayOffset": 1,
+      "hour": 16,
+      "priority": 1,
+      "isFlagged": false,
+      "isCompleted": false
+    },
+    {
+      "listId": "work",
+      "title": "发送项目摘要",
+      "notes": "附上上次评审的决定。",
+      "dayOffset": 2,
+      "hour": 14,
+      "priority": 2,
+      "isFlagged": true,
+      "isCompleted": false
+    },
+    {
+      "listId": "personal",
+      "title": "整理周末照片",
+      "notes": "",
+      "dayOffset": null,
+      "hour": null,
+      "priority": 0,
+      "isFlagged": false,
+      "isCompleted": false
+    },
+    {
+      "listId": "work",
+      "title": "确认会议室",
+      "notes": "预订已确认。",
+      "dayOffset": -1,
+      "hour": null,
+      "priority": 0,
+      "isFlagged": false,
+      "isCompleted": true
+    },
+    {
+      "listId": "errands",
+      "title": "购买邮寄用品",
+      "notes": "",
+      "dayOffset": -2,
+      "hour": null,
+      "priority": 1,
+      "isFlagged": false,
+      "isCompleted": true
+    }
+  ]
+}

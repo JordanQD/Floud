@@ -1,0 +1,68 @@
+<UserControl
+    x:Class="Floud.UI.CloudAccountPanel"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Floud.UI">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <Grid MinHeight="{x:Bind ActualHeight, Mode=OneWay}">
+            <StackPanel MaxWidth="416" Margin="24,28" Spacing="14"
+                HorizontalAlignment="Center" VerticalAlignment="Center">
+                <FontIcon Glyph="&#xE753;" FontSize="34" HorizontalAlignment="Left"
+                    Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                    AutomationProperties.AccessibilityView="Raw" />
+                <TextBlock AutomationProperties.AutomationId="CloudTitle"
+                    AutomationProperties.HeadingLevel="Level1" Style="{StaticResource FloudPageTitleStyle}"
+                    Text="{x:Bind Account.Title, Mode=OneWay}" />
+                <TextBlock Style="{StaticResource FloudSecondaryTextStyle}"
+                    Text="{x:Bind Account.Description, Mode=OneWay}" />
+                <Button AutomationProperties.AutomationId="CloudConnect"
+                    Style="{StaticResource AccentButtonStyle}" IsEnabled="{x:Bind Account.CanAct, Mode=OneWay}"
+                    Content="{x:Bind Account.ConnectAction, Mode=OneWay}"
+                    Visibility="{x:Bind local:CloudAccountPanel.Show(Account.ShowConnect), Mode=OneWay}"
+                    Click="Connect_Click" />
+                <StackPanel Spacing="12"
+                    Visibility="{x:Bind local:CloudAccountPanel.Show(Account.ShowSignIn), Mode=OneWay}">
+                    <TextBox x:Name="AppleId" IsEnabled="{x:Bind Account.CanAct, Mode=OneWay}" AutomationProperties.AutomationId="CloudAppleId"
+                        InputScope="EmailSmtpAddress" IsSpellCheckEnabled="False" />
+                    <PasswordBox x:Name="Password" IsEnabled="{x:Bind Account.CanAct, Mode=OneWay}" AutomationProperties.AutomationId="CloudPassword"
+                        PasswordRevealMode="Peek" KeyDown="Password_KeyDown" />
+                    <Button x:Name="SignInButton" IsEnabled="{x:Bind Account.CanAct, Mode=OneWay}" AutomationProperties.AutomationId="CloudSignIn"
+                        Style="{StaticResource AccentButtonStyle}" Click="SignIn_Click" />
+                </StackPanel>
+                <StackPanel Spacing="12"
+                    Visibility="{x:Bind local:CloudAccountPanel.Show(Account.ShowCode), Mode=OneWay}">
+                    <TextBlock Style="{StaticResource FloudSecondaryTextStyle}"
+                        Text="{x:Bind Account.VerificationNotice, Mode=OneWay}" />
+                    <ComboBox x:Name="DeliveryPicker" IsEnabled="{x:Bind Account.CanAct, Mode=OneWay}" AutomationProperties.AutomationId="CloudCodeDelivery"
+                        HorizontalAlignment="Stretch" ItemsSource="{x:Bind Account.DeliveryLabels, Mode=OneWay}"
+                        SelectedIndex="{x:Bind Account.DeliveryIndex, Mode=TwoWay}" SelectionChanged="DeliveryPicker_SelectionChanged" />
+                    <PasswordBox x:Name="Code" IsEnabled="{x:Bind Account.CanAct, Mode=OneWay}" AutomationProperties.AutomationId="CloudCode"
+                        MaxLength="6" KeyDown="Code_KeyDown" />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button x:Name="VerifyButton" AutomationProperties.AutomationId="CloudVerify"
+                            IsEnabled="{x:Bind Account.CanVerify, Mode=OneWay}" Click="Verify_Click" Style="{StaticResource AccentButtonStyle}" />
+                        <Button x:Name="SendButton" AutomationProperties.AutomationId="CloudSendCode"
+                            IsEnabled="{x:Bind Account.CanSend, Mode=OneWay}" Click="Send_Click" />
+                    </StackPanel>
+                    <HyperlinkButton x:Name="ReloadDelivery" IsEnabled="{x:Bind Account.CanAct, Mode=OneWay}" Click="ReloadDelivery_Click" />
+                </StackPanel>
+                <Button AutomationProperties.AutomationId="CloudApprove"
+                    Content="{x:Bind Account.ApprovalAction, Mode=OneWay}"
+                    IsEnabled="{x:Bind Account.CanAct, Mode=OneWay}"
+                    Style="{StaticResource AccentButtonStyle}"
+                    Visibility="{x:Bind local:CloudAccountPanel.Show(Account.ShowApproval), Mode=OneWay}"
+                    Click="Approve_Click" />
+                <HyperlinkButton x:Name="BackButton" AutomationProperties.AutomationId="CloudBack"
+                    IsEnabled="{x:Bind Account.CanAct, Mode=OneWay}"
+                    Visibility="{x:Bind local:CloudAccountPanel.Show(Account.ShowBack), Mode=OneWay}"
+                    Click="Back_Click" />
+                <ProgressRing Width="24" Height="24" HorizontalAlignment="Left"
+                    IsActive="{x:Bind Account.IsBusy, Mode=OneWay}"
+                    Visibility="{x:Bind local:CloudAccountPanel.Show(Account.IsBusy), Mode=OneWay}" />
+                <InfoBar Severity="Error" IsClosable="False" AutomationProperties.AutomationId="CloudError"
+                    IsOpen="{x:Bind Account.HasError, Mode=OneWay}"
+                    Message="{x:Bind Account.Error, Mode=OneWay}" />
+            </StackPanel>
+        </Grid>
+    </ScrollViewer>
+</UserControl>

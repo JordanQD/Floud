@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <data name="AppTitle" xml:space="preserve"><value>Floud Notes</value></data>
+  <data name="SearchBox.PlaceholderText" xml:space="preserve"><value>搜索备忘录</value></data>
+  <data name="SearchBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>搜索备忘录</value></data>
+  <data name="NotesList.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>备忘录</value></data>
+  <data name="LockedShort.Text" xml:space="preserve"><value>已锁定</value></data>
+  <data name="LockedNote.Text" xml:space="preserve"><value>此备忘录已锁定，内容已隐藏。</value></data>
+  <data name="NoNoteSelected.Text" xml:space="preserve"><value>选择一条备忘录阅读。</value></data>
+  <data name="DraftTitle.Header" xml:space="preserve"><value>标题</value></data>
+  <data name="DraftBody.Header" xml:space="preserve"><value>正文</value></data>
+  <data name="SaveDraft.Content" xml:space="preserve"><value>保存</value></data>
+  <data name="CancelDraft.Content" xml:space="preserve"><value>取消</value></data>
+  <data name="UnconnectedTitle.Text" xml:space="preserve"><value>尚未连接 iCloud</value></data>
+  <data name="UnconnectedMessage.Text" xml:space="preserve"><value>此构建暂未提供账户接入。</value></data>
+  <data name="PreviewLoading.Text" xml:space="preserve"><value>正在加载示例资料库…</value></data>
+  <data name="PreviewLoadError.Title" xml:space="preserve"><value>无法加载示例资料库</value></data>
+  <data name="PreviewLoadError.Message" xml:space="preserve"><value>可以重新尝试加载预览。</value></data>
+  <data name="RetryLoad.Content" xml:space="preserve"><value>重试</value></data>
+  <data name="AllNotes" xml:space="preserve"><value>所有备忘录</value></data>
+  <data name="RecentlyDeleted" xml:space="preserve"><value>最近删除</value></data>
+  <data name="PinnedNotes" xml:space="preserve"><value>置顶</value></data>
+  <data name="NotesGroup" xml:space="preserve"><value>备忘录</value></data>
+  <data name="EmptyFolder" xml:space="preserve"><value>此文件夹为空。</value></data>
+  <data name="NoResults" xml:space="preserve"><value>没有符合搜索条件的备忘录。</value></data>
+  <data name="NewFolderText" xml:space="preserve"><value>新建文件夹</value></data>
+  <data name="RenameFolderText" xml:space="preserve"><value>重命名文件夹</value></data>
+  <data name="DeleteFolderText" xml:space="preserve"><value>删除文件夹</value></data>
+  <data name="DeleteFolderMessage" xml:space="preserve"><value>从示例资料库移除此空文件夹？</value></data>
+  <data name="FolderName" xml:space="preserve"><value>名称</value></data>
+  <data name="DestinationFolder" xml:space="preserve"><value>目标文件夹</value></data>
+  <data name="PinNoteText" xml:space="preserve"><value>置顶备忘录</value></data>
+  <data name="UnpinNoteText" xml:space="preserve"><value>取消置顶</value></data>
+  <data name="MoveNoteText" xml:space="preserve"><value>移动备忘录</value></data>
+  <data name="DeleteNoteText" xml:space="preserve"><value>删除备忘录</value></data>
+  <data name="DeleteNoteMessage" xml:space="preserve"><value>将这条示例备忘录移至“最近删除”？</value></data>
+  <data name="RestoreNoteText" xml:space="preserve"><value>恢复备忘录</value></data>
+  <data name="DeleteText" xml:space="preserve"><value>删除</value></data>
+  <data name="MoveText" xml:space="preserve"><value>移动</value></data>
+  <data name="SaveText" xml:space="preserve"><value>保存</value></data>
+  <data name="CancelText" xml:space="preserve"><value>取消</value></data>
+  <data name="NewNote.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>新建备忘录</value></data>
+  <data name="NewNote.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>新建备忘录</value></data>
+  <data name="EditNote.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>编辑备忘录</value></data>
+  <data name="EditNote.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>编辑备忘录</value></data>
+  <data name="NewFolder.Content" xml:space="preserve"><value>新建文件夹</value></data>
+  <data name="FolderNavigation.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>备忘录文件夹</value></data>
+  <data name="PreviewLabel" xml:space="preserve"><value>示例资料库</value></data>
+  <data name="SettingsText" xml:space="preserve"><value>设置</value></data>
+  <data name="AppearanceText" xml:space="preserve"><value>外观</value></data>
+  <data name="ThemeSystem" xml:space="preserve"><value>跟随系统</value></data>
+  <data name="ThemeLight" xml:space="preserve"><value>浅色</value></data>
+  <data name="ThemeDark" xml:space="preserve"><value>深色</value></data>
+  <data name="ApplyText" xml:space="preserve"><value>应用</value></data>
+  <data name="CloudTitleWelcome" xml:space="preserve"><value>连接 iCloud</value></data>
+  <data name="CloudDescriptionWelcome" xml:space="preserve"><value>使用 Apple 账户在这台电脑上打开 iCloud 资料库。</value></data>
+  <data name="CloudTitleSignIn" xml:space="preserve"><value>登录 Apple 账户</value></data>
+  <data name="CloudDescriptionSignIn" xml:space="preserve"><value>请输入与 Apple 账户关联的电子邮件地址或电话号码。</value></data>
+  <data name="CloudTitleCode" xml:space="preserve"><value>验证 Apple 账户</value></data>
+  <data name="CloudDescriptionCode" xml:space="preserve"><value>输入受信任设备或电话号码收到的六位验证码。使用短信时，先选择号码并发送验证码。</value></data>
+  <data name="CloudTitleAccessNeeded" xml:space="preserve"><value>批准访问 iCloud 数据</value></data>
+  <data name="CloudDescriptionAccessNeeded" xml:space="preserve"><value>发起请求后，请在受信任的 Apple 设备上确认。</value></data>
+  <data name="CloudTitleAccessWaiting" xml:space="preserve"><value>正在等待 Apple 设备批准</value></data>
+  <data name="CloudDescriptionAccessWaiting" xml:space="preserve"><value>在设备上批准后，返回这里检查状态。</value></data>
+  <data name="CloudTitleLibrary" xml:space="preserve"><value>已连接 iCloud</value></data>
+  <data name="CloudDescriptionLibrary" xml:space="preserve"><value>资料库已就绪。</value></data>
+  <data name="CloudConnect" xml:space="preserve"><value>继续连接</value></data>
+  <data name="CloudAppleId" xml:space="preserve"><value>电子邮件地址或电话号码</value></data>
+  <data name="CloudPassword" xml:space="preserve"><value>密码</value></data>
+  <data name="CloudSignIn" xml:space="preserve"><value>登录</value></data>
+  <data name="CloudDelivery" xml:space="preserve"><value>验证方式</value></data>
+  <data name="CloudCode" xml:space="preserve"><value>验证码</value></data>
+  <data name="CloudVerify" xml:space="preserve"><value>验证</value></data>
+  <data name="CloudSend" xml:space="preserve"><value>发送验证码</value></data>
+  <data name="CloudReloadOptions" xml:space="preserve"><value>重新加载验证方式</value></data>
+  <data name="CloudTrustedDevice" xml:space="preserve"><value>受信任的 Apple 设备</value></data>
+  <data name="CloudSms" xml:space="preserve"><value>短信发送至 {0}</value></data>
+  <data name="CloudCodeSent" xml:space="preserve"><value>已请求新的验证码。</value></data>
+  <data name="CloudSecurityKey" xml:space="preserve"><value>此账户需要安全密钥。当前 SDK 版本无法完成这种验证。</value></data>
+  <data name="CloudCodeLimited" xml:space="preserve"><value>Apple 已限制请求新验证码。请使用现有设备验证码，或稍后重试。</value></data>
+  <data name="CloudRequestApproval" xml:space="preserve"><value>请求批准</value></data>
+  <data name="CloudCheckApproval" xml:space="preserve"><value>检查批准状态</value></data>
+  <data name="CloudApprovalFailed" xml:space="preserve"><value>无法检查数据访问权限，请重试。</value></data>
+  <data name="CloudEnterCredentials" xml:space="preserve"><value>请输入 Apple 账户和密码。</value></data>
+  <data name="CloudEnterCode" xml:space="preserve"><value>请选择验证方式并输入六位数字验证码。</value></data>
+  <data name="CloudOpenFailed" xml:space="preserve"><value>无法打开 iCloud 资料。请检查本地 SDK 或重试。</value></data>
+  <data name="CloudSignInFailed" xml:space="preserve"><value>登录失败。请检查 Apple 账户、密码和网络连接。</value></data>
+  <data name="CloudCodeSendFailed" xml:space="preserve"><value>无法发送验证码，请稍后重试。</value></data>
+  <data name="CloudCodeFailed" xml:space="preserve"><value>验证未能完成，请检查验证码和验证方式。</value></data>
+  <data name="CloudSignOutFailed" xml:space="preserve"><value>无法退出登录，请重试。</value></data>
+  <data name="CloudReadOnly" xml:space="preserve"><value>已连接 · 当前 SDK 仅提供只读访问</value></data>
+  <data name="CloudReadFailed" xml:space="preserve"><value>无法读取此 iCloud 内容，请刷新或重试。</value></data>
+  <data name="CloudSyncRunning" xml:space="preserve"><value>正在同步 iCloud…</value></data>
+  <data name="CloudSyncPending" xml:space="preserve"><value>同步已暂停 · SDK 资料中有 {0} 项待提交更改</value></data>
+  <data name="CloudOffline" xml:space="preserve"><value>暂时无法连接 Apple 服务，请检查网络。</value></data>
+  <data name="CloudSyncFailed" xml:space="preserve"><value>同步失败。请检查网络，或重新连接账户。</value></data>
+  <data name="CloudSyncIncomplete" xml:space="preserve"><value>同步已暂停，或有部分更改未能提交。</value></data>
+  <data name="CloudSyncComplete" xml:space="preserve"><value>上次同步 {0:g} · 只读</value></data>
+  <data name="CloudSyncFooter.Content" xml:space="preserve"><value>立即同步</value></data>
+  <data name="CloudAppearance" xml:space="preserve"><value>外观</value></data>
+  <data name="CloudSystem" xml:space="preserve"><value>跟随系统</value></data>
+  <data name="CloudLight" xml:space="preserve"><value>浅色</value></data>
+  <data name="CloudDark" xml:space="preserve"><value>深色</value></data>
+  <data name="CloudSignedIn" xml:space="preserve"><value>Apple 账户已连接</value></data>
+  <data name="CloudVersion" xml:space="preserve"><value>Floud {0} · Skykeep {1}</value></data>
+  <data name="CloudSettings" xml:space="preserve"><value>设置</value></data>
+  <data name="CloudApply" xml:space="preserve"><value>应用</value></data>
+  <data name="CloudSignOut" xml:space="preserve"><value>退出登录</value></data>
+  <data name="CloudClose" xml:space="preserve"><value>关闭</value></data>
+  <data name="CloudCancel" xml:space="preserve"><value>取消</value></data>
+  <data name="CloudConfirmSignOut" xml:space="preserve"><value>要退出共用的 Floud 资料吗？SDK 会清除本机会话和缓存。</value></data>
+  <data name="LockedNoteText" xml:space="preserve"><value>此备忘录已锁定。</value></data>
+  <data name="CloudBack" xml:space="preserve"><value>返回</value></data>
+  <data name="CloudSdkSource" xml:space="preserve"><value>Skykeep SDK · 源码与许可证</value></data>
+  <data name="CloudTitleProfileBusy" xml:space="preserve"><value>iCloud 正由另一应用使用</value></data>
+  <data name="CloudDescriptionProfileBusy" xml:space="preserve"><value>另一个 Floud 应用已连接这份 iCloud 资料。关闭它可以保留登录会话，然后在这里重试。</value></data>
+  <data name="CloudRetryConnection" xml:space="preserve"><value>重试</value></data>
+</root>

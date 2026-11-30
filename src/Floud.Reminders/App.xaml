@@ -1,0 +1,14 @@
+<Application
+    x:Class="Floud.Reminders.App"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
+                <ResourceDictionary Source="ms-appx:///Floud.UI/Styles/FloudTheme.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <CornerRadius x:Key="ListViewItemCornerRadius">8</CornerRadius>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

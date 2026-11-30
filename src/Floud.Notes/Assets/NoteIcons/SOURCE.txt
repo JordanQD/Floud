@@ -1,0 +1,2 @@
+Microsoft Fluent System Icons, revision a3de63245b4fa49c30e20d9838593a105affe774
+https://github.com/microsoft/fluentui-system-icons

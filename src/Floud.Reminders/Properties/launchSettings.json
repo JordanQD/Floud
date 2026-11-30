@@ -1,0 +1,7 @@
+{
+  "profiles": {
+    "Floud Reminders": {
+      "commandName": "MsixPackage"
+    }
+  }
+}

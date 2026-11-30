@@ -1,0 +1,180 @@
+using System.Runtime.InteropServices;
+using Floud.Core;
+using Microsoft.UI.Windowing;
+using Microsoft.UI.Xaml;
+using Windows.Graphics;
+
+namespace Floud.UI;
+
+public static class CloudWindow
+{
+    private const string OnboardingTitle = "Floud · iCloud";
+
+    public static async Task<FileStream?> ClaimOnboardingAsync()
+    {
+        // Short polling covers the interval between a simultaneous launch taking the lease
+        // and showing its window. The lease also releases if that process exits.
+        for (int attempt = 0; attempt < 20; attempt++)
+        {
+            var lease = ProfileLease.TryAcquireOnboarding();
+            if (lease is not null)
+                return lease;
+
+            nint existing = FindWindow(null, OnboardingTitle);
+            if (existing != 0)
+            {
+                if (IsIconic(existing))
+                    ShowWindowAsync(existing, 9); // SW_RESTORE
+                if (!SetForegroundWindow(existing))
+                    FlashWindow(existing, true);
+                return null;
+            }
+
+            await Task.Delay(75);
+        }
+
+        return null;
+    }
+
+    public static void Configure(
+        Window window, FrameworkElement workspace, UIElement workspaceTitleBar, string workspaceTitle,
+        int workspaceWidth, int workspaceHeight, CloudAccountViewModel account, FileStream? onboarding)
+    {
+        workspace.RegisterPropertyChangedCallback(FrameworkElement.RequestedThemeProperty, (_, _) =>
+        {
+            if (ReferenceEquals(window.Content, workspace))
+                ApplyTitleBarTheme(window, workspace);
+        });
+
+        if (onboarding is null)
+        {
+            ShowWorkspace();
+            return;
+        }
+
+        CloudSettings.RestoreAppearance(workspace);
+        ShowOnboarding();
+        window.Activated += RestoreOnActivation;
+        window.Closed += (_, _) => onboarding?.Dispose();
+        OwnSession(window, account);
+        account.PropertyChanged += async (_, args) =>
+        {
+            if (args.PropertyName != nameof(CloudAccountViewModel.ShowLibrary))
+                return;
+
+            bool showingWorkspace = ReferenceEquals(window.Content, workspace);
+            if (account.ShowLibrary && !showingWorkspace)
+            {
+                ShowWorkspace();
+                onboarding?.Dispose();
+                onboarding = null;
+            }
+            else if (!account.ShowLibrary && showingWorkspace)
+            {
+                onboarding = await ClaimOnboardingAsync();
+                if (onboarding is null)
+                {
+                    window.Close();
+                    return;
+                }
+                ShowOnboarding();
+            }
+        };
+
+        async void RestoreOnActivation(object sender, WindowActivatedEventArgs args)
+        {
+            window.Activated -= RestoreOnActivation;
+            await account.RestoreOnLaunchAsync();
+        }
+
+        void ShowOnboarding()
+        {
+            window.Title = OnboardingTitle;
+            window.ExtendsContentIntoTitleBar = false;
+            window.SetTitleBar(null);
+            var panel = new CloudAccountPanel(account) { RequestedTheme = workspace.RequestedTheme };
+            window.Content = panel;
+            ApplyTitleBarTheme(window, panel);
+            Resize(window, 540, 610);
+        }
+
+        void ShowWorkspace()
+        {
+            window.Title = workspaceTitle;
+            window.Content = workspace;
+            window.ExtendsContentIntoTitleBar = true;
+            window.SetTitleBar(workspaceTitleBar);
+            ApplyTitleBarTheme(window, workspace);
+            Resize(window, workspaceWidth, workspaceHeight);
+        }
+    }
+
+    private static void ApplyTitleBarTheme(Window window, FrameworkElement root)
+    {
+        if (AppWindowTitleBar.IsCustomizationSupported())
+            window.AppWindow.TitleBar.PreferredTheme = root.RequestedTheme switch
+            {
+                ElementTheme.Light => TitleBarTheme.Light,
+                ElementTheme.Dark => TitleBarTheme.Dark,
+                _ => TitleBarTheme.UseDefaultAppMode,
+            };
+    }
+
+    private static void Resize(Window window, int widthDip, int heightDip)
+    {
+        double scale = GetDpiForWindow(WinRT.Interop.WindowNative.GetWindowHandle(window)) / 96d;
+        var appWindow = window.AppWindow;
+        RectInt32 workArea = DisplayArea.GetFromWindowId(appWindow.Id, DisplayAreaFallback.Primary).WorkArea;
+        int width = Math.Min((int)Math.Round(widthDip * scale), workArea.Width);
+        int height = Math.Min((int)Math.Round(heightDip * scale), workArea.Height);
+        PointInt32 position = appWindow.Position;
+        appWindow.MoveAndResize(new RectInt32(
+            Math.Clamp(position.X, workArea.X, workArea.X + workArea.Width - width),
+            Math.Clamp(position.Y, workArea.Y, workArea.Y + workArea.Height - height),
+            width, height));
+    }
+
+    private static void OwnSession(Window window, CloudAccountViewModel account)
+    {
+        bool closing = false;
+        bool released = false;
+        window.AppWindow.Closing += async (_, args) =>
+        {
+            if (released)
+                return;
+
+            args.Cancel = true;
+            if (closing)
+                return;
+
+            closing = true;
+            try
+            {
+                await account.DisposeAsync();
+            }
+            finally
+            {
+                released = true;
+                window.Close();
+            }
+        };
+    }
+
+    [DllImport("user32.dll")]
+    private static extern uint GetDpiForWindow(nint window);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern nint FindWindow(string? className, string title);
+
+    [DllImport("user32.dll")]
+    private static extern bool IsIconic(nint window);
+
+    [DllImport("user32.dll")]
+    private static extern bool ShowWindowAsync(nint window, int command);
+
+    [DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(nint window);
+
+    [DllImport("user32.dll")]
+    private static extern bool FlashWindow(nint window, bool invert);
+}

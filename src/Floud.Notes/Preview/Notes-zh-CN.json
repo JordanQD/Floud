@@ -1,0 +1,75 @@
+{
+  "folders": [
+    {
+      "id": "work",
+      "name": "工作"
+    },
+    {
+      "id": "research",
+      "name": "调研"
+    },
+    {
+      "id": "personal",
+      "name": "个人"
+    },
+    {
+      "id": "archive-folder",
+      "name": "归档"
+    }
+  ],
+  "notes": [
+    {
+      "id": "weekly",
+      "folderId": "work",
+      "title": "本周计划",
+      "body": "核对工作坊大纲，确认剩余事项。\n\n周一\n检查阅读清单，挑选两个工作坊案例。\n\n周三\n分享修订后的大纲，收集反馈。\n\n周五\n留出一小时，把反馈整理成下周计划。",
+      "modified": "2026-11-28T09:20:00+08:00",
+      "isPinned": true
+    },
+    {
+      "id": "trip",
+      "folderId": "personal",
+      "title": "周末短途旅行",
+      "body": "坐早班车，从北入口沿步道出发。\n\n带水、薄外套和笔记本。出发前离线保存步道地图。",
+      "modified": "2026-11-25T16:10:00+08:00",
+      "isPinned": true
+    },
+    {
+      "id": "workshop",
+      "folderId": "research",
+      "title": "工作坊阅读清单",
+      "body": "比较两个案例，记录各团队采用的衡量方式。\n\n每个案例准备一道讨论题。",
+      "modified": "2026-11-29T14:55:00+08:00"
+    },
+    {
+      "id": "grocery",
+      "folderId": "personal",
+      "title": "采购清单",
+      "body": "燕麦、苹果、咖啡和气泡水。\n\n看看店里有没有新鲜的酸面包。",
+      "modified": "2026-11-27T18:35:00+08:00"
+    },
+    {
+      "id": "ideas",
+      "folderId": "work",
+      "title": "下次评审的想法",
+      "body": "用一个简短案例开启评审，最后形成一项团队决定。",
+      "modified": "2026-11-26T11:30:00+08:00"
+    },
+    {
+      "id": "locked",
+      "folderId": "personal",
+      "title": "私人参考",
+      "body": "",
+      "modified": "2026-11-24T08:00:00+08:00",
+      "isLocked": true
+    },
+    {
+      "id": "archive",
+      "folderId": "work",
+      "title": "早期工作坊大纲",
+      "body": "曾用草稿，包含三个议题。",
+      "modified": "2026-11-21T10:15:00+08:00",
+      "isTrashed": true
+    }
+  ]
+}

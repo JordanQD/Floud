@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <data name="AppTitle" xml:space="preserve"><value>Floud Notes</value></data>
+  <data name="SearchBox.PlaceholderText" xml:space="preserve"><value>Search notes</value></data>
+  <data name="SearchBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Search notes</value></data>
+  <data name="NotesList.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Notes</value></data>
+  <data name="LockedShort.Text" xml:space="preserve"><value>Locked</value></data>
+  <data name="LockedNote.Text" xml:space="preserve"><value>This note is locked. Its contents are hidden.</value></data>
+  <data name="NoNoteSelected.Text" xml:space="preserve"><value>Select a note to read it.</value></data>
+  <data name="DraftTitle.Header" xml:space="preserve"><value>Title</value></data>
+  <data name="DraftBody.Header" xml:space="preserve"><value>Note</value></data>
+  <data name="SaveDraft.Content" xml:space="preserve"><value>Save</value></data>
+  <data name="CancelDraft.Content" xml:space="preserve"><value>Cancel</value></data>
+  <data name="UnconnectedTitle.Text" xml:space="preserve"><value>iCloud is not connected</value></data>
+  <data name="UnconnectedMessage.Text" xml:space="preserve"><value>Account connection is not available in this build.</value></data>
+  <data name="PreviewLoading.Text" xml:space="preserve"><value>Loading the sample library…</value></data>
+  <data name="PreviewLoadError.Title" xml:space="preserve"><value>The sample library could not be loaded</value></data>
+  <data name="PreviewLoadError.Message" xml:space="preserve"><value>Try loading the preview again.</value></data>
+  <data name="RetryLoad.Content" xml:space="preserve"><value>Retry</value></data>
+  <data name="AllNotes" xml:space="preserve"><value>All notes</value></data>
+  <data name="RecentlyDeleted" xml:space="preserve"><value>Recently deleted</value></data>
+  <data name="PinnedNotes" xml:space="preserve"><value>Pinned</value></data>
+  <data name="NotesGroup" xml:space="preserve"><value>Notes</value></data>
+  <data name="EmptyFolder" xml:space="preserve"><value>This folder is empty.</value></data>
+  <data name="NoResults" xml:space="preserve"><value>No notes match your search.</value></data>
+  <data name="NewFolderText" xml:space="preserve"><value>New folder</value></data>
+  <data name="RenameFolderText" xml:space="preserve"><value>Rename folder</value></data>
+  <data name="DeleteFolderText" xml:space="preserve"><value>Delete folder</value></data>
+  <data name="DeleteFolderMessage" xml:space="preserve"><value>Remove this empty folder from the sample library?</value></data>
+  <data name="FolderName" xml:space="preserve"><value>Name</value></data>
+  <data name="DestinationFolder" xml:space="preserve"><value>Destination folder</value></data>
+  <data name="PinNoteText" xml:space="preserve"><value>Pin note</value></data>
+  <data name="UnpinNoteText" xml:space="preserve"><value>Unpin note</value></data>
+  <data name="MoveNoteText" xml:space="preserve"><value>Move note</value></data>
+  <data name="DeleteNoteText" xml:space="preserve"><value>Delete note</value></data>
+  <data name="DeleteNoteMessage" xml:space="preserve"><value>Move this note to Recently deleted in the sample library?</value></data>
+  <data name="RestoreNoteText" xml:space="preserve"><value>Restore</value></data>
+  <data name="DeleteText" xml:space="preserve"><value>Delete</value></data>
+  <data name="MoveText" xml:space="preserve"><value>Move</value></data>
+  <data name="SaveText" xml:space="preserve"><value>Save</value></data>
+  <data name="CancelText" xml:space="preserve"><value>Cancel</value></data>
+  <data name="NewNote.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>New note</value></data>
+  <data name="NewNote.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>New note</value></data>
+  <data name="EditNote.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Edit note</value></data>
+  <data name="EditNote.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Edit note</value></data>
+  <data name="NewFolder.Content" xml:space="preserve"><value>New folder</value></data>
+  <data name="FolderNavigation.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Note folders</value></data>
+  <data name="PreviewLabel" xml:space="preserve"><value>Sample library</value></data>
+  <data name="SettingsText" xml:space="preserve"><value>Settings</value></data>
+  <data name="AppearanceText" xml:space="preserve"><value>Appearance</value></data>
+  <data name="ThemeSystem" xml:space="preserve"><value>Use system setting</value></data>
+  <data name="ThemeLight" xml:space="preserve"><value>Light</value></data>
+  <data name="ThemeDark" xml:space="preserve"><value>Dark</value></data>
+  <data name="ApplyText" xml:space="preserve"><value>Apply</value></data>
+  <data name="CloudTitleWelcome" xml:space="preserve"><value>Connect to iCloud</value></data>
+  <data name="CloudDescriptionWelcome" xml:space="preserve"><value>Use your Apple Account to open your iCloud library on this PC.</value></data>
+  <data name="CloudTitleSignIn" xml:space="preserve"><value>Sign in with your Apple Account</value></data>
+  <data name="CloudDescriptionSignIn" xml:space="preserve"><value>Use the email address or phone number associated with your Apple Account.</value></data>
+  <data name="CloudTitleCode" xml:space="preserve"><value>Verify your Apple Account</value></data>
+  <data name="CloudDescriptionCode" xml:space="preserve"><value>Enter the six-digit code from a trusted device or phone. To use SMS, select a phone and send a code first.</value></data>
+  <data name="CloudTitleAccessNeeded" xml:space="preserve"><value>Approve iCloud data access</value></data>
+  <data name="CloudDescriptionAccessNeeded" xml:space="preserve"><value>Request approval and confirm it on a trusted Apple device.</value></data>
+  <data name="CloudTitleAccessWaiting" xml:space="preserve"><value>Waiting for your Apple device</value></data>
+  <data name="CloudDescriptionAccessWaiting" xml:space="preserve"><value>After approving the request on your device, check the approval status here.</value></data>
+  <data name="CloudTitleLibrary" xml:space="preserve"><value>iCloud connected</value></data>
+  <data name="CloudDescriptionLibrary" xml:space="preserve"><value>Your library is available.</value></data>
+  <data name="CloudConnect" xml:space="preserve"><value>Continue with iCloud</value></data>
+  <data name="CloudAppleId" xml:space="preserve"><value>Email address or phone number</value></data>
+  <data name="CloudPassword" xml:space="preserve"><value>Password</value></data>
+  <data name="CloudSignIn" xml:space="preserve"><value>Sign in</value></data>
+  <data name="CloudDelivery" xml:space="preserve"><value>Verification method</value></data>
+  <data name="CloudCode" xml:space="preserve"><value>Verification code</value></data>
+  <data name="CloudVerify" xml:space="preserve"><value>Verify</value></data>
+  <data name="CloudSend" xml:space="preserve"><value>Send a code</value></data>
+  <data name="CloudReloadOptions" xml:space="preserve"><value>Reload verification methods</value></data>
+  <data name="CloudTrustedDevice" xml:space="preserve"><value>Trusted Apple device</value></data>
+  <data name="CloudSms" xml:space="preserve"><value>SMS to {0}</value></data>
+  <data name="CloudCodeSent" xml:space="preserve"><value>A new code was requested.</value></data>
+  <data name="CloudSecurityKey" xml:space="preserve"><value>This account requires a security key. This SDK version cannot complete that verification.</value></data>
+  <data name="CloudCodeLimited" xml:space="preserve"><value>Apple has limited new code requests. Use an existing trusted-device code or try again later.</value></data>
+  <data name="CloudRequestApproval" xml:space="preserve"><value>Request approval</value></data>
+  <data name="CloudCheckApproval" xml:space="preserve"><value>Check approval</value></data>
+  <data name="CloudApprovalFailed" xml:space="preserve"><value>Couldn't check data access. Try again.</value></data>
+  <data name="CloudEnterCredentials" xml:space="preserve"><value>Enter your Apple Account and password.</value></data>
+  <data name="CloudEnterCode" xml:space="preserve"><value>Choose a delivery method and enter a six-digit code.</value></data>
+  <data name="CloudOpenFailed" xml:space="preserve"><value>Couldn't open the iCloud profile. Check the local SDK or try again.</value></data>
+  <data name="CloudSignInFailed" xml:space="preserve"><value>Sign-in failed. Check your Apple Account, password and connection.</value></data>
+  <data name="CloudCodeSendFailed" xml:space="preserve"><value>Couldn't send a verification code. Try again later.</value></data>
+  <data name="CloudCodeFailed" xml:space="preserve"><value>Verification could not be completed. Check the code and verification method.</value></data>
+  <data name="CloudSignOutFailed" xml:space="preserve"><value>Couldn't sign out. Try again.</value></data>
+  <data name="CloudReadOnly" xml:space="preserve"><value>Connected · Read-only with this SDK version</value></data>
+  <data name="CloudReadFailed" xml:space="preserve"><value>Couldn't read this iCloud content. Refresh or try again.</value></data>
+  <data name="CloudSyncRunning" xml:space="preserve"><value>Syncing iCloud…</value></data>
+  <data name="CloudSyncPending" xml:space="preserve"><value>Sync blocked · {0} pending changes in the SDK profile</value></data>
+  <data name="CloudOffline" xml:space="preserve"><value>Apple services are unreachable. Check your connection.</value></data>
+  <data name="CloudSyncFailed" xml:space="preserve"><value>Sync failed. Check your connection or reopen the account.</value></data>
+  <data name="CloudSyncIncomplete" xml:space="preserve"><value>Sync paused or some changes could not be delivered.</value></data>
+  <data name="CloudSyncComplete" xml:space="preserve"><value>Last synced {0:g} · Read-only</value></data>
+  <data name="CloudSyncFooter.Content" xml:space="preserve"><value>Sync now</value></data>
+  <data name="CloudAppearance" xml:space="preserve"><value>Appearance</value></data>
+  <data name="CloudSystem" xml:space="preserve"><value>Use system setting</value></data>
+  <data name="CloudLight" xml:space="preserve"><value>Light</value></data>
+  <data name="CloudDark" xml:space="preserve"><value>Dark</value></data>
+  <data name="CloudSignedIn" xml:space="preserve"><value>Apple Account connected</value></data>
+  <data name="CloudVersion" xml:space="preserve"><value>Floud {0} · Skykeep {1}</value></data>
+  <data name="CloudSettings" xml:space="preserve"><value>Settings</value></data>
+  <data name="CloudApply" xml:space="preserve"><value>Apply</value></data>
+  <data name="CloudSignOut" xml:space="preserve"><value>Sign out</value></data>
+  <data name="CloudClose" xml:space="preserve"><value>Close</value></data>
+  <data name="CloudCancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="CloudConfirmSignOut" xml:space="preserve"><value>Sign out of the shared Floud profile? The SDK clears its local session and cached library.</value></data>
+  <data name="LockedNoteText" xml:space="preserve"><value>This note is locked.</value></data>
+  <data name="CloudBack" xml:space="preserve"><value>Back</value></data>
+  <data name="CloudSdkSource" xml:space="preserve"><value>Skykeep SDK · Source and license</value></data>
+  <data name="CloudTitleProfileBusy" xml:space="preserve"><value>iCloud is in use</value></data>
+  <data name="CloudDescriptionProfileBusy" xml:space="preserve"><value>Another Floud app is connected to this iCloud profile. Close that app to keep your session, then try again here.</value></data>
+  <data name="CloudRetryConnection" xml:space="preserve"><value>Try again</value></data>
+</root>

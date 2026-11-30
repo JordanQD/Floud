@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <data name="AppTitle" xml:space="preserve"><value>Floud Reminders</value></data>
+  <data name="PreviewLabel" xml:space="preserve"><value>示例资料库</value></data>
+  <data name="today" xml:space="preserve"><value>今天</value></data>
+  <data name="scheduled" xml:space="preserve"><value>计划</value></data>
+  <data name="all" xml:space="preserve"><value>全部</value></data>
+  <data name="flagged" xml:space="preserve"><value>旗标</value></data>
+  <data name="completed" xml:space="preserve"><value>已完成</value></data>
+  <data name="MyLists" xml:space="preserve"><value>我的列表</value></data>
+  <data name="ListNavigation.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>提醒事项列表导航</value></data>
+  <data name="NewList.Content" xml:space="preserve"><value>新建列表</value></data>
+  <data name="Search.PlaceholderText" xml:space="preserve"><value>搜索提醒事项</value></data>
+  <data name="Search.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>搜索提醒事项</value></data>
+  <data name="ReminderList.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>提醒事项</value></data>
+  <data name="ListActions.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>列表操作</value></data>
+  <data name="ListActions.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>列表操作</value></data>
+  <data name="EditList.Text" xml:space="preserve"><value>编辑列表</value></data>
+  <data name="DeleteList.Text" xml:space="preserve"><value>删除列表</value></data>
+  <data name="FlagIcon.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>已加旗标</value></data>
+  <data name="QuickTitle.PlaceholderText" xml:space="preserve"><value>添加提醒事项</value></data>
+  <data name="QuickTitle.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>新提醒事项标题</value></data>
+  <data name="QuickAdd.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>添加提醒事项</value></data>
+  <data name="QuickAdd.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>添加提醒事项</value></data>
+  <data name="Unconnected.Text" xml:space="preserve"><value>尚未连接 iCloud</value></data>
+  <data name="UnconnectedMessage.Text" xml:space="preserve"><value>此构建暂未提供账户接入。</value></data>
+  <data name="Loading.Text" xml:space="preserve"><value>正在加载示例列表…</value></data>
+  <data name="LoadError.Title" xml:space="preserve"><value>无法加载示例列表</value></data>
+  <data name="LoadError.Message" xml:space="preserve"><value>可以重新尝试加载预览。</value></data>
+  <data name="Retry.Content" xml:space="preserve"><value>重试</value></data>
+  <data name="EmptyList" xml:space="preserve"><value>此列表没有提醒事项。</value></data>
+  <data name="NoResults" xml:space="preserve"><value>没有符合搜索条件的提醒事项。</value></data>
+  <data name="OneReminder" xml:space="preserve"><value>1 条提醒事项</value></data>
+  <data name="ReminderCount" xml:space="preserve"><value>{0:N0} 条提醒事项</value></data>
+  <data name="CompleteNamed" xml:space="preserve"><value>完成「{0}」</value></data>
+  <data name="ReopenNamed" xml:space="preserve"><value>取消完成「{0}」</value></data>
+  <data name="Details" xml:space="preserve"><value>提醒事项详情</value></data>
+  <data name="Complete" xml:space="preserve"><value>标记为已完成</value></data>
+  <data name="Reopen" xml:space="preserve"><value>标记为未完成</value></data>
+  <data name="Flag" xml:space="preserve"><value>添加旗标</value></data>
+  <data name="Unflag" xml:space="preserve"><value>移除旗标</value></data>
+  <data name="DeleteReminder" xml:space="preserve"><value>删除提醒事项</value></data>
+  <data name="Title" xml:space="preserve"><value>标题</value></data>
+  <data name="Notes" xml:space="preserve"><value>备注</value></data>
+  <data name="DueDate" xml:space="preserve"><value>日期</value></data>
+  <data name="DueTime" xml:space="preserve"><value>时间</value></data>
+  <data name="AllDay" xml:space="preserve"><value>全天</value></data>
+  <data name="Priority" xml:space="preserve"><value>优先级</value></data>
+  <data name="Priority0" xml:space="preserve"><value>无</value></data>
+  <data name="Priority1" xml:space="preserve"><value>低优先级</value></data>
+  <data name="Priority2" xml:space="preserve"><value>中优先级</value></data>
+  <data name="Priority3" xml:space="preserve"><value>高优先级</value></data>
+  <data name="MoveToList" xml:space="preserve"><value>所属列表</value></data>
+  <data name="NewListText" xml:space="preserve"><value>新建列表</value></data>
+  <data name="EditListText" xml:space="preserve"><value>编辑列表</value></data>
+  <data name="DeleteListText" xml:space="preserve"><value>删除空列表</value></data>
+  <data name="ListName" xml:space="preserve"><value>名称</value></data>
+  <data name="ListColor" xml:space="preserve"><value>颜色</value></data>
+  <data name="ColorBlue" xml:space="preserve"><value>蓝色</value></data>
+  <data name="ColorGreen" xml:space="preserve"><value>绿色</value></data>
+  <data name="ColorPurple" xml:space="preserve"><value>紫色</value></data>
+  <data name="ColorOrange" xml:space="preserve"><value>橙色</value></data>
+  <data name="ColorPink" xml:space="preserve"><value>粉色</value></data>
+  <data name="Settings" xml:space="preserve"><value>设置</value></data>
+  <data name="Appearance" xml:space="preserve"><value>外观</value></data>
+  <data name="ThemeSystem" xml:space="preserve"><value>跟随系统</value></data>
+  <data name="ThemeLight" xml:space="preserve"><value>浅色</value></data>
+  <data name="ThemeDark" xml:space="preserve"><value>深色</value></data>
+  <data name="Apply" xml:space="preserve"><value>应用</value></data>
+  <data name="Cancel" xml:space="preserve"><value>取消</value></data>
+  <data name="Save" xml:space="preserve"><value>保存</value></data>
+  <data name="Delete" xml:space="preserve"><value>删除</value></data>
+  <data name="CloudTitleWelcome" xml:space="preserve"><value>连接 iCloud</value></data>
+  <data name="CloudDescriptionWelcome" xml:space="preserve"><value>使用 Apple 账户在这台电脑上打开 iCloud 资料库。</value></data>
+  <data name="CloudTitleSignIn" xml:space="preserve"><value>登录 Apple 账户</value></data>
+  <data name="CloudDescriptionSignIn" xml:space="preserve"><value>请输入与 Apple 账户关联的电子邮件地址或电话号码。</value></data>
+  <data name="CloudTitleCode" xml:space="preserve"><value>验证 Apple 账户</value></data>
+  <data name="CloudDescriptionCode" xml:space="preserve"><value>输入受信任设备或电话号码收到的六位验证码。使用短信时，先选择号码并发送验证码。</value></data>
+  <data name="CloudTitleAccessNeeded" xml:space="preserve"><value>批准访问 iCloud 数据</value></data>
+  <data name="CloudDescriptionAccessNeeded" xml:space="preserve"><value>发起请求后，请在受信任的 Apple 设备上确认。</value></data>
+  <data name="CloudTitleAccessWaiting" xml:space="preserve"><value>正在等待 Apple 设备批准</value></data>
+  <data name="CloudDescriptionAccessWaiting" xml:space="preserve"><value>在设备上批准后，返回这里检查状态。</value></data>
+  <data name="CloudTitleLibrary" xml:space="preserve"><value>已连接 iCloud</value></data>
+  <data name="CloudDescriptionLibrary" xml:space="preserve"><value>资料库已就绪。</value></data>
+  <data name="CloudConnect" xml:space="preserve"><value>继续连接</value></data>
+  <data name="CloudAppleId" xml:space="preserve"><value>电子邮件地址或电话号码</value></data>
+  <data name="CloudPassword" xml:space="preserve"><value>密码</value></data>
+  <data name="CloudSignIn" xml:space="preserve"><value>登录</value></data>
+  <data name="CloudDelivery" xml:space="preserve"><value>验证方式</value></data>
+  <data name="CloudCode" xml:space="preserve"><value>验证码</value></data>
+  <data name="CloudVerify" xml:space="preserve"><value>验证</value></data>
+  <data name="CloudSend" xml:space="preserve"><value>发送验证码</value></data>
+  <data name="CloudReloadOptions" xml:space="preserve"><value>重新加载验证方式</value></data>
+  <data name="CloudTrustedDevice" xml:space="preserve"><value>受信任的 Apple 设备</value></data>
+  <data name="CloudSms" xml:space="preserve"><value>短信发送至 {0}</value></data>
+  <data name="CloudCodeSent" xml:space="preserve"><value>已请求新的验证码。</value></data>
+  <data name="CloudSecurityKey" xml:space="preserve"><value>此账户需要安全密钥。当前 SDK 版本无法完成这种验证。</value></data>
+  <data name="CloudCodeLimited" xml:space="preserve"><value>Apple 已限制请求新验证码。请使用现有设备验证码，或稍后重试。</value></data>
+  <data name="CloudRequestApproval" xml:space="preserve"><value>请求批准</value></data>
+  <data name="CloudCheckApproval" xml:space="preserve"><value>检查批准状态</value></data>
+  <data name="CloudApprovalFailed" xml:space="preserve"><value>无法检查数据访问权限，请重试。</value></data>
+  <data name="CloudEnterCredentials" xml:space="preserve"><value>请输入 Apple 账户和密码。</value></data>
+  <data name="CloudEnterCode" xml:space="preserve"><value>请选择验证方式并输入六位数字验证码。</value></data>
+  <data name="CloudOpenFailed" xml:space="preserve"><value>无法打开 iCloud 资料。请检查本地 SDK 或重试。</value></data>
+  <data name="CloudSignInFailed" xml:space="preserve"><value>登录失败。请检查 Apple 账户、密码和网络连接。</value></data>
+  <data name="CloudCodeSendFailed" xml:space="preserve"><value>无法发送验证码，请稍后重试。</value></data>
+  <data name="CloudCodeFailed" xml:space="preserve"><value>验证未能完成，请检查验证码和验证方式。</value></data>
+  <data name="CloudSignOutFailed" xml:space="preserve"><value>无法退出登录，请重试。</value></data>
+  <data name="CloudReadOnly" xml:space="preserve"><value>已连接 · 当前 SDK 仅提供只读访问</value></data>
+  <data name="CloudReadFailed" xml:space="preserve"><value>无法读取此 iCloud 内容，请刷新或重试。</value></data>
+  <data name="CloudSyncRunning" xml:space="preserve"><value>正在同步 iCloud…</value></data>
+  <data name="CloudSyncPending" xml:space="preserve"><value>同步已暂停 · SDK 资料中有 {0} 项待提交更改</value></data>
+  <data name="CloudOffline" xml:space="preserve"><value>暂时无法连接 Apple 服务，请检查网络。</value></data>
+  <data name="CloudSyncFailed" xml:space="preserve"><value>同步失败。请检查网络，或重新连接账户。</value></data>
+  <data name="CloudSyncIncomplete" xml:space="preserve"><value>同步已暂停，或有部分更改未能提交。</value></data>
+  <data name="CloudSyncComplete" xml:space="preserve"><value>上次同步 {0:g} · 只读</value></data>
+  <data name="CloudSyncFooter.Content" xml:space="preserve"><value>立即同步</value></data>
+  <data name="CloudAppearance" xml:space="preserve"><value>外观</value></data>
+  <data name="CloudSystem" xml:space="preserve"><value>跟随系统</value></data>
+  <data name="CloudLight" xml:space="preserve"><value>浅色</value></data>
+  <data name="CloudDark" xml:space="preserve"><value>深色</value></data>
+  <data name="CloudSignedIn" xml:space="preserve"><value>Apple 账户已连接</value></data>
+  <data name="CloudVersion" xml:space="preserve"><value>Floud {0} · Skykeep {1}</value></data>
+  <data name="CloudSettings" xml:space="preserve"><value>设置</value></data>
+  <data name="CloudApply" xml:space="preserve"><value>应用</value></data>
+  <data name="CloudSignOut" xml:space="preserve"><value>退出登录</value></data>
+  <data name="CloudClose" xml:space="preserve"><value>关闭</value></data>
+  <data name="CloudCancel" xml:space="preserve"><value>取消</value></data>
+  <data name="CloudConfirmSignOut" xml:space="preserve"><value>要退出共用的 Floud 资料吗？SDK 会清除本机会话和缓存。</value></data>
+  <data name="LockedNoteText" xml:space="preserve"><value>此备忘录已锁定。</value></data>
+  <data name="CloudBack" xml:space="preserve"><value>返回</value></data>
+  <data name="CloudSdkSource" xml:space="preserve"><value>Skykeep SDK · 源码与许可证</value></data>
+  <data name="CloudTitleProfileBusy" xml:space="preserve"><value>iCloud 正由另一应用使用</value></data>
+  <data name="CloudDescriptionProfileBusy" xml:space="preserve"><value>另一个 Floud 应用已连接这份 iCloud 资料。关闭它可以保留登录会话，然后在这里重试。</value></data>
+  <data name="CloudRetryConnection" xml:space="preserve"><value>重试</value></data>
+</root>
