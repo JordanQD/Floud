@@ -234,12 +234,14 @@ public sealed partial class CloudAccountViewModel(CloudLibrary library) : Observ
     {
         VerificationOptions options = await session.VerificationOptionsAsync();
         var deliveries = new List<CodeDelivery>();
-        if (options.TrustedDevices != 0)
-            deliveries.Add(new CodeDelivery(Text("CloudTrustedDevice"), null));
         if (!options.SecurityKeyRequired)
+        {
+            // The reported count is a delivery hint. The user may already have a device code.
+            deliveries.Add(new CodeDelivery(Text("CloudTrustedDevice"), null));
             deliveries.AddRange(options.Phones.Select(phone => new CodeDelivery(
                 string.Format(Text("CloudSms"), phone.MaskedNumber), phone.Id)));
-        Deliveries = options.SecurityKeyRequired ? [] : deliveries;
+        }
+        Deliveries = deliveries;
         DeliveryIndex = Deliveries.Count > 0 ? 0 : -1;
         CodeRequestsLimited = options.TooManyCodesSent;
         VerificationNotice = options.SecurityKeyRequired ? Text("CloudSecurityKey")

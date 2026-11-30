@@ -77,7 +77,7 @@
   <data name="CloudTitleSignIn" xml:space="preserve"><value>Sign in with your Apple Account</value></data>
   <data name="CloudDescriptionSignIn" xml:space="preserve"><value>Use the email address or phone number associated with your Apple Account.</value></data>
   <data name="CloudTitleCode" xml:space="preserve"><value>Verify your Apple Account</value></data>
-  <data name="CloudDescriptionCode" xml:space="preserve"><value>Enter the six-digit code from a trusted device or phone. To use SMS, select a phone and send a code first.</value></data>
+  <data name="CloudDescriptionCode" xml:space="preserve"><value>If a trusted device such as your iPhone already shows a code, enter it here. For SMS, select a phone number and request a code.</value></data>
   <data name="CloudTitleAccessNeeded" xml:space="preserve"><value>Approve iCloud data access</value></data>
   <data name="CloudDescriptionAccessNeeded" xml:space="preserve"><value>Request approval and confirm it on a trusted Apple device.</value></data>
   <data name="CloudTitleAccessWaiting" xml:space="preserve"><value>Waiting for your Apple device</value></data>

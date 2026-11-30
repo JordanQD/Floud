@@ -160,6 +160,7 @@ Preview edits are held in memory. The shared iCloud connection flow and the live
 - [x] Shared welcome, sign-in and account settings UI
 - [x] Reuse one OOBE window across both app launchers and preserve the current sign-in step
 - [x] Connect trusted-device and SMS verification, saved-session restoration and Advanced Data Protection approval to the SDK
+- [x] Keep trusted-device code entry available even when the SDK reports zero devices for a code challenge
 - [x] Connect read-only Notes folders, list, search and detail to the SDK
 - [x] Connect read-only Reminders smart views, counts, user lists and task detail to the SDK
 - [x] Connect manual synchronization, pending changes, sync status and network error paths

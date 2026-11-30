@@ -59,7 +59,7 @@
   <data name="CloudTitleSignIn" xml:space="preserve"><value>登录 Apple 账户</value></data>
   <data name="CloudDescriptionSignIn" xml:space="preserve"><value>请输入与 Apple 账户关联的电子邮件地址或电话号码。</value></data>
   <data name="CloudTitleCode" xml:space="preserve"><value>验证 Apple 账户</value></data>
-  <data name="CloudDescriptionCode" xml:space="preserve"><value>输入受信任设备或电话号码收到的六位验证码。使用短信时，先选择号码并发送验证码。</value></data>
+  <data name="CloudDescriptionCode" xml:space="preserve"><value>如果 iPhone 等受信任设备已弹出验证码，可以直接输入。要用短信，请先选择电话号码并发送验证码。</value></data>
   <data name="CloudTitleAccessNeeded" xml:space="preserve"><value>批准访问 iCloud 数据</value></data>
   <data name="CloudDescriptionAccessNeeded" xml:space="preserve"><value>发起请求后，请在受信任的 Apple 设备上确认。</value></data>
   <data name="CloudTitleAccessWaiting" xml:space="preserve"><value>正在等待 Apple 设备批准</value></data>
