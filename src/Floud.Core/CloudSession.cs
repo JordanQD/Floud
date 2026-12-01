@@ -100,17 +100,54 @@ public sealed class CloudSession : IAsyncDisposable
     public Task<IReadOnlyList<NoteSummary>> NotesAsync(string? folder, string query) => RunAsync(c =>
         query.Length == 0 ? c.Notes.GetNotesAsync(folder) : c.Notes.SearchAsync(query));
     public Task<NoteDocument> NoteAsync(string id) => RunAsync(c => c.Notes.GetNoteAsync(id));
+    public Task<string> CreateNoteAsync(string text, string? folder) => RunAsync(c => c.Notes.CreateNoteAsync(text, folder));
+    public Task SaveNoteAsync(NoteDocument original, string text) => RunAsync(c => c.Notes.SavePlainTextAsync(original, text));
+    public Task PinNoteAsync(string id, bool pinned) => RunAsync(c => c.Notes.SetPinnedAsync(id, pinned));
+    public Task MoveNoteAsync(string id, string folder) => RunAsync(c => c.Notes.MoveNoteAsync(id, folder));
+    public Task TrashNoteAsync(string id) => RunAsync(c => c.Notes.MoveToTrashAsync(id));
+    public Task CreateNoteFolderAsync(string name) => RunAsync(c => c.Notes.CreateFolderAsync(name));
+    public Task RenameNoteFolderAsync(string id, string name) => RunAsync(c => c.Notes.RenameFolderAsync(id, name));
+    public Task DeleteEmptyNoteFolderAsync(string id) => RunAsync(async c =>
+    {
+        var folders = await c.Notes.GetFoldersAsync();
+        if (folders.FirstOrDefault(folder => folder.Id == id) is not { Trash: false, Count: 0 }
+            || folders.Any(folder => folder.ParentId == id)
+            || (await c.Notes.GetNotesAsync(id)).Count != 0)
+            throw new InvalidOperationException("The Notes folder must be empty.");
+        await c.Notes.DeleteFolderAsync(id);
+    });
+
     public Task<IReadOnlyList<ReminderList>> ReminderListsAsync() => RunAsync(c => c.Reminders.GetListsAsync());
     public Task<ReminderCounts> ReminderCountsAsync() => RunAsync(c => c.Reminders.GetCountsAsync());
     public Task<IReadOnlyList<ReminderItem>> RemindersAsync(ReminderView view) => RunAsync(c => c.Reminders.GetRemindersAsync(view));
     public Task<IReadOnlyList<ReminderItem>> ListRemindersAsync(string id) =>
         RunAsync(c => c.Reminders.GetListRemindersAsync(id, includeCompleted: true));
+    public Task<string> CreateReminderAsync(string list, string title, long? due, bool allDay) =>
+        RunAsync(c => c.Reminders.CreateReminderAsync(list, title, due, allDay));
+    public Task UpdateReminderAsync(string id, ReminderUpdate update) => RunAsync(c => c.Reminders.UpdateReminderAsync(id, update));
+    public Task CompleteReminderAsync(string id, bool completed) => RunAsync(c => c.Reminders.SetCompletedAsync(id, completed));
+    public Task DeleteReminderAsync(string id) => RunAsync(c => c.Reminders.DeleteReminderAsync(id));
+    public Task CreateReminderListAsync(string name) => RunAsync(c => c.Reminders.CreateListAsync(name));
+    public Task RenameReminderListAsync(string id, string name) => RunAsync(c => c.Reminders.RenameListAsync(id, name));
+    public Task ColourReminderListAsync(string id, string colour) => RunAsync(c => c.Reminders.SetListColourAsync(id, colour));
+    public Task DeleteEmptyReminderListAsync(string id) => RunAsync(async c =>
+    {
+        if ((await c.Reminders.GetListRemindersAsync(id, includeCompleted: true)).Count != 0)
+            throw new InvalidOperationException("The Reminders list must be empty.");
+        await c.Reminders.DeleteListAsync(id);
+    });
 
     public Task<uint> PendingAsync() => RunAsync(c => c.Reminders.GetUnsentChangesAsync());
     public Task<bool> AppleReachableAsync() => RunAsync(c => c.Account.CheckAppleReachabilityAsync());
-    public Task<SyncResult> SyncAsync(CloudLibrary library) => RunAsync(c => library == CloudLibrary.Notes
-        ? c.Sync.SyncNotesAsync()
-        : c.Sync.SyncRemindersAsync());
+    public Task<SyncResult> SyncAsync(CloudLibrary library, bool uploadPendingChanges) => RunAsync(c => library == CloudLibrary.Notes
+        ? c.Sync.SyncNotesAsync(uploadPendingChanges)
+        : c.Sync.SyncRemindersAsync(uploadPendingChanges));
+
+    private Task RunAsync(Func<ICloudClient, Task> action) => RunAsync(async c =>
+    {
+        await action(c).ConfigureAwait(false);
+        return true;
+    });
 
     private async Task<T> RunAsync<T>(Func<ICloudClient, Task<T>> action)
     {

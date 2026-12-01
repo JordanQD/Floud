@@ -27,6 +27,8 @@ public sealed partial class RemindersWorkspaceViewModel(bool isPreview) : Observ
     public PreviewList? ActiveList => lists.Find(list => list.Id == SelectedId);
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanQuickAdd), nameof(CanManageList))]
+    [NotifyCanExecuteChangedFor(nameof(QuickAddCommand))]
     public partial bool IsReady { get; private set; }
 
     [ObservableProperty]
@@ -58,8 +60,10 @@ public sealed partial class RemindersWorkspaceViewModel(bool isPreview) : Observ
     public partial string DraftTitle { get; set; } = string.Empty;
 
     public bool HasNoResults => Rows.Count == 0;
-    public bool CanQuickAdd => IsPreview && IsReady && SelectedId != Completed;
-    public bool CanManageList => IsPreview && ActiveList is not null;
+    public bool CanQuickAdd => IsReady && SelectedId != Completed
+        && (IsPreview || (SelectedId != Flagged && QuickAddList is not null));
+    public bool CanManageList => IsReady && ActiveList is not null;
+    private PreviewList? QuickAddList => ActiveList ?? (lists.Count == 1 ? lists[0] : null);
     public string EmptyMessage => Text(string.IsNullOrWhiteSpace(Query) ? "EmptyList" : "NoResults");
     public string CountLabel => Rows.Count == 1 ? Text("OneReminder") : Format("ReminderCount", Rows.Count);
 
@@ -117,10 +121,25 @@ public sealed partial class RemindersWorkspaceViewModel(bool isPreview) : Observ
     }
 
     [RelayCommand(CanExecute = nameof(CanSubmit))]
-    private void QuickAdd()
+    private async Task QuickAddAsync()
     {
         DateOnly today = DateOnly.FromDateTime(DateTime.Today);
         DateOnly? date = SelectedId switch { Today => today, Scheduled => today.AddDays(1), _ => null };
+        if (!IsPreview)
+        {
+            if (QuickAddList is { } list)
+            {
+                string title = DraftTitle.Trim();
+                if (await Account.WriteAsync(session => session.CreateReminderAsync(list.Id, title,
+                    ToDueSeconds(date, null), date.HasValue)))
+                {
+                    DraftTitle = string.Empty;
+                    Query = string.Empty;
+                }
+            }
+            return;
+        }
+
         var reminder = new ReminderEntry(Guid.NewGuid().ToString("N"),
             ActiveList?.Id ?? lists[0].Id, DraftTitle.Trim(), string.Empty, date,
             IsFlagged: SelectedId == Flagged);
@@ -132,32 +151,40 @@ public sealed partial class RemindersWorkspaceViewModel(bool isPreview) : Observ
 
     public ReminderEntry? Find(string id) => reminders.Find(entry => entry.Id == id);
 
-    public void Update(ReminderEntry revised)
+    public async Task<bool> UpdateAsync(ReminderEntry revised)
     {
-        if (!IsPreview)
-            return;
-
         int index = reminders.FindIndex(entry => entry.Id == revised.Id);
         if (index < 0)
-            return;
+            return false;
+
+        var original = reminders[index];
+        if (!IsPreview)
+            return await UpdateLiveAsync(original, revised);
 
         reminders[index] = revised;
         RefreshLibrary();
+        return true;
     }
 
-    public void Delete(ReminderEntry entry)
+    public async Task DeleteAsync(ReminderEntry entry)
     {
         if (!IsPreview)
+        {
+            await Account.WriteAsync(session => session.DeleteReminderAsync(entry.Id));
             return;
+        }
 
         reminders.RemoveAll(item => item.Id == entry.Id);
         RefreshLibrary();
     }
 
-    public void SaveList(PreviewList? list, string name, int colorIndex)
+    public async Task SaveListAsync(PreviewList? list, string name, int colorIndex)
     {
         if (!IsPreview)
+        {
+            await SaveLiveListAsync(list, name, colorIndex);
             return;
+        }
 
         if (list is null)
         {
@@ -174,12 +201,20 @@ public sealed partial class RemindersWorkspaceViewModel(bool isPreview) : Observ
     }
 
     public bool CanDeleteList(PreviewList list) =>
-        IsPreview && lists.Count > 1 && reminders.All(item => item.ListId != list.Id);
+        IsReady && Account.CanAct && lists.Count > 1 && (IsPreview
+            ? reminders.All(item => item.ListId != list.Id)
+            : Destinations.Any(destination => destination.Id == list.Id && destination.Count == 0));
 
-    public void DeleteList(PreviewList list)
+    public async Task DeleteListAsync(PreviewList list)
     {
         if (!CanDeleteList(list))
             return;
+
+        if (!IsPreview)
+        {
+            await Account.WriteAsync(session => session.DeleteEmptyReminderListAsync(list.Id), queued: false);
+            return;
+        }
 
         lists.Remove(list);
         SelectedId = All;
@@ -188,7 +223,7 @@ public sealed partial class RemindersWorkspaceViewModel(bool isPreview) : Observ
 
     partial void OnQueryChanged(string value) => RefreshRows();
 
-    private bool CanSubmit() => CanQuickAdd && !string.IsNullOrWhiteSpace(DraftTitle);
+    private bool CanSubmit() => CanQuickAdd && Account.CanAct && !string.IsNullOrWhiteSpace(DraftTitle);
 
     private void RefreshLibrary()
     {
@@ -232,7 +267,7 @@ public sealed partial class RemindersWorkspaceViewModel(bool isPreview) : Observ
 
         if (lists.FirstOrDefault(list => list.Id == item.ListId) is { } list)
             details.Add(list.Name);
-        return new(item, string.Join(" · ", details), Format(item.IsCompleted ? "ReopenNamed" : "CompleteNamed", item.Title), IsPreview);
+        return new(item, string.Join(" · ", details), Format(item.IsCompleted ? "ReopenNamed" : "CompleteNamed", item.Title), true);
     }
 
     private string Format(string key, object value) => string.Format(CultureInfo.CurrentCulture, Text(key), value);

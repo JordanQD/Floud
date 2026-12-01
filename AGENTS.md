@@ -10,7 +10,7 @@
 
 - Notes 和 Reminders 是两个 Windows x64 原生 WinUI 3 应用。各自拥有入口、窗口、应用标识、图标和任务栏入口，能够独立构建与启动。保持未来可独立安装、升级和卸载。
 - 使用 C#、Windows App SDK、XAML 和 CommunityToolkit.Mvvm。优先使用系统控件和微软维护的依赖。保持 `Floud.Core` 为 SDK 调用边界，`Floud.UI` 为共享主题和控件层。避免引入其他 UI 框架、网页套壳或无关依赖。
-- 使用 `Directory.Packages.props` 和现有 NuGet 源精确引用 `Skykeep.Windows.SDK 0.1.46`。根据实际公共 API 和验证结果实现功能。SDK 缺口记录到 [SDK-REQUIREMENTS.md](docs/SDK-REQUIREMENTS.md)，写明能力、接口建议、场景及优先级。
+- 使用 `Directory.Packages.props` 和现有 NuGet 源精确引用 `Skykeep.Windows.SDK`。根据实际公共 API 和验证结果实现功能。SDK 缺口记录到 [SDK-REQUIREMENTS.md](docs/SDK-REQUIREMENTS.md)，写明能力、接口建议、场景及优先级。
 - SDK 独立维护。禁止在应用任务内修改 SDK 仓库或升级 SDK 版本、安装 Rust 工具链、执行 Cargo、编译 Rust、生成或复制 UniFFI Bindings、绕过公共 API 调用原生 FFI，或重复实现协议、认证、凭据和底层同步。
 - Phase 3 不默认引入常驻服务。通知调度、自动更新、Store 发布、完整富文本和高级附件管理按路线图执行。日历、联系人、照片与 iCloud Drive 在范围外。
 

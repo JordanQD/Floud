@@ -8,6 +8,6 @@
     <PackageVersion Include="Microsoft.Windows.SDK.BuildTools.WinApp" Version="0.8.0" />
     <PackageVersion Include="Microsoft.Windows.SDK.BuildTools.WinUIAnalyzer" Version="0.8.0" />
     <PackageVersion Include="Microsoft.WindowsAppSDK" Version="2.7.0" />
-    <PackageVersion Include="Skykeep.Windows.SDK" Version="[0.1.46]" />
+    <PackageVersion Include="Skykeep.Windows.SDK" Version="[0.1.46-write.1]" />
   </ItemGroup>
 </Project>

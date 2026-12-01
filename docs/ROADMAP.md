@@ -101,7 +101,7 @@ Deliverable: Skykeep.Windows.SDK 0.1.46 with a local NuGet feed and an Actions a
 
 ## Phase 3 — Native UI & MVP
 
-Status: Phase 3.1 through 3.3 completed. Phase 3.4 account and read-only integration implemented. Live account verification and SDK write support remain open.
+Status: Phase 3.1 through 3.3 completed. Phase 3.4 account, read and basic write paths are implemented. Real-account sign-in was verified locally. Real-account session restoration, reads, write round trips and synchronization still need verification.
 
 Repository: Floud
 
@@ -165,8 +165,11 @@ Preview edits are held in memory. The shared iCloud connection flow and the live
 - [x] Connect read-only Reminders smart views, counts, user lists and task detail to the SDK
 - [x] Connect manual synchronization, pending changes, sync status and network error paths
 - [x] Implement exclusive access to the shared profile for Notes and Reminders
-- [ ] Verify sign-in, verification, session restoration, iCloud reads and synchronization with a real account locally
-- [ ] Integrate and validate basic CRUD after SDK write APIs are available
+- [x] Verify sign-in and two-factor verification with a real account locally (confirmed by the user)
+- [ ] Verify session restoration, iCloud reads and synchronization with a real account locally
+- [x] Reference the SDK build that exposes basic write APIs
+- [x] Connect basic Notes and Reminders edits to the SDK and expose explicit upload via manual sync
+- [ ] Verify basic CRUD and upload against dedicated iCloud test data
 
 The Release x64 solution builds with zero warnings and errors. Both apps started independently in Windows Sandbox. UI Automation verified the welcome page, the blank sign-in form, empty-field validation, the profile-in-use message in the other app, and profile handoff after Back and window close. The test initialized Skykeep against an empty sandbox profile. Both apps also started in `--preview` and displayed their sample lists.
 
@@ -174,7 +177,9 @@ The shared OOBE follow-up was verified in both launch orders. Starting the secon
 
 On clean Windows, the Skykeep native engine requires the Visual C++ v14 x64 Redistributable. The final Sandbox run used the installed Microsoft-signed runtime. The MSIX manifests use a path-specific exclusion for the shared profile, which requires Windows 11. See the [local setup](../README.md#本地构建和启动).
 
-Skykeep.Windows.SDK 0.1.46 provides read and synchronization methods. Both applications expose cloud content as read-only. See [SDK requirements](SDK-REQUIREMENTS.md) for the public write API gap.
+Skykeep.Windows.SDK 0.1.46-write.1 exposes basic writes in addition to reads and synchronization. Both apps consume the package downloaded from the SDK workflow. Notes saves only eligible plain-text content and supports moving items to Recently Deleted. Reminders supports creating and updating tasks, completion and deletion. Folder and list management uses the corresponding SDK operations, and deletion is gated by the cached container being empty. See [SDK requirements](SDK-REQUIREMENTS.md) for outstanding capabilities and validation. [Verified SDK build](https://github.com/JordanQD/iCloud-Windows-SDK/actions/runs/46560925419)
+
+The Release x64 write integration builds with zero warnings or errors. The offline fixture verified local Notes and Reminders writes through Floud.Core, stale note edit rejection, nonempty container deletion guards, queued changes and SQLite integrity. The fixture used a temporary profile and synthetic records. Sandbox previews verified note creation, editing and trash, and reminder creation, editing, completion, reopening and deletion. Cloud folder/list mutations and upload require real-account verification.
 
 ### Phase 3.5 — MVP Stabilization
 
@@ -386,7 +391,7 @@ The application and SDK use independent version schemes.
 Example:
 
 - Skykeep upstream: 0.1.46
-- Skykeep Windows SDK: 0.1.46.1
+- Skykeep Windows SDK: 0.1.46-write.1
 - Floud: 0.1.0-alpha
 
 SDK versions must be explicitly pinned in Floud.

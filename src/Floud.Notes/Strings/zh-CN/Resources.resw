@@ -90,15 +90,19 @@
   <data name="CloudCodeSendFailed" xml:space="preserve"><value>无法发送验证码，请稍后重试。</value></data>
   <data name="CloudCodeFailed" xml:space="preserve"><value>验证未能完成，请检查验证码和验证方式。</value></data>
   <data name="CloudSignOutFailed" xml:space="preserve"><value>无法退出登录，请重试。</value></data>
-  <data name="CloudReadOnly" xml:space="preserve"><value>已连接 · 当前 SDK 仅提供只读访问</value></data>
   <data name="CloudReadFailed" xml:space="preserve"><value>无法读取此 iCloud 内容，请刷新或重试。</value></data>
   <data name="CloudSyncRunning" xml:space="preserve"><value>正在同步 iCloud…</value></data>
-  <data name="CloudSyncPending" xml:space="preserve"><value>同步已暂停 · SDK 资料中有 {0} 项待提交更改</value></data>
+  <data name="CloudSyncPending" xml:space="preserve"><value>共用资料中仍有 {0} 项待提交更改。</value></data>
   <data name="CloudOffline" xml:space="preserve"><value>暂时无法连接 Apple 服务，请检查网络。</value></data>
   <data name="CloudSyncFailed" xml:space="preserve"><value>同步失败。请检查网络，或重新连接账户。</value></data>
   <data name="CloudSyncIncomplete" xml:space="preserve"><value>同步已暂停，或有部分更改未能提交。</value></data>
-  <data name="CloudSyncComplete" xml:space="preserve"><value>上次同步 {0:g} · 只读</value></data>
-  <data name="CloudSyncFooter.Content" xml:space="preserve"><value>立即同步</value></data>
+  <data name="CloudSyncComplete" xml:space="preserve"><value>上次同步 {0:g}</value></data>
+  <data name="CloudSyncFooter.Content" xml:space="preserve"><value>同步并上传更改</value></data>
+  <data name="CloudWriteFailed" xml:space="preserve"><value>无法保存此更改。请检查连接，刷新后确认资料的最新状态。</value></data>
+  <data name="CloudWriteQueued" xml:space="preserve"><value>已保存到本地，等待上传。</value></data>
+  <data name="CloudWriteComplete" xml:space="preserve"><value>已更新 iCloud 资料。</value></data>
+  <data name="CloudTrashNoteMessage" xml:space="preserve"><value>将此备忘录移至最近删除？下次同步会提交此更改。</value></data>
+  <data name="CloudDeleteFolderMessage" xml:space="preserve"><value>从 iCloud 删除这个空文件夹？</value></data>
   <data name="CloudAppearance" xml:space="preserve"><value>外观</value></data>
   <data name="CloudSystem" xml:space="preserve"><value>跟随系统</value></data>
   <data name="CloudLight" xml:space="preserve"><value>浅色</value></data>
@@ -110,7 +114,7 @@
   <data name="CloudSignOut" xml:space="preserve"><value>退出登录</value></data>
   <data name="CloudClose" xml:space="preserve"><value>关闭</value></data>
   <data name="CloudCancel" xml:space="preserve"><value>取消</value></data>
-  <data name="CloudConfirmSignOut" xml:space="preserve"><value>要退出共用的 Floud 资料吗？SDK 会清除本机会话和缓存。</value></data>
+  <data name="CloudConfirmSignOut" xml:space="preserve"><value>退出共用的 Floud 账户？退出会清除本机会话、缓存和还没有上传的更改。</value></data>
   <data name="LockedNoteText" xml:space="preserve"><value>此备忘录已锁定。</value></data>
   <data name="CloudBack" xml:space="preserve"><value>返回</value></data>
   <data name="CloudSdkSource" xml:space="preserve"><value>Skykeep SDK · 源码与许可证</value></data>

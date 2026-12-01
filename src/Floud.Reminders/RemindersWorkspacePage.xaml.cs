@@ -174,7 +174,7 @@ public sealed partial class RemindersWorkspacePage : Page
             await Task.Yield();
             await ShowAppearanceAsync();
         }
-        else if (ViewModel.IsPreview && args.InvokedItemContainer is { Tag: "new-list" })
+        else if (ViewModel.Account.CanAct && args.InvokedItemContainer is { Tag: "new-list" })
         {
             await EditListAsync(null);
         }
@@ -189,21 +189,29 @@ public sealed partial class RemindersWorkspacePage : Page
         }
     }
 
-    private void CompleteReminder_Click(object sender, RoutedEventArgs args)
+    private async void CompleteReminder_Click(object sender, RoutedEventArgs args)
     {
-        if (sender is CheckBox { Tag: string id, IsChecked: bool completed } && ViewModel.Find(id) is { } entry)
-            ViewModel.Update(entry with { IsCompleted = completed });
+        if (sender is CheckBox { Tag: string id, IsChecked: bool completed } checkbox && ViewModel.Find(id) is { } entry)
+        {
+            checkbox.IsEnabled = false;
+            try
+            {
+                if (!await ViewModel.UpdateAsync(entry with { IsCompleted = completed }))
+                    checkbox.IsChecked = entry.IsCompleted;
+            }
+            finally { checkbox.IsEnabled = true; }
+        }
     }
 
     private async void ReminderList_ItemClick(object sender, ItemClickEventArgs args)
     {
-        if (args.ClickedItem is ReminderRow row)
+        if (ViewModel.Account.CanAct && args.ClickedItem is ReminderRow row)
             await EditReminderAsync(row.Entry);
     }
 
     private void ReminderList_ContextRequested(UIElement sender, ContextRequestedEventArgs args)
     {
-        if (!ViewModel.IsPreview)
+        if (!ViewModel.Account.CanAct)
             return;
 
         for (DependencyObject? element = args.OriginalSource as DependencyObject;
@@ -217,14 +225,16 @@ public sealed partial class RemindersWorkspacePage : Page
             var menu = new MenuFlyout();
             AddAction(menu, "Details", async () => await EditReminderAsync(entry));
             AddAction(menu, entry.IsCompleted ? "Reopen" : "Complete",
-                () => ViewModel.Update(entry with { IsCompleted = !entry.IsCompleted }));
+                async () => { await ViewModel.UpdateAsync(entry with { IsCompleted = !entry.IsCompleted }); });
             AddAction(menu, entry.IsFlagged ? "Unflag" : "Flag",
-                () => ViewModel.Update(entry with { IsFlagged = !entry.IsFlagged }));
+                async () => { await ViewModel.UpdateAsync(entry with { IsFlagged = !entry.IsFlagged }); });
             menu.Items.Add(new MenuFlyoutSeparator());
             AddAction(menu, "DeleteReminder", async () =>
             {
-                if (await ConfirmDeleteAsync("DeleteReminder", entry.Title))
-                    ViewModel.Delete(entry);
+                string message = ViewModel.IsPreview ? entry.Title
+                    : string.Format(CultureInfo.CurrentCulture, ViewModel.Text("CloudDeleteReminderMessage"), entry.Title);
+                if (await ConfirmDeleteAsync("DeleteReminder", message))
+                    await ViewModel.DeleteAsync(entry);
             });
 
             if (args.TryGetPosition(anchor, out var position))
@@ -236,11 +246,11 @@ public sealed partial class RemindersWorkspacePage : Page
         }
     }
 
-    private void AddAction(MenuFlyout menu, string key, Action action)
+    private void AddAction(MenuFlyout menu, string key, Func<Task> action)
     {
         var item = new MenuFlyoutItem { Text = ViewModel.Text(key) };
         AutomationProperties.SetAutomationId(item, key);
-        item.Click += (_, _) => action();
+        item.Click += async (_, _) => await action();
         menu.Items.Add(item);
     }
 }

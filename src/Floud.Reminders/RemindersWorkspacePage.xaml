@@ -52,7 +52,7 @@
                     AutomationProperties.AutomationId="NewList"
                     Icon="Add"
                     Tag="new-list"
-                    Visibility="{x:Bind local:RemindersWorkspacePage.Show(ViewModel.IsPreview), Mode=OneTime}"
+                    IsEnabled="{x:Bind ViewModel.Account.CanAct, Mode=OneWay, FallbackValue=False}"
                     SelectsOnInvoked="False" />
             </NavigationView.FooterMenuItems>
 
@@ -74,6 +74,7 @@
                         Grid.Column="1"
                         AutomationProperties.AutomationId="ListActions"
                         VerticalAlignment="Top"
+                        IsEnabled="{x:Bind ViewModel.Account.CanAct, Mode=OneWay, FallbackValue=False}"
                         Visibility="{x:Bind local:RemindersWorkspacePage.Show(ViewModel.CanManageList), Mode=OneWay}">
                         <SymbolIcon Symbol="More" />
                         <Button.Flyout>

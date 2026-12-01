@@ -108,15 +108,19 @@
   <data name="CloudCodeSendFailed" xml:space="preserve"><value>Couldn't send a verification code. Try again later.</value></data>
   <data name="CloudCodeFailed" xml:space="preserve"><value>Verification could not be completed. Check the code and verification method.</value></data>
   <data name="CloudSignOutFailed" xml:space="preserve"><value>Couldn't sign out. Try again.</value></data>
-  <data name="CloudReadOnly" xml:space="preserve"><value>Connected · Read-only with this SDK version</value></data>
   <data name="CloudReadFailed" xml:space="preserve"><value>Couldn't read this iCloud content. Refresh or try again.</value></data>
   <data name="CloudSyncRunning" xml:space="preserve"><value>Syncing iCloud…</value></data>
-  <data name="CloudSyncPending" xml:space="preserve"><value>Sync blocked · {0} pending changes in the SDK profile</value></data>
+  <data name="CloudSyncPending" xml:space="preserve"><value>The shared profile still has {0} pending changes.</value></data>
   <data name="CloudOffline" xml:space="preserve"><value>Apple services are unreachable. Check your connection.</value></data>
   <data name="CloudSyncFailed" xml:space="preserve"><value>Sync failed. Check your connection or reopen the account.</value></data>
   <data name="CloudSyncIncomplete" xml:space="preserve"><value>Sync paused or some changes could not be delivered.</value></data>
-  <data name="CloudSyncComplete" xml:space="preserve"><value>Last synced {0:g} · Read-only</value></data>
-  <data name="CloudSyncFooter.Content" xml:space="preserve"><value>Sync now</value></data>
+  <data name="CloudSyncComplete" xml:space="preserve"><value>Last synced {0:g}</value></data>
+  <data name="CloudSyncFooter.Content" xml:space="preserve"><value>Sync and upload changes</value></data>
+  <data name="CloudWriteFailed" xml:space="preserve"><value>Could not save this change. Check your connection and refresh to confirm the current state.</value></data>
+  <data name="CloudWriteQueued" xml:space="preserve"><value>Saved locally. Waiting to upload.</value></data>
+  <data name="CloudWriteComplete" xml:space="preserve"><value>Updated in iCloud.</value></data>
+  <data name="CloudDeleteReminderMessage" xml:space="preserve"><value>Delete “{0}” and its subtasks? The change will be sent on the next sync.</value></data>
+  <data name="CloudDeleteListMessage" xml:space="preserve"><value>Delete this empty list from iCloud?</value></data>
   <data name="CloudAppearance" xml:space="preserve"><value>Appearance</value></data>
   <data name="CloudSystem" xml:space="preserve"><value>Use system setting</value></data>
   <data name="CloudLight" xml:space="preserve"><value>Light</value></data>
@@ -128,7 +132,7 @@
   <data name="CloudSignOut" xml:space="preserve"><value>Sign out</value></data>
   <data name="CloudClose" xml:space="preserve"><value>Close</value></data>
   <data name="CloudCancel" xml:space="preserve"><value>Cancel</value></data>
-  <data name="CloudConfirmSignOut" xml:space="preserve"><value>Sign out of the shared Floud profile? The SDK clears its local session and cached library.</value></data>
+  <data name="CloudConfirmSignOut" xml:space="preserve"><value>Sign out of the shared Floud account? This clears the local session, cache, and changes that haven't been uploaded.</value></data>
   <data name="LockedNoteText" xml:space="preserve"><value>This note is locked.</value></data>
   <data name="CloudBack" xml:space="preserve"><value>Back</value></data>
   <data name="CloudSdkSource" xml:space="preserve"><value>Skykeep SDK · Source and license</value></data>

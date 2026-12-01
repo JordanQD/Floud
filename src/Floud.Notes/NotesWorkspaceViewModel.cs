@@ -70,14 +70,16 @@ public sealed partial class NotesWorkspaceViewModel : ObservableObject
     public partial string DraftTitle { get; set; } = string.Empty;
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SaveDraftCommand))]
     public partial string DraftBody { get; set; } = string.Empty;
 
     public bool HasSelection => SelectedNote is not null;
     public bool SelectionIsLocked => SelectedNote?.IsLocked == true;
-    public bool CanBrowse => IsReady && !IsEditing;
-    public bool CanCreate => IsPreview && CanBrowse && SelectedFolder.Kind != FolderKind.Trash;
-    public bool CanCreateFolder => IsPreview && CanBrowse;
-    public bool CanEdit => IsPreview && CanBrowse && SelectedNote is { IsLocked: false, IsTrashed: false };
+    public bool CanBrowse => IsReady && !IsEditing && Account.CanAct;
+    public bool CanCreate => CanBrowse && SelectedFolder.Kind != FolderKind.Trash;
+    public bool CanCreateFolder => CanBrowse;
+    public bool CanEdit => CanBrowse && SelectedNote is { IsLocked: false, IsTrashed: false }
+        && (IsPreview || CanEditLiveNote());
     public bool ShowEmptyList => Groups.Count == 0;
     public string EmptyListText => Text(string.IsNullOrWhiteSpace(Query) ? "EmptyFolder" : "NoResults");
 
@@ -146,12 +148,20 @@ public sealed partial class NotesWorkspaceViewModel : ObservableObject
             BeginDraft(SelectedNote);
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanCancelDraft))]
     private void CancelDraft() => EndDraft();
 
+    private bool CanCancelDraft() => Account.CanAct;
+
     [RelayCommand(CanExecute = nameof(CanSaveDraft))]
-    private void SaveDraft()
+    private async Task SaveDraftAsync()
     {
+        if (!IsPreview)
+        {
+            await SaveLiveDraftAsync();
+            return;
+        }
+
         if (editingNote is null)
         {
             string folderId = SelectedFolder.Kind == FolderKind.Folder
@@ -177,51 +187,79 @@ public sealed partial class NotesWorkspaceViewModel : ObservableObject
         ReplaceNote(revised);
     }
 
-    public void TogglePin(NoteEntry note)
+    public async Task TogglePinAsync(NoteEntry note)
     {
-        if (CanBrowse && !note.IsTrashed)
+        if (!CanBrowse || note.IsTrashed)
+            return;
+        if (IsPreview)
             ReplaceNote(note with { IsPinned = !note.IsPinned });
+        else
+            await Account.WriteAsync(session => session.PinNoteAsync(note.Id, !note.IsPinned));
     }
 
-    public void ToggleTrash(NoteEntry note)
+    public async Task ToggleTrashAsync(NoteEntry note)
     {
-        if (CanBrowse)
+        if (!CanBrowse)
+            return;
+        if (IsPreview)
             ReplaceNote(note with { IsTrashed = !note.IsTrashed });
+        else if (!note.IsTrashed)
+            await Account.WriteAsync(session => session.TrashNoteAsync(note.Id));
     }
 
-    public void MoveNote(NoteEntry note, NotesFolder destination)
+    public async Task MoveNoteAsync(NoteEntry note, NotesFolder destination)
     {
-        if (CanBrowse && !note.IsTrashed && IsRegularFolder(destination))
+        if (!CanBrowse || note.IsTrashed || !IsRegularFolder(destination))
+            return;
+        if (IsPreview)
             ReplaceNote(note with { FolderId = destination.Id });
+        else
+            await Account.WriteAsync(session => session.MoveNoteAsync(note.Id, destination.Id));
     }
 
     public IReadOnlyList<NotesFolder> GetMoveDestinations(NoteEntry note) =>
         Folders.Where(folder => IsRegularFolder(folder) && folder.Id != note.FolderId).ToArray();
 
-    public void AddFolder(string name)
+    public async Task AddFolderAsync(string name)
     {
         if (!CanCreateFolder || string.IsNullOrWhiteSpace(name))
             return;
+
+        if (!IsPreview)
+        {
+            await Account.WriteAsync(session => session.CreateNoteFolderAsync(name.Trim()), queued: false);
+            return;
+        }
 
         var folder = new NotesFolder(Guid.NewGuid().ToString("N"), name.Trim(), FolderKind.Folder);
         Folders.Insert(Folders.IndexOf(TrashFolder), folder);
         SelectFolder(folder);
     }
 
-    public void RenameFolder(NotesFolder folder, string name)
+    public async Task RenameFolderAsync(NotesFolder folder, string name)
     {
-        if (CanBrowse && IsRegularFolder(folder) && !string.IsNullOrWhiteSpace(name))
+        if (!CanBrowse || !IsRegularFolder(folder) || string.IsNullOrWhiteSpace(name))
+            return;
+        if (IsPreview)
             folder.Name = name.Trim();
+        else
+            await Account.WriteAsync(session => session.RenameNoteFolderAsync(folder.Id, name.Trim()), queued: false);
     }
 
     public bool CanRemoveFolder(NotesFolder folder) =>
         CanBrowse && IsRegularFolder(folder)
-        && notes.All(note => note.FolderId != folder.Id);
+        && (IsPreview ? notes.All(note => note.FolderId != folder.Id) : removableFolders.Contains(folder.Id));
 
-    public void RemoveFolder(NotesFolder folder)
+    public async Task RemoveFolderAsync(NotesFolder folder)
     {
         if (!CanRemoveFolder(folder))
             return;
+
+        if (!IsPreview)
+        {
+            await Account.WriteAsync(session => session.DeleteEmptyNoteFolderAsync(folder.Id), queued: false);
+            return;
+        }
 
         if (SelectedFolder == folder)
             SelectFolder(AllFolder);
@@ -234,19 +272,23 @@ public sealed partial class NotesWorkspaceViewModel : ObservableObject
             RefreshNotes();
     }
 
-    private bool CanSaveDraft() => !string.IsNullOrWhiteSpace(DraftTitle);
+    private bool CanSaveDraft() => IsEditing && Account.CanAct
+        && !string.IsNullOrWhiteSpace(IsPreview ? DraftTitle : DraftBody);
 
     private void BeginDraft(NoteEntry? note)
     {
         editingNote = note;
         DraftTitle = note?.Title ?? string.Empty;
-        DraftBody = note?.Body ?? string.Empty;
+        draftOriginal = IsPreview || note is null ? null : liveDocument;
+        DraftBody = IsPreview ? note?.Body ?? string.Empty : draftOriginal?.Text ?? string.Empty;
         IsEditing = true;
+        SaveDraftCommand.NotifyCanExecuteChanged();
     }
 
     private void EndDraft()
     {
         editingNote = null;
+        draftOriginal = null;
         IsEditing = false;
         DraftTitle = string.Empty;
         DraftBody = string.Empty;

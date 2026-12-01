@@ -211,12 +211,15 @@
                                     x:Name="DraftTitleBox"
                                     x:Uid="DraftTitle"
                                     AutomationProperties.AutomationId="DraftTitle"
+                                    Visibility="{x:Bind local:NotesWorkspacePage.Show(ViewModel.IsPreview), Mode=OneTime}"
                                     Text="{x:Bind ViewModel.DraftTitle, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                                 <TextBox
+                                    x:Name="DraftBodyBox"
                                     x:Uid="DraftBody"
                                     AutomationProperties.AutomationId="DraftBody"
                                     AcceptsReturn="True"
                                     MinHeight="180"
+                                    IsReadOnly="{x:Bind ViewModel.Account.IsBusy, Mode=OneWay, FallbackValue=True}"
                                     TextWrapping="Wrap"
                                     Text="{x:Bind ViewModel.DraftBody, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                             </StackPanel>

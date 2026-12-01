@@ -170,7 +170,7 @@ public sealed partial class NotesWorkspacePage : Page
             await Task.Yield();
             await ShowAppearanceSettingsAsync();
         }
-        else if (ViewModel.IsPreview && args.InvokedItemContainer is { Tag: "new-folder" })
+        else if (ViewModel.CanCreateFolder && args.InvokedItemContainer is { Tag: "new-folder" })
         {
             await AddFolderAsync();
         }
@@ -221,14 +221,14 @@ public sealed partial class NotesWorkspacePage : Page
         if (FolderNavigation.DisplayMode != NavigationViewDisplayMode.Expanded)
             FolderNavigation.IsPaneOpen = false;
         UpdateLayoutForWidth();
-        DraftTitleBox.Focus(FocusState.Programmatic);
+        (ViewModel.IsPreview ? DraftTitleBox : DraftBodyBox).Focus(FocusState.Programmatic);
     }
 
     private async Task AddFolderAsync()
     {
         string? name = await PromptForFolderNameAsync("NewFolderText");
         if (name is not null)
-            ViewModel.AddFolder(name);
+            await ViewModel.AddFolderAsync(name);
     }
 
     private async Task ShowAppearanceSettingsAsync()
@@ -249,7 +249,7 @@ public sealed partial class NotesWorkspacePage : Page
 
     private void FolderItem_ContextRequested(UIElement sender, ContextRequestedEventArgs args)
     {
-        if (!ViewModel.IsPreview || !ViewModel.CanBrowse || sender is not NavigationViewItem item
+        if (!ViewModel.CanBrowse || sender is not NavigationViewItem item
             || FolderForItem(item) is not { Kind: FolderKind.Folder } folder)
             return;
 
@@ -262,7 +262,7 @@ public sealed partial class NotesWorkspacePage : Page
 
     private void NotesList_ContextRequested(UIElement sender, ContextRequestedEventArgs args)
     {
-        if (!ViewModel.IsPreview || !ViewModel.CanBrowse)
+        if (!ViewModel.CanBrowse)
             return;
 
         var (note, anchor) = ContextItem<NoteEntry>(args.OriginalSource, ViewModel.SelectedNote, NotesList);
@@ -272,11 +272,13 @@ public sealed partial class NotesWorkspacePage : Page
         var menu = new MenuFlyout();
         if (note.IsTrashed)
         {
-            AddMenuItem(menu, "RestoreNoteText", () => ViewModel.ToggleTrash(note));
+            if (!ViewModel.IsPreview)
+                return;
+            AddMenuItem(menu, "RestoreNoteText", () => ViewModel.ToggleTrashAsync(note));
         }
         else
         {
-            AddMenuItem(menu, note.IsPinned ? "UnpinNoteText" : "PinNoteText", () => ViewModel.TogglePin(note));
+            AddMenuItem(menu, note.IsPinned ? "UnpinNoteText" : "PinNoteText", () => ViewModel.TogglePinAsync(note));
             AddMenuItem(menu, "MoveNoteText", async () => await MoveNoteAsync(note),
                 ViewModel.GetMoveDestinations(note).Count > 0);
             menu.Items.Add(new MenuFlyoutSeparator());
@@ -286,11 +288,11 @@ public sealed partial class NotesWorkspacePage : Page
         ShowContextMenu(menu, anchor, args);
     }
 
-    private void AddMenuItem(MenuFlyout menu, string textKey, Action invoke, bool enabled = true)
+    private void AddMenuItem(MenuFlyout menu, string textKey, Func<Task> invoke, bool enabled = true)
     {
         var item = new MenuFlyoutItem { Text = ViewModel.Text(textKey), IsEnabled = enabled };
         AutomationProperties.SetAutomationId(item, textKey);
-        item.Click += (_, _) => invoke();
+        item.Click += async (_, _) => await invoke();
         menu.Items.Add(item);
     }
 
@@ -323,7 +325,7 @@ public sealed partial class NotesWorkspacePage : Page
         string? name = await PromptForFolderNameAsync("RenameFolderText", folder.Name);
         if (name is not null)
         {
-            ViewModel.RenameFolder(folder, name);
+            await ViewModel.RenameFolderAsync(folder, name);
             if (FindFolderItem(folder.Id) is { } item)
                 item.Content = folder.Name;
         }
@@ -362,21 +364,23 @@ public sealed partial class NotesWorkspacePage : Page
         AutomationProperties.SetAutomationId(destinations, "MoveDestination");
         var dialog = CreateDialog("MoveNoteText", "MoveText", destinations);
         if (await dialog.ShowAsync() == ContentDialogResult.Primary && destinations.SelectedItem is NotesFolder folder)
-            ViewModel.MoveNote(note, folder);
+            await ViewModel.MoveNoteAsync(note, folder);
     }
 
     private async Task DeleteNoteAsync(NoteEntry note)
     {
-        var dialog = CreateDialog("DeleteNoteText", "DeleteText", ViewModel.Text("DeleteNoteMessage"));
+        var dialog = CreateDialog("DeleteNoteText", "DeleteText",
+            ViewModel.Text(ViewModel.IsPreview ? "DeleteNoteMessage" : "CloudTrashNoteMessage"));
         if (await dialog.ShowAsync() == ContentDialogResult.Primary)
-            ViewModel.ToggleTrash(note);
+            await ViewModel.ToggleTrashAsync(note);
     }
 
     private async Task DeleteFolderAsync(NotesFolder folder)
     {
-        var dialog = CreateDialog("DeleteFolderText", "DeleteText", ViewModel.Text("DeleteFolderMessage"));
+        var dialog = CreateDialog("DeleteFolderText", "DeleteText",
+            ViewModel.Text(ViewModel.IsPreview ? "DeleteFolderMessage" : "CloudDeleteFolderMessage"));
         if (await dialog.ShowAsync() == ContentDialogResult.Primary)
-            ViewModel.RemoveFolder(folder);
+            await ViewModel.RemoveFolderAsync(folder);
     }
 
     private ContentDialog CreateDialog(string titleKey, string primaryKey, object content) => new()

@@ -4,7 +4,7 @@
 
 本地 `Skykeep.Windows.SDK 0.1.46` 提供 `lib/net8.0/Skykeep.Sdk.dll`、`runtimes/win-x64/native/quince_mobile.dll`、构建元数据、GPL-3.0 许可证和对应源码。Floud 沿用已有本地包源和精准版本。SDK 仓库已有 NuGet 打包和 Actions artifact 上传流程。GitHub runner 的执行和公共包源发布尚未在本阶段确认。 [SDK 迁移记录](https://github.com/JordanQD/iCloud-Windows-SDK/blob/main/docs/phase-2.5.md)
 
-| 公共接口 | 当前能力与验证边界 |
+| 0.1.46 公共接口 | Phase 2.5 能力与验证边界 |
 | --- | --- |
 | `ICloudClient.Account` | 初始化、Apple ID 登录、受信任设备和短信验证码、ADP 读取授权以及退出。初始化后可用 `HasSessionAsync` 检查会话提示，`RestoreSessionAsync` 返回 `Library`、`VerificationCode` 或 `SignIn`。Windows Credential Manager 存储会话。Phase 2.5 记录验证了离线凭据路径，真实登录和恢复留给用户复测。 |
 | `ICloudClient.Notes` | 文件夹和备忘录列表、搜索、详情、附件元数据。模型包含文件夹层级和废纸篓标志、置顶、锁定、UTF-16 格式区间、清单及链接。当前公共包没有 Notes 写 API。 |
@@ -21,9 +21,9 @@ Phase 3.4 应用层采用单一所有者。两个应用通过资料目录同级�
 
 ## SDK 扩展清单
 
-随 0.1.46 包提供的上游引擎源码含有 Notes 的 note_create、note_save、note_move、note_pin、note_delete 及文件夹操作，也含有 Reminders 的 reminder_create、reminder_edit、reminder_delete 及列表操作。0.1.46 的公共 C# 程序集未公开这些操作。Phase 3.4 应用层只调用公共 NuGet 接口，真实数据写入需要在 SDK 仓库公开接口并验证。
+Floud 已引用 `Skykeep.Windows.SDK 0.1.46-write.1` 并接入两端的基础写操作。这一版本基于原有的 0.1.46 原生引擎，提供 Notes 纯文本新建与保存、移动、置顶、移至最近删除和文件夹管理，以及 Reminders 新建、编辑、完成、删除和清单管理。用户主动同步时，SDK 会发送当前服务的待提交队列。Notes 的恢复和永久删除，以及更完整的富文本编辑仍待 SDK 支持。真实 iCloud 写入与同步往返待使用专门的测试资料验证。
 
-以下接口是应用需求建议。最终签名由 SDK 仓库确定。
+以下为应用需求和验证范围。公共 API 的最终签名以 SDK 仓库为准。
 
 | 优先级 | 能力及建议接口 | 使用场景 |
 | --- | --- | --- |

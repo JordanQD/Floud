@@ -47,4 +47,4 @@ Floud.Core 的 CloudSession 在资料独占锁内初始化 SDK 并检查已有�
 
 真实资料使用 `%LOCALAPPDATA%\Floud\Skykeep`。两个 MSIX 清单均按目录排除 `%LOCALAPPDATA%\Floud` 的文件写入重定向，保证资料和同级 `Skykeep.floud-owner.lock` 都位于同一个物理位置。这个按目录排除的配置需要 Windows 11。退出登录、返回连接页或关闭窗口时，应用在释放 SDK 对象后交出所有权。SDK 控制台等外部消费者应避免同时打开同一资料目录。 [MSIX 文件虚拟化](https://learn.microsoft.com/en-us/windows/msix/desktop/flexible-virtualization)
 
-Notes 显示 SDK 返回的真实文件夹、摘要、搜索结果和只读正文。复杂格式使用文本阅读视图，锁定项隐藏内容。Reminders 使用 SDK 智能列表、计数与真实提醒事项。同步由用户主动触发，有未发送队列时停止。当前公开 NuGet 接口没有数据写入方法，应用仅在示例预览中提供写操作。
+Notes 显示 SDK 返回的文件夹、摘要、搜索结果和正文。纯文本可编辑，保存时 SDK 会再次核对本地快照。复杂格式继续以只读方式展示，锁定项隐藏正文。Reminders 使用 SDK 智能列表与计数，可编辑提醒事项的基础字段。真实写入经 Floud.Core 串行调用 SDK，Notes 项目和 Reminders 项目的改动先进入本地队列，用户选「同步并上传更改」后才提交。文件夹和清单管理直接由 SDK 向 iCloud 发起，删除前检查本地缓存中的内容。预览继续使用独立的内存数据。

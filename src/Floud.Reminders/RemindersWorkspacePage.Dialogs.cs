@@ -9,25 +9,6 @@ public sealed partial class RemindersWorkspacePage
 {
     private async Task EditReminderAsync(ReminderEntry entry)
     {
-        if (!ViewModel.IsPreview)
-        {
-            var row = ViewModel.Rows.FirstOrDefault(item => item.Id == entry.Id);
-            var readOnly = new StackPanel { Spacing = 10 };
-            readOnly.Children.Add(new TextBlock { Text = entry.Title, TextWrapping = TextWrapping.Wrap });
-            readOnly.Children.Add(new TextBlock { Text = row?.Metadata ?? string.Empty, TextWrapping = TextWrapping.Wrap });
-            if (entry.Notes.Length > 0)
-                readOnly.Children.Add(new TextBlock { Text = entry.Notes, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true });
-
-            await new ContentDialog
-            {
-                XamlRoot = XamlRoot,
-                Title = ViewModel.Text("Details"),
-                Content = new ScrollViewer { Content = readOnly, MaxHeight = 440 },
-                CloseButtonText = ViewModel.Account.Text("CloudClose"),
-            }.ShowAsync();
-            return;
-        }
-
         var title = Label(new TextBox { Header = ViewModel.Text("Title"), Text = entry.Title }, "DetailTitle");
         var notes = Label(new TextBox
         {
@@ -68,11 +49,12 @@ public sealed partial class RemindersWorkspacePage
         var priority = Choice("Priority", "DetailPriority",
             ["Priority0", "Priority1", "Priority2", "Priority3"], entry.Priority);
         var flag = Label(new CheckBox { Content = ViewModel.Text("Flag"), IsChecked = entry.IsFlagged }, "DetailFlag");
-        int listIndex = ViewModel.Lists.ToList().FindIndex(list => list.Id == entry.ListId);
+        var lists = ViewModel.Lists.ToList();
+        int listIndex = lists.FindIndex(list => list.Id == entry.ListId);
         var destination = Label(new ComboBox
         {
             Header = ViewModel.Text("MoveToList"),
-            ItemsSource = ViewModel.Lists.Select(list => list.Name).ToArray(),
+            ItemsSource = lists.Select(list => list.Name).ToArray(),
             SelectedIndex = listIndex,
             HorizontalAlignment = HorizontalAlignment.Stretch,
         }, "DetailList");
@@ -82,20 +64,30 @@ public sealed partial class RemindersWorkspacePage
 
         var dialog = Dialog("Details", "Save", new ScrollViewer { Content = body, MaxHeight = 460 });
         title.TextChanged += (_, _) => dialog.IsPrimaryButtonEnabled = !string.IsNullOrWhiteSpace(title.Text);
-        if (await dialog.ShowAsync() != ContentDialogResult.Primary)
-            return;
-
-        DateOnly? selectedDate = date.Date is DateTimeOffset picked ? DateOnly.FromDateTime(picked.DateTime) : null;
-        ViewModel.Update(entry with
+        var error = new InfoBar { Severity = InfoBarSeverity.Error, IsClosable = false };
+        body.Children.Add(error);
+        dialog.PrimaryButtonClick += async (_, args) =>
         {
-            Title = title.Text.Trim(),
-            Notes = notes.Text,
-            Date = selectedDate,
-            Time = selectedDate.HasValue && allDay.IsChecked == false ? TimeOnly.FromTimeSpan(time.Time) : null,
-            Priority = priority.SelectedIndex,
-            IsFlagged = flag.IsChecked == true,
-            ListId = ViewModel.Lists[destination.SelectedIndex].Id,
-        });
+            var deferral = args.GetDeferral();
+            try
+            {
+                DateOnly? selectedDate = date.Date is DateTimeOffset picked ? DateOnly.FromDateTime(picked.DateTime) : null;
+                args.Cancel = !await ViewModel.UpdateAsync(entry with
+                {
+                    Title = title.Text.Trim(),
+                    Notes = notes.Text,
+                    Date = selectedDate,
+                    Time = selectedDate.HasValue && allDay.IsChecked == false ? TimeOnly.FromTimeSpan(time.Time) : null,
+                    Priority = priority.SelectedIndex,
+                    IsFlagged = flag.IsChecked == true,
+                    ListId = destination.SelectedIndex >= 0 ? lists[destination.SelectedIndex].Id : entry.ListId,
+                });
+                error.Message = ViewModel.Text("CloudWriteFailed");
+                error.IsOpen = args.Cancel;
+            }
+            finally { deferral.Complete(); }
+        };
+        await dialog.ShowAsync();
     }
 
     private void ListActions_Opening(object sender, object args) =>
@@ -109,8 +101,9 @@ public sealed partial class RemindersWorkspacePage
 
     private async void DeleteList_Click(object sender, RoutedEventArgs args)
     {
-        if (ViewModel.ActiveList is { } list && await ConfirmDeleteAsync("DeleteListText", list.Name))
-            ViewModel.DeleteList(list);
+        if (ViewModel.ActiveList is { } list && ViewModel.CanDeleteList(list)
+            && await ConfirmDeleteAsync("DeleteListText", ViewModel.IsPreview ? list.Name : ViewModel.Text("CloudDeleteListMessage")))
+            await ViewModel.DeleteListAsync(list);
     }
 
     private async Task EditListAsync(PreviewList? list)
@@ -122,17 +115,18 @@ public sealed partial class RemindersWorkspacePage
             MaxLength = 80,
         }, "ListNameInput");
         var color = Choice("ListColor", "ListColorInput",
-            ["ColorBlue", "ColorGreen", "ColorPurple", "ColorOrange", "ColorPink"], list?.ColorIndex ?? 0);
+            ["ColorBlue", "ColorGreen", "ColorPurple", "ColorOrange", "ColorPink"], list?.ColorIndex ?? (ViewModel.IsPreview ? 0 : -1));
         var content = new StackPanel { Spacing = 12 };
         content.Children.Add(name);
-        content.Children.Add(color);
+        if (ViewModel.IsPreview || list is not null)
+            content.Children.Add(color);
 
         var dialog = Dialog(list is null ? "NewListText" : "EditListText", "Save", content);
         dialog.IsPrimaryButtonEnabled = !string.IsNullOrWhiteSpace(name.Text);
         name.TextChanged += (_, _) => dialog.IsPrimaryButtonEnabled = !string.IsNullOrWhiteSpace(name.Text);
         dialog.Opened += (_, _) => name.Focus(FocusState.Programmatic);
         if (await dialog.ShowAsync() == ContentDialogResult.Primary)
-            ViewModel.SaveList(list, name.Text.Trim(), color.SelectedIndex);
+            await ViewModel.SaveListAsync(list, name.Text.Trim(), color.SelectedIndex);
     }
 
     private async Task ShowAppearanceAsync()
