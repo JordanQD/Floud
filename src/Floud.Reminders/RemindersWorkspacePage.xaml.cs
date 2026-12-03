@@ -41,7 +41,8 @@ public sealed partial class RemindersWorkspacePage : Page
     private async void Workspace_Loaded(object sender, RoutedEventArgs args)
     {
         Loaded -= Workspace_Loaded;
-        await ViewModel.LoadAsync();
+        if (ViewModel.IsPreview)
+            await ViewModel.LoadAsync();
     }
 
     private void ListNavigation_Loaded(object sender, RoutedEventArgs args)
@@ -97,7 +98,7 @@ public sealed partial class RemindersWorkspacePage : Page
             item.Content = destination.Name;
             item.InfoBadge.Value = destination.Count;
             if (destination.ColorIndex is int color)
-                item.Icon.Foreground = new SolidColorBrush(ListColors[color]);
+                ApplyListColor(item.Icon, destination, color);
         }
     }
 

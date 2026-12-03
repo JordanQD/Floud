@@ -14,6 +14,7 @@
   <ItemGroup>
     <Content Include="Assets\*.png" />
     <Content Include="Assets\NoteIcons\*" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\ThirdParty\FilesToolbar.LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Preview\*.json" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\AppIcon.ico" CopyToOutputDirectory="PreserveNewest" />
     <Manifest Include="$(ApplicationManifest)" />
@@ -21,6 +22,7 @@
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools.WinApp" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools.WinUIAnalyzer" PrivateAssets="all" />
     <PackageReference Include="Microsoft.WindowsAppSDK" />
+    <PackageReference Include="WinUIRichEditor" />
     <ProjectReference Include="../Floud.UI/Floud.UI.csproj" />
     <ProjectCapability Include="Msix" />
   </ItemGroup>

@@ -38,7 +38,8 @@ public static class CloudWindow
 
     public static void Configure(
         Window window, FrameworkElement workspace, UIElement workspaceTitleBar, string workspaceTitle,
-        int workspaceWidth, int workspaceHeight, CloudAccountViewModel account, FileStream? onboarding)
+        int workspaceWidth, int workspaceHeight, CloudAccountViewModel account, FileStream? onboarding,
+        Func<Task<bool>>? beforeClose = null)
     {
         workspace.RegisterPropertyChangedCallback(FrameworkElement.RequestedThemeProperty, (_, _) =>
         {
@@ -56,7 +57,7 @@ public static class CloudWindow
         ShowOnboarding();
         window.Activated += RestoreOnActivation;
         window.Closed += (_, _) => onboarding?.Dispose();
-        OwnSession(window, account);
+        OwnSession(window, account, beforeClose);
         account.PropertyChanged += async (_, args) =>
         {
             if (args.PropertyName != nameof(CloudAccountViewModel.ShowLibrary))
@@ -134,7 +135,7 @@ public static class CloudWindow
             width, height));
     }
 
-    private static void OwnSession(Window window, CloudAccountViewModel account)
+    private static void OwnSession(Window window, CloudAccountViewModel account, Func<Task<bool>>? beforeClose)
     {
         bool closing = false;
         bool released = false;
@@ -148,6 +149,12 @@ public static class CloudWindow
                 return;
 
             closing = true;
+            if (beforeClose is not null && !await beforeClose())
+            {
+                closing = false;
+                return;
+            }
+
             try
             {
                 await account.DisposeAsync();

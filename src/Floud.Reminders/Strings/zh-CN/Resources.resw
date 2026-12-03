@@ -26,9 +26,9 @@
   <data name="QuickAdd.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>添加提醒事项</value></data>
   <data name="Unconnected.Text" xml:space="preserve"><value>尚未连接 iCloud</value></data>
   <data name="UnconnectedMessage.Text" xml:space="preserve"><value>此构建暂未提供账户接入。</value></data>
-  <data name="Loading.Text" xml:space="preserve"><value>正在加载示例列表…</value></data>
-  <data name="LoadError.Title" xml:space="preserve"><value>无法加载示例列表</value></data>
-  <data name="LoadError.Message" xml:space="preserve"><value>可以重新尝试加载预览。</value></data>
+  <data name="Loading.Text" xml:space="preserve"><value>正在加载资料…</value></data>
+  <data name="LoadError.Title" xml:space="preserve"><value>无法加载资料</value></data>
+  <data name="LoadError.Message" xml:space="preserve"><value>请重试。</value></data>
   <data name="Retry.Content" xml:space="preserve"><value>重试</value></data>
   <data name="EmptyList" xml:space="preserve"><value>此列表没有提醒事项。</value></data>
   <data name="NoResults" xml:space="preserve"><value>没有符合搜索条件的提醒事项。</value></data>

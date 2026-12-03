@@ -100,11 +100,63 @@ public sealed class CloudSession : IAsyncDisposable
     public Task<IReadOnlyList<NoteSummary>> NotesAsync(string? folder, string query) => RunAsync(c =>
         query.Length == 0 ? c.Notes.GetNotesAsync(folder) : c.Notes.SearchAsync(query));
     public Task<NoteDocument> NoteAsync(string id) => RunAsync(c => c.Notes.GetNoteAsync(id));
+    public Task<NoteAttachment> NoteAttachmentAsync(string id) => RunAsync(c => c.Notes.GetAttachmentAsync(id));
+    public Task<byte[]> NoteAttachmentBytesAsync(string id, NoteAttachmentPart part) => RunAsync(async c =>
+    {
+        DirectoryInfo directory = Directory.CreateTempSubdirectory("Floud-attachment-");
+        try
+        {
+            string file = Path.Combine(directory.FullName, "attachment");
+            await c.Notes.DownloadAttachmentAsync(id, part, file).ConfigureAwait(false);
+            return await File.ReadAllBytesAsync(file).ConfigureAwait(false);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    });
+
+    public Task<NoteDocument> CheckNoteItemAsync(NoteDocument original, uint offset, bool isChecked) =>
+        RunAsync(c => c.Notes.SetChecklistItemInCloudAsync(original, offset, isChecked));
+
+    public Task<bool> RefreshSelectedNoteAsync(string id) =>
+        RunAsync(c => c.Notes.RefreshNoteFromCloudAsync(id));
+
+    public Task<NoteTable> NoteTableAsync(string id) => RunAsync(async c =>
+        await c.Notes.GetTableAsync(id).ConfigureAwait(false) ?? new NoteTable(id, []));
     public Task<string> CreateNoteAsync(string text, string? folder) => RunAsync(c => c.Notes.CreateNoteAsync(text, folder));
     public Task SaveNoteAsync(NoteDocument original, string text) => RunAsync(c => c.Notes.SavePlainTextAsync(original, text));
+    public Task<NoteDocument> StoreFormattedNoteAsync(NoteDocument? original, string text,
+        IReadOnlyList<NoteSpan> spans, string? folderId) => RunAsync(async c =>
+    {
+        if (original is null)
+        {
+            string id = await c.Notes.CreateFormattedAsync(text, spans, folderId).ConfigureAwait(false);
+            return await c.Notes.GetNoteAsync(id).ConfigureAwait(false);
+        }
+
+        await c.Notes.SaveFormattedAsync(original, text, spans).ConfigureAwait(false);
+        return await c.Notes.GetNoteAsync(original.Id).ConfigureAwait(false);
+    });
+    public Task<NoteTable> SetNoteTableCellAsync(string id, uint row, uint column, string text) =>
+        RunAsync(c => c.Notes.SetTableCellAsync(id, row, column, text));
     public Task PinNoteAsync(string id, bool pinned) => RunAsync(c => c.Notes.SetPinnedAsync(id, pinned));
     public Task MoveNoteAsync(string id, string folder) => RunAsync(c => c.Notes.MoveNoteAsync(id, folder));
     public Task TrashNoteAsync(string id) => RunAsync(c => c.Notes.MoveToTrashAsync(id));
+    public Task RestoreNoteFromTrashAsync(string id, string? folderId = null) =>
+        RunAsync(c => c.Notes.RestoreFromTrashAsync(id, folderId));
+    public Task DeleteNotePermanentlyAsync(string id) =>
+        RunAsync(c => c.Notes.DeletePermanentlyAsync(id));
+    public Task<string?> NotePasswordHintAsync(string id) =>
+        RunAsync(c => c.Notes.GetNotePasswordHintAsync(id));
+    public Task<OpenedNote> OpenLockedNoteAsync(string id, string password) =>
+        RunAsync(c => c.Notes.OpenLockedNoteAsync(id, password));
+    public Task<string> ExportNoteMarkdownAsync(string id) =>
+        RunAsync(c => c.Notes.ExportMarkdownAsync(id));
+    public Task<AddedNoteAttachment> AddNoteAttachmentAsync(NoteDocument original, string filePath, uint offsetUtf16) =>
+        RunAsync(c => c.Notes.AddAttachmentAsync(original, filePath, offsetUtf16));
+    public Task RemoveNoteAttachmentAsync(NoteDocument original, string attachmentId) =>
+        RunAsync(c => c.Notes.RemoveAttachmentAsync(original, attachmentId));
     public Task CreateNoteFolderAsync(string name) => RunAsync(c => c.Notes.CreateFolderAsync(name));
     public Task RenameNoteFolderAsync(string id, string name) => RunAsync(c => c.Notes.RenameFolderAsync(id, name));
     public Task DeleteEmptyNoteFolderAsync(string id) => RunAsync(async c =>

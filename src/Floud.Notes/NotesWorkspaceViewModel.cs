@@ -1,3 +1,4 @@
+using System.Globalization;
 using Floud.Core;
 using Floud.UI;
 using System.Collections.ObjectModel;
@@ -6,14 +7,22 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Floud.Notes.Library;
 using Microsoft.Windows.ApplicationModel.Resources;
+using WinUIRichEditor.Documents;
 
 namespace Floud.Notes;
 
+public enum NoteSortOrder
+{
+    ModifiedDescending,
+    TitleAscending,
+}
+
 public sealed partial class NotesWorkspaceViewModel : ObservableObject
 {
+    private const string DraftNoteId = "__floud_draft__";
     private readonly ResourceLoader strings = new();
     private readonly List<NoteEntry> notes = [];
-    private NoteEntry? editingNote;
+    private NoteEntry? activeDraft;
 
     public NotesWorkspaceViewModel(bool isPreview)
     {
@@ -21,10 +30,14 @@ public sealed partial class NotesWorkspaceViewModel : ObservableObject
         AllFolder = new("all", Text("AllNotes"), FolderKind.All);
         TrashFolder = new("trash", Text("RecentlyDeleted"), FolderKind.Trash);
         SelectedFolder = AllFolder;
+        Groups.CollectionChanged += (_, _) => OnPropertyChanged(nameof(ShowEmptyList));
         if (!IsPreview)
         {
+            Account.CanAutoSync = () => !HasPendingBody && !IsComposing && !IsDetailLoading;
+            Account.SelectedNoteIdProvider = () => SelectedNote?.IsDraft == true ? null : SelectedNote?.Id;
             Account.PropertyChanged += Account_PropertyChanged;
             Account.LibraryRefreshed += Account_LibraryRefreshed;
+            Account.BackgroundSyncCompleted += Account_BackgroundSyncCompleted;
         }
     }
 
@@ -35,13 +48,15 @@ public sealed partial class NotesWorkspaceViewModel : ObservableObject
     private NotesFolder TrashFolder { get; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanBrowse), nameof(CanCreate), nameof(CanCreateFolder), nameof(CanEdit))]
+    [NotifyPropertyChangedFor(nameof(CanBrowse), nameof(CanCreate), nameof(CanCreateFolder), nameof(CanToggleChecklist))]
     public partial bool IsReady { get; private set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowEmptyList))]
     public partial bool IsLoading { get; private set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowEmptyList))]
     public partial bool HasLoadError { get; private set; }
 
     [ObservableProperty]
@@ -49,38 +64,35 @@ public sealed partial class NotesWorkspaceViewModel : ObservableObject
     public partial NotesFolder SelectedFolder { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasSelection), nameof(CanEdit), nameof(SelectionIsLocked))]
+    [NotifyPropertyChangedFor(nameof(HasReader), nameof(SelectionIsLocked), nameof(SelectionIsTrashed),
+        nameof(IsSelectedNoteUnlocked), nameof(ShowLockedPrompt), nameof(CanToggleChecklist),
+        nameof(CanAttachFile), nameof(CanRemoveAttachment), nameof(CanExportMarkdown))]
     public partial NoteEntry? SelectedNote { get; private set; }
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowEmptyList))]
-    public partial IReadOnlyList<NoteGroup> Groups { get; private set; } = [];
+    public ObservableCollection<NoteGroup> Groups { get; } = [];
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(EmptyListText))]
     public partial string Query { get; set; } = string.Empty;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanBrowse), nameof(CanEdit), nameof(CanCreate),
-        nameof(CanCreateFolder))]
-    public partial bool IsEditing { get; private set; }
+    [NotifyPropertyChangedFor(nameof(IsSortedByModified), nameof(IsSortedByTitle))]
+    public partial NoteSortOrder SortOrder { get; private set; } = NoteSortOrder.ModifiedDescending;
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(SaveDraftCommand))]
-    public partial string DraftTitle { get; set; } = string.Empty;
+    public partial bool GroupByDate { get; private set; } = true;
 
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(SaveDraftCommand))]
-    public partial string DraftBody { get; set; } = string.Empty;
-
-    public bool HasSelection => SelectedNote is not null;
+    public bool IsDarkTheme { get; set; }
+    public bool IsSortedByModified => SortOrder == NoteSortOrder.ModifiedDescending;
+    public bool IsSortedByTitle => SortOrder == NoteSortOrder.TitleAscending;
+    public bool HasReader => SelectedNote is not null || IsComposing;
     public bool SelectionIsLocked => SelectedNote?.IsLocked == true;
-    public bool CanBrowse => IsReady && !IsEditing && Account.CanAct;
+    public bool SelectionIsTrashed => SelectedNote?.IsTrashed == true;
+    public bool CanBrowse => IsReady && Account.CanAct;
     public bool CanCreate => CanBrowse && SelectedFolder.Kind != FolderKind.Trash;
     public bool CanCreateFolder => CanBrowse;
-    public bool CanEdit => CanBrowse && SelectedNote is { IsLocked: false, IsTrashed: false }
-        && (IsPreview || CanEditLiveNote());
-    public bool ShowEmptyList => Groups.Count == 0;
+
+    public bool ShowEmptyList => !IsLoading && !HasLoadError && Groups.Count == 0;
     public string EmptyListText => Text(string.IsNullOrWhiteSpace(Query) ? "EmptyFolder" : "NoResults");
 
     public string Text(string key) => strings.GetString(key);
@@ -88,7 +100,14 @@ public sealed partial class NotesWorkspaceViewModel : ObservableObject
     [RelayCommand]
     public async Task LoadAsync()
     {
-        if (!IsPreview || IsReady || IsLoading)
+        if (IsLoading)
+            return;
+        if (!IsPreview)
+        {
+            await RefreshLiveAsync();
+            return;
+        }
+        if (IsReady)
             return;
 
         HasLoadError = false;
@@ -100,7 +119,15 @@ public sealed partial class NotesWorkspaceViewModel : ObservableObject
             foreach (PreviewFolder folder in preview.Folders)
                 Folders.Add(new NotesFolder(folder.Id, folder.Name, FolderKind.Folder));
             Folders.Add(TrashFolder);
-            notes.AddRange(preview.Notes);
+            notes.AddRange(preview.Notes.Select(note => note.IsLocked ? note : note.With(
+                body: note.Body.Length == 0 ? note.Title : note.Title + "\n" + note.Body,
+                cloudSnippet: note.Summary)));
+            if (preview.Folders.FirstOrDefault() is { } previewFolder)
+                notes.Add(new NoteEntry(RichPreviewId, previewFolder.Id, Text("ReaderPreviewTitle"),
+                    Text("ReaderPreviewHeading"), DateTimeOffset.Now, isPinned: true));
+            if (preview.Folders.FirstOrDefault() is { } formatFolder)
+                notes.Add(new NoteEntry(RichFormatPreviewId, formatFolder.Id, Text("RichFormatPreviewTitle"),
+                    Text("ReaderPreviewBold"), DateTimeOffset.Now.AddMinutes(-1), isPinned: true));
             RefreshNotes();
             IsReady = true;
         }
@@ -114,105 +141,198 @@ public sealed partial class NotesWorkspaceViewModel : ObservableObject
         }
     }
 
-    public void SelectFolder(NotesFolder folder)
+    public async Task SelectFolderAsync(NotesFolder folder)
     {
-        if (!CanBrowse || SelectedFolder == folder)
+        if (!CanBrowse || SelectedFolder == folder || !await FinishBodyEditAsync())
             return;
 
         SelectedFolder = folder;
         if (!IsPreview)
         {
             SelectedNote = null;
-            Groups = [];
+            Groups.Clear();
             _ = SearchLiveAsync();
             return;
         }
         RefreshNotes();
     }
 
-    public void SelectNote(NoteEntry note)
+    public async Task<bool> SelectNoteAsync(NoteEntry note)
     {
-        if (CanBrowse)
-            SelectedNote = note;
+        if (updatingSavedSummary)
+            return true;
+        if (!CanBrowse)
+            return false;
+        if (SelectedNote?.Id == note.Id)
+            return true;
+        if (!await FinishBodyEditAsync())
+            return false;
+
+        SelectedNote = note;
+        return true;
     }
 
-    public void BeginNewNote()
+    public async Task<bool> BeginNewNoteAsync()
     {
-        if (CanCreate)
-            BeginDraft(null);
-    }
+        if (!CanCreate || !await FinishBodyEditAsync())
+            return false;
 
-    public void BeginEdit()
-    {
-        if (CanEdit)
-            BeginDraft(SelectedNote);
-    }
-
-    [RelayCommand(CanExecute = nameof(CanCancelDraft))]
-    private void CancelDraft() => EndDraft();
-
-    private bool CanCancelDraft() => Account.CanAct;
-
-    [RelayCommand(CanExecute = nameof(CanSaveDraft))]
-    private async Task SaveDraftAsync()
-    {
-        if (!IsPreview)
+        string folderId = SelectedFolder.Kind == FolderKind.Folder ? SelectedFolder.Id : string.Empty;
+        var draft = new NoteEntry(DraftNoteId, folderId, Text("NewNotePlaceholderTitle"), string.Empty,
+            DateTimeOffset.Now, isDraft: true)
         {
-            await SaveLiveDraftAsync();
-            return;
-        }
-
-        if (editingNote is null)
-        {
-            string folderId = SelectedFolder.Kind == FolderKind.Folder
-                ? SelectedFolder.Id
-                : Folders.First(IsRegularFolder).Id;
-            var created = new NoteEntry(Guid.NewGuid().ToString("N"), folderId,
-                DraftTitle.Trim(), DraftBody, DateTimeOffset.Now);
-            notes.Add(created);
-            EndDraft();
-            if (!string.IsNullOrEmpty(Query))
-                Query = string.Empty;
-            RefreshNotes(created.Id);
-            return;
-        }
-
-        NoteEntry revised = editingNote with
-        {
-            Title = DraftTitle.Trim(),
-            Body = DraftBody,
-            Modified = DateTimeOffset.Now,
+            CloudSnippet = Text("NewNotePlaceholderSummary"),
         };
-        EndDraft();
-        ReplaceNote(revised);
+        activeDraft = draft;
+        InsertDraftRow(draft);
+
+        updatingSavedSummary = true;
+        try
+        {
+            SelectedNote = draft;
+        }
+        finally
+        {
+            updatingSavedSummary = false;
+        }
+
+        liveDocument = null;
+        readerAttachments.Clear();
+        NativeReaderDocument = null;
+        IsComposing = true;
+        ReaderDocument = new FlowDocument
+        {
+            Blocks = { new Paragraph { MarginBottom = 5, LineSpacing = 1.2 } },
+        };
+        CanEditBody = true;
+        return true;
+    }
+
+    private void InsertDraftRow(NoteEntry draft)
+    {
+        string bucketName = GroupByDate && SortOrder == NoteSortOrder.ModifiedDescending
+            ? Text("DateGroupToday")
+            : Text("NotesGroup");
+
+        NoteGroup? target = Groups.FirstOrDefault(group => group.Name == bucketName);
+        if (target is not null)
+        {
+            target.Insert(0, draft);
+            return;
+        }
+
+        int insertAt = Groups.Count > 0 && Groups[0].Name == Text("PinnedNotes") ? 1 : 0;
+        Groups.Insert(insertAt, new NoteGroup(bucketName, new[] { draft }));
+    }
+
+    private void RemoveDraftRow()
+    {
+        if (activeDraft is not { } draft)
+            return;
+
+        activeDraft = null;
+        RemoveEntryFromGroups(draft.Id);
+    }
+
+    private void RemoveEntryFromGroups(string noteId)
+    {
+        for (int i = 0; i < Groups.Count; i++)
+        {
+            NoteGroup group = Groups[i];
+            if (group.FirstOrDefault(item => item.Id == noteId) is { } match)
+            {
+                group.Remove(match);
+                if (group.Count == 0)
+                    Groups.RemoveAt(i);
+                return;
+            }
+        }
     }
 
     public async Task TogglePinAsync(NoteEntry note)
     {
-        if (!CanBrowse || note.IsTrashed)
+        if (!CanBrowse || note.IsTrashed || !await FinishBodyEditAsync())
             return;
         if (IsPreview)
-            ReplaceNote(note with { IsPinned = !note.IsPinned });
+            ReplaceNote(note.With(isPinned: !note.IsPinned));
         else
             await Account.WriteAsync(session => session.PinNoteAsync(note.Id, !note.IsPinned));
     }
 
     public async Task ToggleTrashAsync(NoteEntry note)
     {
-        if (!CanBrowse)
+        if (!CanBrowse || !await FinishBodyEditAsync())
             return;
         if (IsPreview)
-            ReplaceNote(note with { IsTrashed = !note.IsTrashed });
+            ReplaceNote(note.With(isTrashed: !note.IsTrashed));
         else if (!note.IsTrashed)
             await Account.WriteAsync(session => session.TrashNoteAsync(note.Id));
+        else
+            await Account.WriteAsync(session => session.RestoreNoteFromTrashAsync(note.Id));
+    }
+
+    public async Task RestoreNoteAsync(NoteEntry note)
+    {
+        if (!CanBrowse || !note.IsTrashed || !await FinishBodyEditAsync())
+            return;
+        if (IsPreview)
+            ReplaceNote(note.With(isTrashed: false));
+        else
+            await Account.WriteAsync(session => session.RestoreNoteFromTrashAsync(note.Id));
+    }
+
+    public async Task DeletePermanentlyAsync(NoteEntry note)
+    {
+        if (!CanBrowse || !note.IsTrashed || !await FinishBodyEditAsync())
+            return;
+        if (IsPreview)
+        {
+            notes.RemoveAll(item => item.Id == note.Id);
+            previewDocuments.Remove(note.Id);
+            unlockedNotes.Remove(note.Id);
+            RefreshNotes();
+        }
+        else
+        {
+            unlockedNotes.Remove(note.Id);
+            await Account.WriteAsync(session => session.DeleteNotePermanentlyAsync(note.Id));
+        }
+    }
+
+    public void SetSortOrder(NoteSortOrder order)
+    {
+        if (SortOrder == order)
+            return;
+        SortOrder = order;
+        ReapplyCurrentGroups();
+    }
+
+    public void SetGroupByDate(bool enabled)
+    {
+        if (GroupByDate == enabled)
+            return;
+        GroupByDate = enabled;
+        ReapplyCurrentGroups();
+    }
+
+    private void ReapplyCurrentGroups()
+    {
+        if (IsPreview)
+        {
+            RefreshNotes(SelectedNote?.Id);
+            return;
+        }
+
+        var current = Groups.SelectMany(group => group).ToArray();
+        ApplyGroups(current, SelectedNote?.Id);
     }
 
     public async Task MoveNoteAsync(NoteEntry note, NotesFolder destination)
     {
-        if (!CanBrowse || note.IsTrashed || !IsRegularFolder(destination))
+        if (!CanBrowse || note.IsTrashed || !IsRegularFolder(destination) || !await FinishBodyEditAsync())
             return;
         if (IsPreview)
-            ReplaceNote(note with { FolderId = destination.Id });
+            ReplaceNote(note.With(folderId: destination.Id));
         else
             await Account.WriteAsync(session => session.MoveNoteAsync(note.Id, destination.Id));
     }
@@ -233,7 +353,7 @@ public sealed partial class NotesWorkspaceViewModel : ObservableObject
 
         var folder = new NotesFolder(Guid.NewGuid().ToString("N"), name.Trim(), FolderKind.Folder);
         Folders.Insert(Folders.IndexOf(TrashFolder), folder);
-        SelectFolder(folder);
+        await SelectFolderAsync(folder);
     }
 
     public async Task RenameFolderAsync(NotesFolder folder, string name)
@@ -262,36 +382,20 @@ public sealed partial class NotesWorkspaceViewModel : ObservableObject
         }
 
         if (SelectedFolder == folder)
-            SelectFolder(AllFolder);
+            await SelectFolderAsync(AllFolder);
         Folders.Remove(folder);
     }
 
     partial void OnQueryChanged(string value)
     {
         if (IsPreview)
+            _ = FilterPreviewAsync();
+    }
+
+    private async Task FilterPreviewAsync()
+    {
+        if (await FinishBodyEditAsync())
             RefreshNotes();
-    }
-
-    private bool CanSaveDraft() => IsEditing && Account.CanAct
-        && !string.IsNullOrWhiteSpace(IsPreview ? DraftTitle : DraftBody);
-
-    private void BeginDraft(NoteEntry? note)
-    {
-        editingNote = note;
-        DraftTitle = note?.Title ?? string.Empty;
-        draftOriginal = IsPreview || note is null ? null : liveDocument;
-        DraftBody = IsPreview ? note?.Body ?? string.Empty : draftOriginal?.Text ?? string.Empty;
-        IsEditing = true;
-        SaveDraftCommand.NotifyCanExecuteChanged();
-    }
-
-    private void EndDraft()
-    {
-        editingNote = null;
-        draftOriginal = null;
-        IsEditing = false;
-        DraftTitle = string.Empty;
-        DraftBody = string.Empty;
     }
 
     private void ReplaceNote(NoteEntry revised)
@@ -306,35 +410,160 @@ public sealed partial class NotesWorkspaceViewModel : ObservableObject
 
     private void RefreshNotes(string? preferredId = null)
     {
+        UpdatePreviewFolderCounts();
         string? selectedId = preferredId ?? SelectedNote?.Id;
         string query = Query.Trim();
         NoteEntry[] filtered = notes.Where(note => MatchesFolder(note)
                 && (query.Length == 0 || note.Title.Contains(query, StringComparison.CurrentCultureIgnoreCase)
                     || (!note.IsLocked && note.Body.Contains(query, StringComparison.CurrentCultureIgnoreCase))))
-            .OrderByDescending(note => note.Modified)
             .ToArray();
 
         ApplyGroups(filtered, selectedId);
     }
 
+    private void UpdatePreviewFolderCounts()
+    {
+        if (!IsPreview)
+            return;
+
+        AllFolder.Count = notes.Count(note => !note.IsTrashed);
+        TrashFolder.Count = notes.Count(note => note.IsTrashed);
+        foreach (NotesFolder folder in Folders)
+        {
+            if (folder.Kind == FolderKind.Folder)
+                folder.Count = notes.Count(note => !note.IsTrashed && note.FolderId == folder.Id);
+        }
+    }
+
     private void ApplyGroups(NoteEntry[] filtered, string? selectedId)
     {
-        List<NoteGroup> groups = [];
+        NoteEntry[] sorted = SortOrder switch
+        {
+            NoteSortOrder.TitleAscending => filtered
+                .OrderBy(note => note.Title, StringComparer.CurrentCultureIgnoreCase)
+                .ThenByDescending(note => note.Modified)
+                .ToArray(),
+            _ => filtered
+                .OrderByDescending(note => note.Modified)
+                .ToArray(),
+        };
+
+        List<(string Name, List<NoteEntry> Items)> desiredGroups = [];
         if (SelectedFolder.Kind != FolderKind.Trash)
         {
-            var pinned = new NoteGroup(Text("PinnedNotes"), filtered.Where(note => note.IsPinned));
+            List<NoteEntry> pinned = sorted.Where(note => note.IsPinned).ToList();
             if (pinned.Count > 0)
-                groups.Add(pinned);
+                desiredGroups.Add((Text("PinnedNotes"), pinned));
         }
 
-        var remaining = new NoteGroup(Text(SelectedFolder.Kind == FolderKind.Trash ? "RecentlyDeleted" : "NotesGroup"),
-            filtered.Where(note => SelectedFolder.Kind == FolderKind.Trash || !note.IsPinned));
-        if (remaining.Count > 0)
-            groups.Add(remaining);
+        NoteEntry[] unpinned = sorted
+            .Where(note => SelectedFolder.Kind == FolderKind.Trash || !note.IsPinned)
+            .ToArray();
 
-        SelectedNote = null;
-        Groups = groups;
-        SelectedNote = filtered.FirstOrDefault(note => note.Id == selectedId) ?? groups.FirstOrDefault()?.FirstOrDefault();
+        if (GroupByDate && SortOrder == NoteSortOrder.ModifiedDescending)
+        {
+            DateTime today = DateTime.Now.Date;
+            foreach (var bucket in unpinned.GroupBy(note => GetDateBucket(note.Modified, today)))
+                desiredGroups.Add((bucket.Key, bucket.ToList()));
+        }
+        else if (unpinned.Length > 0)
+        {
+            desiredGroups.Add((
+                Text(SelectedFolder.Kind == FolderKind.Trash ? "RecentlyDeleted" : "NotesGroup"),
+                unpinned.ToList()));
+        }
+
+        SyncGroupsInPlace(desiredGroups);
+        NoteEntry? nextSelected = Groups.SelectMany(group => group).FirstOrDefault(note => note.Id == selectedId)
+            ?? Groups.FirstOrDefault()?.FirstOrDefault();
+        SelectedNote = nextSelected;
+    }
+
+    private void SyncGroupsInPlace(List<(string Name, List<NoteEntry> Items)> desiredGroups)
+    {
+        var desiredNames = desiredGroups.Select(g => g.Name).ToHashSet(StringComparer.Ordinal);
+        for (int i = Groups.Count - 1; i >= 0; i--)
+        {
+            if (!desiredNames.Contains(Groups[i].Name))
+                Groups.RemoveAt(i);
+        }
+
+        for (int g = 0; g < desiredGroups.Count; g++)
+        {
+            var (name, items) = desiredGroups[g];
+            int existingGroupIndex = -1;
+            for (int i = 0; i < Groups.Count; i++)
+            {
+                if (Groups[i].Name == name)
+                {
+                    existingGroupIndex = i;
+                    break;
+                }
+            }
+
+            if (existingGroupIndex < 0)
+            {
+                Groups.Insert(g, new NoteGroup(name, items));
+                continue;
+            }
+
+            if (existingGroupIndex != g)
+                Groups.Move(existingGroupIndex, g);
+
+            NoteGroup group = Groups[g];
+            var desiredIds = items.Select(item => item.Id).ToHashSet(StringComparer.Ordinal);
+            for (int j = group.Count - 1; j >= 0; j--)
+            {
+                if (!desiredIds.Contains(group[j].Id))
+                    group.RemoveAt(j);
+            }
+
+            for (int k = 0; k < items.Count; k++)
+            {
+                NoteEntry desired = items[k];
+                int existingItemIndex = -1;
+                for (int j = 0; j < group.Count; j++)
+                {
+                    if (group[j].Id == desired.Id)
+                    {
+                        existingItemIndex = j;
+                        break;
+                    }
+                }
+
+                if (existingItemIndex < 0)
+                {
+                    group.Insert(k, desired);
+                }
+                else
+                {
+                    NoteEntry existing = group[existingItemIndex];
+                    if (!ReferenceEquals(existing, desired))
+                        existing.UpdateFrom(desired);
+                    if (existingItemIndex != k)
+                        group.Move(existingItemIndex, k);
+                }
+            }
+        }
+    }
+
+    private string GetDateBucket(DateTimeOffset? modified, DateTime today)
+    {
+        if (modified is not { } timestamp)
+            return Text(SelectedFolder.Kind == FolderKind.Trash ? "RecentlyDeleted" : "NotesGroup");
+
+        DateTime localDate = timestamp.ToLocalTime().Date;
+        if (localDate >= today)
+            return Text("DateGroupToday");
+        if (localDate == today.AddDays(-1))
+            return Text("DateGroupYesterday");
+        if (localDate >= today.AddDays(-7))
+            return Text("DateGroupPrevious7Days");
+        if (localDate >= today.AddDays(-30))
+            return Text("DateGroupPrevious30Days");
+        if (localDate.Year == today.Year)
+            return localDate.ToString("MMMM", CultureInfo.CurrentUICulture);
+        return localDate.Year.ToString(CultureInfo.InvariantCulture);
     }
 
     private bool MatchesFolder(NoteEntry note) => SelectedFolder.Kind switch

@@ -1,0 +1,247 @@
+<!--  Copyright (c) Files Community. Licensed under the MIT License.  -->
+<!--  Adapted from Files/src/Files.App/UserControls/Toolbar.xaml and Toolbar.xaml.cs.  -->
+<UserControl
+    x:Class="Floud.Notes.Controls.NotesFormattingToolbar"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="ms-appx:///Controls/ToolbarButtonStyle.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="App.Theme.Toolbar.BackgroundBrush" Color="{StaticResource CardBackgroundFillColorSecondary}" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="App.Theme.Toolbar.BackgroundBrush" Color="{StaticResource CardBackgroundFillColorSecondary}" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="HighContrast">
+                    <StaticResource x:Key="App.Theme.Toolbar.BackgroundBrush" ResourceKey="SystemColorWindowColorBrush" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+            <SolidColorBrush x:Key="CommandBarBackground" Color="Transparent" />
+            <SolidColorBrush x:Key="CommandBarBackgroundOpen" Color="Transparent" />
+            <SolidColorBrush x:Key="CommandBarBorderBrushOpen" Color="Transparent" />
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <Grid
+        x:Name="RootGrid"
+        Background="{ThemeResource App.Theme.Toolbar.BackgroundBrush}"
+        BackgroundSizing="InnerBorderEdge"
+        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+        BorderThickness="1"
+        CornerRadius="8">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <Grid Grid.Column="0" Background="Transparent">
+            <CommandBar
+                x:Name="ContextCommandBar"
+                HorizontalAlignment="Left"
+                DefaultLabelPosition="Right"
+                OverflowButtonVisibility="Visible">
+                <AppBarButton
+                    x:Name="FormatStyleButton"
+                    Width="Auto"
+                    MinWidth="46"
+                    AutomationProperties.AutomationId="FormatStyle"
+                    IsEnabled="{Binding CanFormatBody}"
+                    LabelPosition="Collapsed"
+                    Style="{StaticResource ToolBarAppBarButtonFlyoutStyle}">
+                    <FontIcon Glyph="&#xE8D2;" FontSize="16" />
+                    <AppBarButton.Flyout>
+                        <MenuFlyout x:Name="StyleFlyout" Placement="Bottom" Opening="Flyout_Opening" Closed="Flyout_Closed">
+                            <ToggleMenuFlyoutItem x:Name="StyleTitle" FontSize="20" FontWeight="Bold" AutomationProperties.AutomationId="StyleTitle" Click="StyleItem_Click" />
+                            <ToggleMenuFlyoutItem x:Name="StyleHeading" FontSize="16" FontWeight="Bold" AutomationProperties.AutomationId="StyleHeading" Click="StyleItem_Click" />
+                            <ToggleMenuFlyoutItem x:Name="StyleSubheading" FontSize="14" FontWeight="SemiBold" AutomationProperties.AutomationId="StyleSubheading" Click="StyleItem_Click" />
+                            <ToggleMenuFlyoutItem x:Name="StyleBody" FontSize="14" FontWeight="Normal" AutomationProperties.AutomationId="StyleBody" Click="StyleItem_Click" />
+                            <MenuFlyoutSeparator />
+                            <ToggleMenuFlyoutItem x:Name="StyleBulletList" FontSize="14" AutomationProperties.AutomationId="StyleBulletList" Click="StyleItem_Click" />
+                            <ToggleMenuFlyoutItem x:Name="StyleDashList" FontSize="14" AutomationProperties.AutomationId="StyleDashList" Click="StyleItem_Click" />
+                            <ToggleMenuFlyoutItem x:Name="StyleNumberedList" FontSize="14" AutomationProperties.AutomationId="StyleNumberedList" Click="StyleItem_Click" />
+                        </MenuFlyout>
+                    </AppBarButton.Flyout>
+                </AppBarButton>
+
+                <AppBarToggleButton
+                    x:Name="FormatBold"
+                    Width="Auto"
+                    MinWidth="40"
+                    AutomationProperties.AutomationId="FormatBold"
+                    IsEnabled="{Binding CanFormatBody}"
+                    LabelPosition="Collapsed"
+                    Click="FormatButton_Click">
+                    <AppBarToggleButton.Icon>
+                        <FontIcon Glyph="&#xE8DD;" FontSize="16" />
+                    </AppBarToggleButton.Icon>
+                </AppBarToggleButton>
+
+                <AppBarToggleButton
+                    x:Name="FormatItalic"
+                    Width="Auto"
+                    MinWidth="40"
+                    AutomationProperties.AutomationId="FormatItalic"
+                    IsEnabled="{Binding CanFormatBody}"
+                    LabelPosition="Collapsed"
+                    Click="FormatButton_Click">
+                    <AppBarToggleButton.Icon>
+                        <FontIcon Glyph="&#xE8DB;" FontSize="16" />
+                    </AppBarToggleButton.Icon>
+                </AppBarToggleButton>
+
+                <AppBarToggleButton
+                    x:Name="FormatUnderline"
+                    Width="Auto"
+                    MinWidth="40"
+                    AutomationProperties.AutomationId="FormatUnderline"
+                    IsEnabled="{Binding CanFormatBody}"
+                    LabelPosition="Collapsed"
+                    Click="FormatButton_Click">
+                    <AppBarToggleButton.Icon>
+                        <FontIcon Glyph="&#xE8DC;" FontSize="16" />
+                    </AppBarToggleButton.Icon>
+                </AppBarToggleButton>
+
+                <AppBarToggleButton
+                    x:Name="FormatStrike"
+                    Width="Auto"
+                    MinWidth="40"
+                    AutomationProperties.AutomationId="FormatStrike"
+                    IsEnabled="{Binding CanFormatBody}"
+                    LabelPosition="Collapsed"
+                    Click="FormatButton_Click">
+                    <AppBarToggleButton.Icon>
+                        <FontIcon Glyph="&#xEDE0;" FontSize="16" />
+                    </AppBarToggleButton.Icon>
+                </AppBarToggleButton>
+
+                <AppBarButton
+                    x:Name="FormatColorButton"
+                    Width="Auto"
+                    MinWidth="46"
+                    AutomationProperties.AutomationId="FormatColor"
+                    IsEnabled="{Binding CanFormatBody}"
+                    LabelPosition="Collapsed"
+                    Style="{StaticResource ToolBarAppBarButtonFlyoutStyle}">
+                    <FontIcon x:Name="FormatColorIcon" Glyph="&#xE8D3;" FontSize="16" />
+                    <AppBarButton.Flyout>
+                        <MenuFlyout x:Name="ColorFlyout" Placement="Bottom" Opening="Flyout_Opening" Closed="Flyout_Closed">
+                            <ToggleMenuFlyoutItem x:Name="ColorDefault" AutomationProperties.AutomationId="ColorDefault" Click="ColorItem_Click" />
+                            <MenuFlyoutSeparator />
+                            <ToggleMenuFlyoutItem x:Name="ColorPurple" AutomationProperties.AutomationId="ColorPurple" Click="ColorItem_Click">
+                                <ToggleMenuFlyoutItem.Icon>
+                                    <FontIcon x:Name="ColorPurpleIcon" Glyph="&#xEA3B;" FontSize="14" />
+                                </ToggleMenuFlyoutItem.Icon>
+                            </ToggleMenuFlyoutItem>
+                            <ToggleMenuFlyoutItem x:Name="ColorPink" AutomationProperties.AutomationId="ColorPink" Click="ColorItem_Click">
+                                <ToggleMenuFlyoutItem.Icon>
+                                    <FontIcon x:Name="ColorPinkIcon" Glyph="&#xEA3B;" FontSize="14" />
+                                </ToggleMenuFlyoutItem.Icon>
+                            </ToggleMenuFlyoutItem>
+                            <ToggleMenuFlyoutItem x:Name="ColorOrange" AutomationProperties.AutomationId="ColorOrange" Click="ColorItem_Click">
+                                <ToggleMenuFlyoutItem.Icon>
+                                    <FontIcon x:Name="ColorOrangeIcon" Glyph="&#xEA3B;" FontSize="14" />
+                                </ToggleMenuFlyoutItem.Icon>
+                            </ToggleMenuFlyoutItem>
+                            <ToggleMenuFlyoutItem x:Name="ColorMint" AutomationProperties.AutomationId="ColorMint" Click="ColorItem_Click">
+                                <ToggleMenuFlyoutItem.Icon>
+                                    <FontIcon x:Name="ColorMintIcon" Glyph="&#xEA3B;" FontSize="14" />
+                                </ToggleMenuFlyoutItem.Icon>
+                            </ToggleMenuFlyoutItem>
+                            <ToggleMenuFlyoutItem x:Name="ColorBlue" AutomationProperties.AutomationId="ColorBlue" Click="ColorItem_Click">
+                                <ToggleMenuFlyoutItem.Icon>
+                                    <FontIcon x:Name="ColorBlueIcon" Glyph="&#xEA3B;" FontSize="14" />
+                                </ToggleMenuFlyoutItem.Icon>
+                            </ToggleMenuFlyoutItem>
+                        </MenuFlyout>
+                    </AppBarButton.Flyout>
+                </AppBarButton>
+
+                <AppBarButton
+                    x:Name="FormatLinkButton"
+                    Width="Auto"
+                    MinWidth="40"
+                    AutomationProperties.AutomationId="FormatLink"
+                    IsEnabled="{Binding CanFormatBody}"
+                    LabelPosition="Collapsed"
+                    Click="ActionButton_Click">
+                    <AppBarButton.Icon>
+                        <FontIcon Glyph="&#xE71B;" FontSize="16" />
+                    </AppBarButton.Icon>
+                </AppBarButton>
+
+                <CommandBar.SecondaryCommands>
+                    <AppBarToggleButton
+                        x:Name="FormatQuote"
+                        AutomationProperties.AutomationId="FormatQuote"
+                        IsEnabled="{Binding CanFormatBody}"
+                        Click="FormatButton_Click">
+                        <AppBarToggleButton.Icon>
+                            <FontIcon Glyph="&#xE9AA;" FontSize="16" />
+                        </AppBarToggleButton.Icon>
+                    </AppBarToggleButton>
+                    <AppBarButton
+                        x:Name="FormatIndentIncrease"
+                        AutomationProperties.AutomationId="FormatIndentIncrease"
+                        IsEnabled="{Binding CanFormatBody}"
+                        Click="ActionButton_Click">
+                        <AppBarButton.Icon>
+                            <FontIcon Glyph="&#xE8DF;" FontSize="16" />
+                        </AppBarButton.Icon>
+                    </AppBarButton>
+                    <AppBarButton
+                        x:Name="FormatIndentDecrease"
+                        AutomationProperties.AutomationId="FormatIndentDecrease"
+                        IsEnabled="{Binding CanFormatBody}"
+                        Click="ActionButton_Click">
+                        <AppBarButton.Icon>
+                            <FontIcon Glyph="&#xE8DE;" FontSize="16" />
+                        </AppBarButton.Icon>
+                    </AppBarButton>
+                    <AppBarButton
+                        x:Name="FormatClear"
+                        AutomationProperties.AutomationId="FormatClear"
+                        IsEnabled="{Binding CanFormatBody}"
+                        Click="ActionButton_Click">
+                        <AppBarButton.Icon>
+                            <FontIcon Glyph="&#xE894;" FontSize="16" />
+                        </AppBarButton.Icon>
+                    </AppBarButton>
+                    <AppBarSeparator />
+                    <AppBarButton
+                        x:Name="NoteAttachFile"
+                        AutomationProperties.AutomationId="NoteAttachFile"
+                        IsEnabled="{Binding CanAttachFile}"
+                        Click="ActionButton_Click">
+                        <AppBarButton.Icon>
+                            <FontIcon Glyph="&#xE723;" FontSize="16" />
+                        </AppBarButton.Icon>
+                    </AppBarButton>
+                    <AppBarButton
+                        x:Name="NoteExportMarkdown"
+                        AutomationProperties.AutomationId="NoteExportMarkdown"
+                        IsEnabled="{Binding CanExportMarkdown}"
+                        Click="ActionButton_Click">
+                        <AppBarButton.Icon>
+                            <FontIcon Glyph="&#xEDE1;" FontSize="16" />
+                        </AppBarButton.Icon>
+                    </AppBarButton>
+                </CommandBar.SecondaryCommands>
+            </CommandBar>
+        </Grid>
+
+        <StackPanel Grid.Column="1" Margin="12,0,10,0" VerticalAlignment="Center">
+            <TextBlock AutomationProperties.AutomationId="ReaderTime" HorizontalAlignment="Right"
+                Style="{StaticResource CaptionTextBlockStyle}"
+                Text="{Binding SelectedNote.ModifiedTimeAndWeekday}" />
+            <TextBlock AutomationProperties.AutomationId="ReaderDate" HorizontalAlignment="Right"
+                Style="{StaticResource CaptionTextBlockStyle}"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Text="{Binding SelectedNote.ToolbarDate}" />
+        </StackPanel>
+    </Grid>
+</UserControl>

@@ -5,31 +5,46 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Data;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
+using Windows.Storage;
+using Windows.Storage.Pickers;
 
 namespace Floud.Notes;
 
 public sealed partial class NotesWorkspacePage : Page
 {
     private const double SideBySideWidth = 720;
-    private static readonly SvgImageSource NoteImage = new(new Uri("ms-appx:///Assets/NoteIcons/DocumentText.svg"));
-    private static readonly SvgImageSource LockedImage = new(new Uri("ms-appx:///Assets/NoteIcons/DocumentLock.svg"));
     private bool showCompactDetail;
+    private bool syncingListSelection;
 
-    public NotesWorkspacePage(NotesWorkspaceViewModel viewModel)
+    public NotesWorkspacePage(NotesWorkspaceViewModel viewModel, nint windowHandle)
     {
         ViewModel = viewModel;
+        this.windowHandle = windowHandle;
         InitializeComponent();
+        ConfigureBodyEditor();
+        SortByModifiedItem.Text = ViewModel.Text("SortByModifiedText");
+        SortByTitleItem.Text = ViewModel.Text("SortByTitleText");
+        GroupByDateItem.Text = ViewModel.Text("GroupByDateText");
         WorkspaceTitleBar.Title = ViewModel.Text("AppTitle");
         if (ViewModel.IsPreview)
             WorkspaceTitleBar.Subtitle = ViewModel.Text("PreviewLabel");
+        ViewModel.IsDarkTheme = ActualTheme == ElementTheme.Dark;
+        ActualThemeChanged += (_, _) =>
+        {
+            ViewModel.IsDarkTheme = ActualTheme == ElementTheme.Dark;
+            ViewModel.RefreshThemeRendering();
+            UpdateFormatButtons();
+        };
         ViewModel.Folders.CollectionChanged += (_, _) =>
         {
             if (ViewModel.IsReady)
                 RefreshFolderNavigation();
         };
+        ViewModel.Groups.CollectionChanged += (_, _) => SyncNotesListSelection();
         ViewModel.PropertyChanged += ViewModel_PropertyChanged;
         Loaded += Workspace_Loaded;
     }
@@ -38,8 +53,7 @@ public sealed partial class NotesWorkspacePage : Page
 
     public static Visibility Show(bool value) => value ? Visibility.Visible : Visibility.Collapsed;
     public static Visibility Hide(bool value) => Show(!value);
-
-    public static ImageSource GetNoteImage(bool isLocked) => isLocked ? LockedImage : NoteImage;
+    public static bool Invert(bool value) => !value;
 
     private static Symbol GetFolderIcon(FolderKind kind) => kind switch
     {
@@ -53,8 +67,10 @@ public sealed partial class NotesWorkspacePage : Page
     private async void Workspace_Loaded(object sender, RoutedEventArgs args)
     {
         Loaded -= Workspace_Loaded;
+        ViewModel.IsDarkTheme = ActualTheme == ElementTheme.Dark;
         UpdateLayoutForWidth();
-        await ViewModel.LoadAsync();
+        if (ViewModel.IsPreview)
+            await ViewModel.LoadAsync();
     }
 
     private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs args)
@@ -71,13 +87,43 @@ public sealed partial class NotesWorkspacePage : Page
                 foreach (var item in FolderNavigation.MenuItems.OfType<NavigationViewItem>())
                     item.IsEnabled = ViewModel.CanBrowse;
                 break;
-            case nameof(NotesWorkspaceViewModel.IsEditing):
+            case nameof(NotesWorkspaceViewModel.IsComposing):
                 UpdateLayoutForWidth();
                 break;
+            case nameof(NotesWorkspaceViewModel.NativeReaderDocument):
+                RebuildNativeReader();
+                break;
+            case nameof(NotesWorkspaceViewModel.Groups):
+                SyncNotesListSelection();
+                break;
             case nameof(NotesWorkspaceViewModel.SelectedNote):
-                ReaderScroll.ChangeView(null, 0, null, true);
+                SyncNotesListSelection();
+                if (!ViewModel.IsSuppressingListSelection)
+                {
+                    LockedPasswordInput.Password = string.Empty;
+                    ActionStatusBar.IsOpen = false;
+                    ReaderScroll.ChangeView(null, 0, null, true);
+                    NativeReaderScroll.ChangeView(null, 0, null, true);
+                }
                 break;
         }
+    }
+
+    private void SyncNotesListSelection()
+    {
+        syncingListSelection = true;
+        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+        {
+            try
+            {
+                if (!ReferenceEquals(NotesList.SelectedItem, ViewModel.SelectedNote))
+                    NotesList.SelectedItem = ViewModel.SelectedNote;
+            }
+            finally
+            {
+                syncingListSelection = false;
+            }
+        });
     }
 
     private void RefreshFolderNavigation()
@@ -87,15 +133,45 @@ public sealed partial class NotesWorkspacePage : Page
         {
             var item = new NavigationViewItem
             {
-                Content = folder.Name,
+                Content = BuildFolderItemContent(folder),
                 Icon = new SymbolIcon(GetFolderIcon(folder.Kind)),
                 IsEnabled = ViewModel.CanBrowse,
                 Tag = folder.Id,
             };
+            AutomationProperties.SetName(item, folder.Name);
             item.ContextRequested += FolderItem_ContextRequested;
             FolderNavigation.MenuItems.Add(item);
         }
         SelectCurrentFolderItem();
+    }
+
+    private static Grid BuildFolderItemContent(NotesFolder folder)
+    {
+        var grid = new Grid { ColumnSpacing = 8 };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        var nameText = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+        nameText.SetBinding(TextBlock.TextProperty, new Binding { Source = folder, Path = new PropertyPath(nameof(NotesFolder.Name)) });
+
+        var countText = new TextBlock
+        {
+            VerticalAlignment = VerticalAlignment.Center,
+            Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
+            Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
+            Text = folder.Count > 0 ? folder.Count.ToString() : string.Empty,
+        };
+        folder.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(NotesFolder.Count))
+                countText.Text = folder.Count > 0 ? folder.Count.ToString() : string.Empty;
+        };
+
+        Grid.SetColumn(nameText, 0);
+        Grid.SetColumn(countText, 1);
+        grid.Children.Add(nameText);
+        grid.Children.Add(countText);
+        return grid;
     }
 
     private NavigationViewItem? FindFolderItem(string id) =>
@@ -112,7 +188,7 @@ public sealed partial class NotesWorkspacePage : Page
     private void UpdateLayoutForWidth()
     {
         bool sideBySide = ActualWidth >= SideBySideWidth;
-        bool showDetail = sideBySide || showCompactDetail || ViewModel.IsEditing;
+        bool showDetail = sideBySide || showCompactDetail || ViewModel.IsComposing;
         bool showList = sideBySide || !showDetail;
         ListPane.Visibility = Show(showList);
         DetailPane.Visibility = Show(showDetail);
@@ -121,11 +197,14 @@ public sealed partial class NotesWorkspacePage : Page
             : showList ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
         DetailColumn.Width = showDetail ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
         ListPane.BorderThickness = new Thickness(0, 0, sideBySide ? 1 : 0, 0);
-        WorkspaceTitleBar.IsBackButtonVisible = !sideBySide && showDetail && !ViewModel.IsEditing;
+        WorkspaceTitleBar.IsBackButtonVisible = !sideBySide && showDetail && !ViewModel.IsComposing;
     }
 
-    private void TitleBar_BackRequested(TitleBar sender, object args)
+    private async void TitleBar_BackRequested(TitleBar sender, object args)
     {
+        if (!await FlushEditorAsync() || !await ViewModel.FinishBodyEditAsync())
+            return;
+
         showCompactDetail = false;
         UpdateLayoutForWidth();
         NotesList.Focus(FocusState.Programmatic);
@@ -140,12 +219,18 @@ public sealed partial class NotesWorkspacePage : Page
             settings.SelectsOnInvoked = false;
     }
 
-    private void FolderNavigation_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
+    private async void FolderNavigation_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
         if (!ViewModel.CanBrowse || FolderForItem(args.SelectedItemContainer) is not { } folder)
             return;
 
-        ViewModel.SelectFolder(folder);
+        if (await FlushEditorAsync())
+            await ViewModel.SelectFolderAsync(folder);
+        if (ViewModel.SelectedFolder != folder)
+        {
+            SelectCurrentFolderItem();
+            return;
+        }
         showCompactDetail = false;
         UpdateLayoutForWidth();
     }
@@ -154,14 +239,16 @@ public sealed partial class NotesWorkspacePage : Page
     {
         if (args.InvokedItemContainer is { Tag: "cloud-sync" })
         {
-            await ViewModel.Account.SyncAsync();
+            if (await FlushEditorAsync())
+                await ViewModel.Account.SyncAsync(ViewModel.SelectedNote?.Id);
             return;
         }
 
         if (args.IsSettingsInvoked && !ViewModel.IsPreview)
         {
             await Task.Yield();
-            await CloudSettings.ShowAsync(this, ViewModel.Account);
+            if (await FlushEditorAsync())
+                await CloudSettings.ShowAsync(this, ViewModel.Account);
             return;
         }
 
@@ -181,48 +268,114 @@ public sealed partial class NotesWorkspacePage : Page
         }
     }
 
-    private async void SearchBox_QuerySubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args) =>
-        await ViewModel.SearchLiveAsync();
-
-    private void NotesList_SelectionChanged(object sender, SelectionChangedEventArgs args)
+    private async void SearchBox_QuerySubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args)
     {
-        if (args.AddedItems.FirstOrDefault() is NoteEntry note)
-            ViewModel.SelectNote(note);
+        if (await FlushEditorAsync() && await ViewModel.FinishBodyEditAsync())
+            await ViewModel.SearchLiveAsync();
     }
 
-    private void NotesList_ItemClick(object sender, ItemClickEventArgs args)
+    private void SortByModified_Click(object sender, RoutedEventArgs args) =>
+        ViewModel.SetSortOrder(NoteSortOrder.ModifiedDescending);
+
+    private void SortByTitle_Click(object sender, RoutedEventArgs args) =>
+        ViewModel.SetSortOrder(NoteSortOrder.TitleAscending);
+
+    private void GroupByDate_Click(object sender, RoutedEventArgs args) =>
+        ViewModel.SetGroupByDate(!ViewModel.GroupByDate);
+
+    private void NewNoteAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
-        if (args.ClickedItem is not NoteEntry note)
+        if (!ViewModel.CanCreate)
+            return;
+        args.Handled = true;
+        NewNote_Click(this, new RoutedEventArgs());
+    }
+
+    private void SearchAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        if (!ViewModel.CanBrowse)
+            return;
+        args.Handled = true;
+        showCompactDetail = false;
+        UpdateLayoutForWidth();
+        SearchBox.Focus(FocusState.Programmatic);
+    }
+
+    private async void NotesList_SelectionChanged(object sender, SelectionChangedEventArgs args)
+    {
+        if (syncingListSelection || ViewModel.IsSuppressingListSelection)
+        {
+            if (!ReferenceEquals(NotesList.SelectedItem, ViewModel.SelectedNote))
+                SyncNotesListSelection();
+            return;
+        }
+
+        if (args.AddedItems.FirstOrDefault() is NoteEntry note
+            && (!await FlushEditorAsync() || !await ViewModel.SelectNoteAsync(note)))
+            SyncNotesListSelection();
+    }
+
+    private async void NotesList_ItemClick(object sender, ItemClickEventArgs args)
+    {
+        if (args.ClickedItem is not NoteEntry note || !await FlushEditorAsync() || !await ViewModel.SelectNoteAsync(note))
             return;
 
-        ViewModel.SelectNote(note);
         showCompactDetail = true;
         UpdateLayoutForWidth();
     }
 
-    private void NewNote_Click(object sender, RoutedEventArgs args)
+    private async void NewNote_Click(object sender, RoutedEventArgs args)
     {
-        ViewModel.BeginNewNote();
-        FocusDraft();
-    }
-
-    private void EditNote_Click(object sender, RoutedEventArgs args)
-    {
-        ViewModel.BeginEdit();
-        FocusDraft();
-    }
-
-    private void FocusDraft()
-    {
-        if (!ViewModel.IsEditing)
+        if (!await FlushEditorAsync() || !await ViewModel.BeginNewNoteAsync())
             return;
 
         showCompactDetail = true;
         if (FolderNavigation.DisplayMode != NavigationViewDisplayMode.Expanded)
             FolderNavigation.IsPaneOpen = false;
         UpdateLayoutForWidth();
-        (ViewModel.IsPreview ? DraftTitleBox : DraftBodyBox).Focus(FocusState.Programmatic);
+        BodyEditor.Focus(FocusState.Programmatic);
+        BodyEditor.SetHeading(1);
+        BodyEditor.SetFontSize(20);
+        SyncHeadingCaretSize(BodyEditor);
+        UpdateFormatButtons();
     }
+
+    private async void RestoreSelectedNote_Click(object sender, RoutedEventArgs args)
+    {
+        if (ViewModel.SelectedNote is { IsTrashed: true } note)
+            await ViewModel.RestoreNoteAsync(note);
+    }
+
+    private async void DeleteSelectedPermanently_Click(object sender, RoutedEventArgs args)
+    {
+        if (ViewModel.SelectedNote is { IsTrashed: true } note)
+            await DeleteNotePermanentlyAsync(note);
+    }
+
+    private async void UnlockNote_Click(object sender, RoutedEventArgs args) =>
+        await UnlockNoteAsync();
+
+    private async void LockedPasswordInput_KeyDown(object sender, KeyRoutedEventArgs args)
+    {
+        if (args.Key == Windows.System.VirtualKey.Enter)
+        {
+            args.Handled = true;
+            await UnlockNoteAsync();
+        }
+    }
+
+    private async Task UnlockNoteAsync()
+    {
+        string password = LockedPasswordInput.Password;
+        if (await ViewModel.UnlockSelectedNoteAsync(password))
+            LockedPasswordInput.Password = string.Empty;
+    }
+
+    private async void ShowPasswordHint_Click(object sender, RoutedEventArgs args) =>
+        await ViewModel.LoadPasswordHintAsync();
+
+    private void LockNoteNow_Click(object sender, RoutedEventArgs args) =>
+        ViewModel.LockSelectedNote();
 
     private async Task AddFolderAsync()
     {
@@ -266,21 +419,23 @@ public sealed partial class NotesWorkspacePage : Page
             return;
 
         var (note, anchor) = ContextItem<NoteEntry>(args.OriginalSource, ViewModel.SelectedNote, NotesList);
-        if (note is null)
+        if (note is null || note.IsDraft)
             return;
 
         var menu = new MenuFlyout();
         if (note.IsTrashed)
         {
-            if (!ViewModel.IsPreview)
-                return;
-            AddMenuItem(menu, "RestoreNoteText", () => ViewModel.ToggleTrashAsync(note));
+            AddMenuItem(menu, "RestoreNoteText", () => ViewModel.RestoreNoteAsync(note));
+            menu.Items.Add(new MenuFlyoutSeparator());
+            AddMenuItem(menu, "DeletePermanentlyText", () => DeleteNotePermanentlyAsync(note));
         }
         else
         {
             AddMenuItem(menu, note.IsPinned ? "UnpinNoteText" : "PinNoteText", () => ViewModel.TogglePinAsync(note));
             AddMenuItem(menu, "MoveNoteText", async () => await MoveNoteAsync(note),
                 ViewModel.GetMoveDestinations(note).Count > 0);
+            if (!note.IsLocked)
+                AddMenuItem(menu, "NoteExportMarkdownText", () => ExportMarkdownAsync(note));
             menu.Items.Add(new MenuFlyoutSeparator());
             AddMenuItem(menu, "DeleteNoteText", async () => await DeleteNoteAsync(note));
         }
@@ -292,7 +447,11 @@ public sealed partial class NotesWorkspacePage : Page
     {
         var item = new MenuFlyoutItem { Text = ViewModel.Text(textKey), IsEnabled = enabled };
         AutomationProperties.SetAutomationId(item, textKey);
-        item.Click += async (_, _) => await invoke();
+        item.Click += async (_, _) =>
+        {
+            if (await FlushEditorAsync())
+                await invoke();
+        };
         menu.Items.Add(item);
     }
 
@@ -327,7 +486,7 @@ public sealed partial class NotesWorkspacePage : Page
         {
             await ViewModel.RenameFolderAsync(folder, name);
             if (FindFolderItem(folder.Id) is { } item)
-                item.Content = folder.Name;
+                AutomationProperties.SetName(item, folder.Name);
         }
     }
 
@@ -375,12 +534,76 @@ public sealed partial class NotesWorkspacePage : Page
             await ViewModel.ToggleTrashAsync(note);
     }
 
+    private async Task DeleteNotePermanentlyAsync(NoteEntry note)
+    {
+        string message = string.Format(
+            ViewModel.Text(ViewModel.IsPreview ? "DeletePermanentlyPreviewMessage" : "DeletePermanentlyCloudMessage"),
+            note.Title);
+        var dialog = CreateDialog("DeletePermanentlyText", "DeletePermanentlyAction", message);
+        if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+            await ViewModel.DeletePermanentlyAsync(note);
+    }
+
     private async Task DeleteFolderAsync(NotesFolder folder)
     {
         var dialog = CreateDialog("DeleteFolderText", "DeleteText",
             ViewModel.Text(ViewModel.IsPreview ? "DeleteFolderMessage" : "CloudDeleteFolderMessage"));
         if (await dialog.ShowAsync() == ContentDialogResult.Primary)
             await ViewModel.RemoveFolderAsync(folder);
+    }
+
+    private async Task AttachFileAsync()
+    {
+        if (!ViewModel.CanAttachFile || !await FlushEditorAsync())
+            return;
+
+        var picker = new FileOpenPicker();
+        WinRT.Interop.InitializeWithWindow.Initialize(picker, windowHandle);
+        picker.FileTypeFilter.Add("*");
+        StorageFile? file = await picker.PickSingleFileAsync();
+        if (file is null)
+            return;
+
+        bool ok = await ViewModel.AttachFileAsync(file.Path);
+        ShowActionStatus(ViewModel.Text(ok ? "AttachmentAddedNotice" : "AttachmentAddFailed"),
+            ok ? InfoBarSeverity.Success : InfoBarSeverity.Error);
+    }
+
+    private async Task ExportMarkdownAsync(NoteEntry? target = null)
+    {
+        NoteEntry? note = target ?? ViewModel.SelectedNote;
+        if (note is null)
+            return;
+
+        if (!await FlushEditorAsync())
+            return;
+
+        string? markdown = await ViewModel.ExportMarkdownAsync(note);
+        if (markdown is null)
+        {
+            ShowActionStatus(ViewModel.Text("ExportMarkdownFailed"), InfoBarSeverity.Error);
+            return;
+        }
+
+        var picker = new FileSavePicker();
+        WinRT.Interop.InitializeWithWindow.Initialize(picker, windowHandle);
+        string stem = string.Concat((string.IsNullOrWhiteSpace(note.Title) ? "note" : note.Title)
+            .Split(Path.GetInvalidFileNameChars())).Trim();
+        picker.SuggestedFileName = stem.Length > 0 ? stem : "note";
+        picker.FileTypeChoices.Add("Markdown", new List<string> { ".md" });
+        StorageFile? destination = await picker.PickSaveFileAsync();
+        if (destination is null)
+            return;
+
+        await FileIO.WriteTextAsync(destination, markdown);
+        ShowActionStatus(ViewModel.Text("ExportMarkdownSuccess"), InfoBarSeverity.Success);
+    }
+
+    private void ShowActionStatus(string message, InfoBarSeverity severity)
+    {
+        ActionStatusBar.Severity = severity;
+        ActionStatusBar.Message = message;
+        ActionStatusBar.IsOpen = true;
     }
 
     private ContentDialog CreateDialog(string titleKey, string primaryKey, object content) => new()

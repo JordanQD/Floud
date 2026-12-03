@@ -34,6 +34,8 @@ public sealed partial class RemindersWorkspaceViewModel
         if (!Account.ShowLibrary)
         {
             IsReady = false;
+            IsLoading = false;
+            HasLoadError = false;
             ++liveRequest;
             reminders.Clear();
             lists.Clear();
@@ -45,20 +47,31 @@ public sealed partial class RemindersWorkspaceViewModel
         }
     }
 
-    private async void Account_LibraryRefreshed(object? sender, EventArgs args)
+    private async void Account_LibraryRefreshed(object? sender, EventArgs args) => await RefreshLiveAsync();
+
+    private async Task RefreshLiveAsync()
     {
+        if (!Account.ShowLibrary)
+            return;
+
+        int request = ++liveRequest;
+        IsLoading = true;
+        HasLoadError = false;
         var data = await Account.ReadAsync(async session =>
         {
             var localLists = await session.ReminderListsAsync();
             var counts = await session.ReminderCountsAsync();
             return new LiveLibrary(localLists, counts);
         });
-        if (!Account.ShowLibrary)
+        if (request != liveRequest || !Account.ShowLibrary)
             return;
 
-        IsReady = true;
         if (data is null)
+        {
+            HasLoadError = true;
+            IsLoading = false;
             return;
+        }
 
         lists.Clear();
         lists.AddRange(data.Lists.Select(list => new PreviewList(list.Id, list.Title, ColourIndex(list.Colour))));
@@ -72,6 +85,7 @@ public sealed partial class RemindersWorkspaceViewModel
             .. data.Lists.Select(list => new ReminderDestination(list.Id, list.Title, (int)list.Open, 0, list.Colour)),
         ];
         Select(Destinations.Any(destination => destination.Id == SelectedId) ? SelectedId : All);
+        IsReady = true;
         OnPropertyChanged(nameof(CanQuickAdd));
         OnPropertyChanged(nameof(CanManageList));
     }
@@ -82,6 +96,8 @@ public sealed partial class RemindersWorkspaceViewModel
             return;
 
         int request = ++liveRequest;
+        IsLoading = true;
+        HasLoadError = false;
         ReminderView? view = id switch
         {
             Today => ReminderView.Today,
@@ -96,10 +112,15 @@ public sealed partial class RemindersWorkspaceViewModel
         if (request != liveRequest || !Account.ShowLibrary)
             return;
 
-        reminders.Clear();
         if (entries is not null)
+        {
+            reminders.Clear();
             reminders.AddRange(entries.Select(ToEntry));
-        RefreshRows();
+            RefreshRows();
+        }
+        else
+            HasLoadError = true;
+        IsLoading = false;
     }
 
     private static ReminderEntry ToEntry(ReminderItem item)

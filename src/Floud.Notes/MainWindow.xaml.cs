@@ -9,8 +9,8 @@ public sealed partial class MainWindow : Window
     {
         InitializeComponent();
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
-        var workspace = new NotesWorkspacePage(viewModel);
+        var workspace = new NotesWorkspacePage(viewModel, WinRT.Interop.WindowNative.GetWindowHandle(this));
         CloudWindow.Configure(this, workspace, workspace.AppTitleBar, viewModel.Text("AppTitle"),
-            1210, 770, viewModel.Account, onboarding);
+            1210, 770, viewModel.Account, onboarding, workspace.SaveBeforeCloseAsync);
     }
 }

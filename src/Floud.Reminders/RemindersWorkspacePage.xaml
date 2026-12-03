@@ -156,14 +156,14 @@
             </Grid>
         </NavigationView>
 
-        <StackPanel Grid.Row="2" Margin="16,4,16,8" Orientation="Horizontal" Spacing="8"
+        <Grid Grid.Row="2" Margin="16,4,16,8" ColumnDefinitions="Auto,*" ColumnSpacing="8"
             Visibility="{x:Bind local:RemindersWorkspacePage.Show(ViewModel.Account.ShowLibrary), Mode=OneWay}">
             <ProgressRing Width="16" Height="16" IsActive="{x:Bind ViewModel.Account.IsBusy, Mode=OneWay, FallbackValue=False}"
                 Visibility="{x:Bind local:RemindersWorkspacePage.Show(ViewModel.Account.IsBusy), Mode=OneWay}" />
-            <TextBlock AutomationProperties.AutomationId="CloudActivity" AutomationProperties.LiveSetting="Polite"
+            <TextBlock Grid.Column="1" AutomationProperties.AutomationId="CloudActivity" AutomationProperties.LiveSetting="Polite"
                 Text="{x:Bind ViewModel.Account.StatusLine, Mode=OneWay, FallbackValue=''}"
                 Style="{StaticResource FloudSecondaryTextStyle}" />
-        </StackPanel>
+        </Grid>
         <StackPanel Grid.Row="1" Margin="24" Spacing="12"
             HorizontalAlignment="Center" VerticalAlignment="Center"
             Visibility="{x:Bind local:RemindersWorkspacePage.Show(ViewModel.IsLoading), Mode=OneWay}">
@@ -172,9 +172,9 @@
         </StackPanel>
         <InfoBar Grid.Row="1" x:Uid="LoadError" Margin="24" MaxWidth="560"
             HorizontalAlignment="Center" VerticalAlignment="Center" Severity="Error" IsClosable="False"
-            IsOpen="{x:Bind ViewModel.HasLoadError, Mode=OneWay}">
+            AutomationProperties.AutomationId="LibraryLoadError" IsOpen="{x:Bind ViewModel.HasLoadError, Mode=OneWay}">
             <InfoBar.ActionButton>
-                <Button x:Uid="Retry" Command="{x:Bind ViewModel.LoadCommand, Mode=OneTime}" />
+                <Button x:Uid="Retry" AutomationProperties.AutomationId="RetryLibrary" Command="{x:Bind ViewModel.LoadCommand, Mode=OneTime}" />
             </InfoBar.ActionButton>
         </InfoBar>
     </Grid>

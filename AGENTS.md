@@ -2,8 +2,9 @@
 
 ## 阶段与工作区
 
-- 按 [ROADMAP.md](docs/ROADMAP.md) 的子阶段执行。每次只做已授权的子阶段，完成后更新验证证据和已知限制，等待用户授权下一阶段。
+- 按 [开发路线图](docs/ROADMAP.md) 的子阶段执行。每次只做已授权的子阶段，完成后更新验证证据和已知限制，等待用户授权下一阶段。
 - 应用仓库位于 `Floud.App`，SDK 仓库位于同级 `iCloud-Windows-SDK`。临时构建、预览截图、脚本和其他临时产物放在同级 `.codex-work`。
+- 参考 WinUI 的仓库位于 `C:\Users\Q\Data\Projects\WinUI`、`C:\Users\Q\Data\Projects\Files`。
 - 禁止擅自提交、推送、合并或删除 Git 分支。需要为推测性的竞态或安全边缘情况增加复杂度时，先向用户说明可观察的故障、发生概率和复杂度成本，取得同意后再改。
 
 ## 项目与依赖
@@ -12,7 +13,7 @@
 - 使用 C#、Windows App SDK、XAML 和 CommunityToolkit.Mvvm。优先使用系统控件和微软维护的依赖。保持 `Floud.Core` 为 SDK 调用边界，`Floud.UI` 为共享主题和控件层。避免引入其他 UI 框架、网页套壳或无关依赖。
 - 使用 `Directory.Packages.props` 和现有 NuGet 源精确引用 `Skykeep.Windows.SDK`。根据实际公共 API 和验证结果实现功能。SDK 缺口记录到 [SDK-REQUIREMENTS.md](docs/SDK-REQUIREMENTS.md)，写明能力、接口建议、场景及优先级。
 - SDK 独立维护。禁止在应用任务内修改 SDK 仓库或升级 SDK 版本、安装 Rust 工具链、执行 Cargo、编译 Rust、生成或复制 UniFFI Bindings、绕过公共 API 调用原生 FFI，或重复实现协议、认证、凭据和底层同步。
-- Phase 3 不默认引入常驻服务。通知调度、自动更新、Store 发布、完整富文本和高级附件管理按路线图执行。日历、联系人、照片与 iCloud Drive 在范围外。
+- 阶段 3 不默认引入常驻服务。通知调度、自动更新、Store 发布、完整富文本和高级附件管理按路线图执行。日历、联系人、照片与 iCloud Drive 在范围外。
 
 ## Windows 原生体验
 

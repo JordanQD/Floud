@@ -16,10 +16,15 @@ public sealed partial class CloudAccountViewModel(CloudLibrary library) : Observ
 {
     private readonly ResourceLoader resources = new();
     private readonly CloudSession session = new();
+    private CancellationTokenSource? autoSyncDelay;
+    private bool isBackgroundSyncing;
     private bool shuttingDown;
 
     public CloudSession Session => session;
+    public Func<bool>? CanAutoSync { get; set; }
+    public Func<string?>? SelectedNoteIdProvider { get; set; }
     public event EventHandler? LibraryRefreshed;
+    public event EventHandler? BackgroundSyncCompleted;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowSignIn), nameof(ShowCode),
@@ -136,39 +141,79 @@ public sealed partial class CloudAccountViewModel(CloudLibrary library) : Observ
         ApplyAccess(access);
     });
 
-    public Task SyncAsync() => ActAsync("CloudSyncFailed", async () =>
+    public Task SyncAsync(string? selectedNoteId = null)
     {
-        if (!ShowLibrary)
-            return;
+        CancelAutoSync();
+        return ActAsync("CloudSyncFailed", async () =>
+        {
+            if (!ShowLibrary)
+                return;
 
-        Activity = Text("CloudSyncRunning");
+            Activity = Text("CloudSyncRunning");
+            try
+            {
+                if (!await session.AppleReachableAsync())
+                {
+                    Activity = Text("CloudOffline");
+                    return;
+                }
+
+                SyncResult result = await session.SyncAsync(library, uploadPendingChanges: true);
+                bool selectedNoteReadFailed = false;
+                if (!result.Paused && library == CloudLibrary.Notes && selectedNoteId is not null)
+                {
+                    try
+                    {
+                        await session.RefreshSelectedNoteAsync(selectedNoteId);
+                    }
+                    catch (Exception error) when (IsSdkFailure(error))
+                    {
+                        selectedNoteReadFailed = true;
+                    }
+                }
+                LibraryRefreshed?.Invoke(this, EventArgs.Empty);
+                uint pending = await session.PendingAsync();
+                Activity = result.Paused || result.Refused.Count > 0 || result.Waiting > 0
+                    ? Text("CloudSyncIncomplete")
+                    : selectedNoteReadFailed ? Text("CloudReadFailed")
+                    : pending != 0 ? string.Format(Text("CloudSyncPending"), pending)
+                    : string.Format(Text("CloudSyncComplete"), DateTimeOffset.Now);
+            }
+            catch (Exception error) when (IsSdkFailure(error))
+            {
+                Activity = Text("CloudSyncFailed");
+            }
+        });
+    }
+
+    public async Task<bool> SaveQueuedAsync(Func<CloudSession, Task> write)
+    {
+        if (!ShowLibrary || shuttingDown)
+            return false;
+
+        CancelAutoSync();
         try
         {
-            if (!await session.AppleReachableAsync())
-            {
-                Activity = Text("CloudOffline");
-                return;
-            }
-
-            SyncResult result = await session.SyncAsync(library, uploadPendingChanges: true);
-            LibraryRefreshed?.Invoke(this, EventArgs.Empty);
-            uint pending = await session.PendingAsync();
-            Activity = result.Paused || result.Refused.Count > 0 || result.Waiting > 0
-                ? Text("CloudSyncIncomplete")
-                : pending != 0 ? string.Format(Text("CloudSyncPending"), pending)
-                : string.Format(Text("CloudSyncComplete"), DateTimeOffset.Now);
+            await write(session);
+            Error = string.Empty;
+            Activity = Text("CloudWriteQueued");
+            if (ShowLibrary && !shuttingDown)
+                ScheduleAutoSync();
+            return true;
         }
         catch (Exception error) when (IsSdkFailure(error))
         {
-            Activity = Text("CloudSyncFailed");
+            Error = Text("CloudWriteFailed");
+            return false;
         }
-    });
+    }
 
     public async Task<bool> WriteAsync(Func<CloudSession, Task> write, bool queued = true, bool refreshLibrary = true)
     {
         if (!ShowLibrary || !CanAct || shuttingDown)
             return false;
 
+        CancelAutoSync();
         bool saved = false;
         try
         {
@@ -178,6 +223,8 @@ public sealed partial class CloudAccountViewModel(CloudLibrary library) : Observ
                 saved = true;
                 Activity = Text(queued ? "CloudWriteQueued" : "CloudWriteComplete");
             });
+            if (saved && queued && ShowLibrary && !shuttingDown)
+                ScheduleAutoSync();
             return saved;
         }
         finally
@@ -187,14 +234,106 @@ public sealed partial class CloudAccountViewModel(CloudLibrary library) : Observ
         }
     }
 
+    public void DeferAutoSync()
+    {
+        if (autoSyncDelay is not null)
+            ScheduleAutoSync();
+    }
+
+    private void CancelAutoSync()
+    {
+        autoSyncDelay?.Cancel();
+        autoSyncDelay?.Dispose();
+        autoSyncDelay = null;
+    }
+
+    private void ScheduleAutoSync()
+    {
+        CancelAutoSync();
+        var cts = new CancellationTokenSource();
+        autoSyncDelay = cts;
+        _ = RunAutoSyncAsync(cts);
+    }
+
+    private async Task RunAutoSyncAsync(CancellationTokenSource cts)
+    {
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(5), cts.Token);
+            if (cts.IsCancellationRequested || shuttingDown || !ShowLibrary)
+                return;
+            if (IsBusy || isBackgroundSyncing || CanAutoSync?.Invoke() == false)
+            {
+                ScheduleAutoSync();
+                return;
+            }
+            await SyncInBackgroundAsync();
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private async Task SyncInBackgroundAsync()
+    {
+        if (IsBusy || isBackgroundSyncing || shuttingDown || !ShowLibrary)
+            return;
+
+        isBackgroundSyncing = true;
+        try
+        {
+            Activity = Text("CloudSyncRunning");
+            if (!await session.AppleReachableAsync())
+            {
+                Activity = Text("CloudOffline");
+                return;
+            }
+
+            SyncResult result = await session.SyncAsync(library, uploadPendingChanges: true);
+            if (shuttingDown || !ShowLibrary)
+                return;
+
+            string? selectedNoteId = CanAutoSync?.Invoke() != false ? SelectedNoteIdProvider?.Invoke() : null;
+            if (!result.Paused && library == CloudLibrary.Notes && selectedNoteId is not null)
+            {
+                try
+                {
+                    await session.RefreshSelectedNoteAsync(selectedNoteId);
+                }
+                catch (Exception error) when (IsSdkFailure(error))
+                {
+                }
+            }
+
+            uint pending = await session.PendingAsync();
+            Activity = result.Paused || result.Refused.Count > 0 || result.Waiting > 0
+                ? Text("CloudSyncIncomplete")
+                : pending != 0 ? string.Format(Text("CloudSyncPending"), pending)
+                : string.Format(Text("CloudSyncComplete"), DateTimeOffset.Now);
+
+            if (ShowLibrary && !shuttingDown)
+                BackgroundSyncCompleted?.Invoke(this, EventArgs.Empty);
+        }
+        catch (Exception error) when (IsSdkFailure(error))
+        {
+            Activity = Text("CloudSyncFailed");
+        }
+        finally
+        {
+            isBackgroundSyncing = false;
+        }
+    }
+
     public Task SignOutAsync() => ActAsync("CloudSignOutFailed", async () =>
     {
+        CancelAutoSync();
         await session.SignOutAsync();
         Reset();
     });
 
     public Task BackAsync() => ActAsync("CloudOpenFailed", async () =>
     {
+        CancelAutoSync();
         await session.DisconnectAsync();
         Reset();
     });
@@ -218,8 +357,6 @@ public sealed partial class CloudAccountViewModel(CloudLibrary library) : Observ
         }
         catch (Exception error) when (IsSdkFailure(error))
         {
-            if (ShowLibrary && !shuttingDown)
-                Activity = Text("CloudReadFailed");
             return null;
         }
     }
@@ -325,6 +462,7 @@ public sealed partial class CloudAccountViewModel(CloudLibrary library) : Observ
     public async ValueTask DisposeAsync()
     {
         shuttingDown = true;
+        CancelAutoSync();
         await session.DisposeAsync();
     }
 }

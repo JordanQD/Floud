@@ -1,7 +1,9 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using Floud.UI;
 using Floud.Notes.Library;
+using Microsoft.UI.Xaml.Media.Imaging;
 using Skykeep.Sdk;
+using WinUIRichEditor.Documents;
 
 namespace Floud.Notes;
 
@@ -9,15 +11,49 @@ public sealed partial class NotesWorkspaceViewModel
 {
     private int listRequest;
     private int detailRequest;
+    private int thumbnailRequest;
     private NoteDocument? liveDocument;
-    private NoteDocument? draftOriginal;
     private HashSet<string> removableFolders = [];
+    private readonly Dictionary<string, OpenedNote> unlockedNotes = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (long? Modified, byte[]? Bytes)> thumbnailCache = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, byte[]> attachmentPreviewCache = new(StringComparer.Ordinal);
 
     [ObservableProperty]
     public partial string ReaderContent { get; private set; } = string.Empty;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasRichReader), nameof(ShowPlainReader))]
+    public partial FlowDocument? ReaderDocument { get; private set; }
+
+    public bool HasRichReader => ReaderDocument is not null;
+    public bool IsSelectedNoteUnlocked => SelectedNote is { IsLocked: true } note && unlockedNotes.ContainsKey(note.Id);
+    public bool ShowLockedPrompt => SelectionIsLocked && !IsSelectedNoteUnlocked;
+    public bool ShowPlainReader => !IsDetailLoading && !HasRichReader && NativeReaderDocument is null && !ShowLockedPrompt && !IsComposing;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasNativeReader), nameof(ShowPlainReader))]
+    public partial FlowDocument? NativeReaderDocument { get; private set; }
+
+    public bool HasNativeReader => NativeReaderDocument is not null;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowPlainReader))]
     public partial bool IsDetailLoading { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPasswordHint))]
+    public partial string LockedPasswordHint { get; private set; } = string.Empty;
+
+    public bool HasPasswordHint => LockedPasswordHint.Length > 0;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasUnlockError))]
+    public partial string UnlockError { get; private set; } = string.Empty;
+
+    public bool HasUnlockError => UnlockError.Length > 0;
+
+    [ObservableProperty]
+    public partial bool IsUnlocking { get; private set; }
 
     private void Account_PropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
     {
@@ -26,9 +62,9 @@ public sealed partial class NotesWorkspaceViewModel
             OnPropertyChanged(nameof(CanBrowse));
             OnPropertyChanged(nameof(CanCreate));
             OnPropertyChanged(nameof(CanCreateFolder));
-            OnPropertyChanged(nameof(CanEdit));
-            SaveDraftCommand.NotifyCanExecuteChanged();
-            CancelDraftCommand.NotifyCanExecuteChanged();
+            OnPropertyChanged(nameof(CanToggleChecklist));
+            OnPropertyChanged(nameof(CanAttachFile));
+            OnPropertyChanged(nameof(CanRemoveAttachment));
         }
         if (args.PropertyName != nameof(CloudAccountViewModel.ShowLibrary))
             return;
@@ -36,51 +72,84 @@ public sealed partial class NotesWorkspaceViewModel
         if (!Account.ShowLibrary)
         {
             IsReady = false;
+            IsLoading = false;
+            HasLoadError = false;
             ++listRequest;
+            ++thumbnailRequest;
+            unlockedNotes.Clear();
+            thumbnailCache.Clear();
+            attachmentPreviewCache.Clear();
             SelectedNote = null;
             SelectedFolder = AllFolder;
-            Groups = [];
+            Groups.Clear();
             Folders.Clear();
             removableFolders.Clear();
-            EndDraft();
+            ResetBodyEdit();
             Query = string.Empty;
         }
     }
 
     private async void Account_LibraryRefreshed(object? sender, EventArgs args) => await RefreshLiveAsync();
 
+    private async void Account_BackgroundSyncCompleted(object? sender, EventArgs args)
+    {
+        if (IsPreview || !Account.ShowLibrary || HasPendingBody || IsComposing)
+            return;
+
+        // Silently sync liveDocument metadata (e.g. updated ModifiedUnixSeconds) so the next save won't hit a stale-base conflict.
+        if (liveDocument is { Locked: false } current && SelectedNote?.Id == current.Id)
+        {
+            NoteDocument? latest = await Account.ReadAsync(session => session.NoteAsync(current.Id));
+            if (latest is not null && !HasPendingBody && !IsComposing && ReferenceEquals(liveDocument, current)
+                && latest.Text == current.Text && latest.Spans.SequenceEqual(current.Spans))
+            {
+                liveDocument = latest;
+            }
+        }
+    }
+
     private async Task RefreshLiveAsync(string? preferredId = null)
     {
-        if (IsPreview || !Account.ShowLibrary)
+        if (IsPreview || !Account.ShowLibrary || HasPendingBody || IsComposing)
             return;
 
+        int request = ++listRequest;
+        IsLoading = true;
+        HasLoadError = false;
         var source = await Account.ReadAsync(session => session.NoteFoldersAsync());
-        if (!Account.ShowLibrary)
+        if (request != listRequest || !Account.ShowLibrary)
             return;
 
-        if (source is not null)
+        if (source is null)
         {
-            string selectedId = SelectedFolder.Id;
-            var parents = source.Select(folder => folder.ParentId).ToHashSet();
-            removableFolders = source.Where(folder => !folder.Trash && folder.Count == 0 && !parents.Contains(folder.Id))
-                .Select(folder => folder.Id).ToHashSet();
-            Folders.Clear();
-            Folders.Add(AllFolder);
-            foreach (var folder in source)
-                Folders.Add(new NotesFolder(folder.Id, folder.Title, folder.Trash ? FolderKind.Trash : FolderKind.Folder));
-            SelectedFolder = Folders.FirstOrDefault(folder => folder.Id == selectedId) ?? AllFolder;
+            HasLoadError = true;
+            IsLoading = false;
+            return;
         }
 
-        IsReady = true;
+        string selectedId = SelectedFolder.Id;
+        var parents = source.Select(folder => folder.ParentId).ToHashSet();
+        removableFolders = source.Where(folder => !folder.Trash && folder.Count == 0 && !parents.Contains(folder.Id))
+            .Select(folder => folder.Id).ToHashSet();
+        AllFolder.Count = source.Where(folder => !folder.Trash).Sum(folder => (int)folder.Count);
+        Folders.Clear();
+        Folders.Add(AllFolder);
+        foreach (var folder in source)
+            Folders.Add(new NotesFolder(folder.Id, folder.Title,
+                folder.Trash ? FolderKind.Trash : FolderKind.Folder, (int)folder.Count));
+        SelectedFolder = Folders.FirstOrDefault(folder => folder.Id == selectedId) ?? AllFolder;
+
         await SearchLiveAsync(preferredId);
     }
 
     public async Task SearchLiveAsync(string? preferredId = null)
     {
-        if (IsPreview || !Account.ShowLibrary)
+        if (IsPreview || !Account.ShowLibrary || !await SaveBodyAsync())
             return;
 
         int request = ++listRequest;
+        IsLoading = true;
+        HasLoadError = false;
         NotesFolder folder = SelectedFolder;
         string query = Query.Trim();
         var result = await Account.ReadAsync(session => session.NotesAsync(
@@ -90,7 +159,8 @@ public sealed partial class NotesWorkspaceViewModel
 
         if (result is null)
         {
-            ApplyGroups([], null);
+            HasLoadError = true;
+            IsLoading = false;
             return;
         }
 
@@ -101,18 +171,250 @@ public sealed partial class NotesWorkspaceViewModel
             { CloudSnippet = note.Snippet })
             .Where(MatchesFolder)
             .ToArray();
-        ApplyGroups(items, preferredId ?? SelectedNote?.Id);
+        if (!HasPendingBody && !IsComposing)
+        {
+            ApplyGroups(items, preferredId ?? SelectedNote?.Id);
+            _ = LoadListThumbnailsAsync(Groups.SelectMany(group => group).ToArray(), ++thumbnailRequest);
+        }
+        IsReady = true;
+        IsLoading = false;
+    }
+
+    private async Task LoadListThumbnailsAsync(NoteEntry[] entries, int request)
+    {
+        if (IsPreview || !Account.ShowLibrary)
+            return;
+
+        foreach (NoteEntry entry in entries.Take(40))
+        {
+            if (request != thumbnailRequest || !Account.ShowLibrary)
+                return;
+            if (entry.IsLocked)
+                continue;
+
+            long? modifiedKey = entry.Modified?.ToUnixTimeSeconds();
+            byte[]? bytes;
+            if (thumbnailCache.TryGetValue(entry.Id, out var cached) && cached.Modified == modifiedKey)
+            {
+                bytes = cached.Bytes;
+            }
+            else
+            {
+                while (IsDetailLoading || HasPendingBody || Account.IsBusy)
+                {
+                    await Task.Delay(300);
+                    if (request != thumbnailRequest || !Account.ShowLibrary)
+                        return;
+                }
+
+                bytes = await FetchFirstVisualThumbnailAsync(entry.Id);
+                if (request != thumbnailRequest || !Account.ShowLibrary)
+                    return;
+                thumbnailCache[entry.Id] = (modifiedKey, bytes);
+            }
+
+            if (bytes is { Length: > 0 })
+                await ApplyThumbnailAsync(entry, bytes);
+        }
+    }
+
+    private async Task<byte[]?> FetchFirstVisualThumbnailAsync(string noteId)
+    {
+        NoteDocument? doc = await Account.ReadAsync(session => session.NoteAsync(noteId));
+        if (doc is null || doc.Locked)
+            return null;
+
+        foreach (string attachmentId in doc.Spans.Select(span => span.AttachmentId).OfType<string>().Distinct())
+        {
+            NoteAttachment? attachment = await Account.ReadAsync(session => session.NoteAttachmentAsync(attachmentId));
+            if (attachment is { Kind: "image" or "drawing" })
+            {
+                if (attachmentPreviewCache.TryGetValue(attachmentId, out byte[]? cachedBytes))
+                    return cachedBytes;
+                NoteAttachmentPart part = attachment.HasPreview || attachment.Kind == "drawing"
+                    ? NoteAttachmentPart.Picture
+                    : NoteAttachmentPart.File;
+                byte[]? preview = await Account.ReadAsync(session => session.NoteAttachmentBytesAsync(attachmentId, part));
+                if (preview is { Length: > 0 })
+                {
+                    attachmentPreviewCache[attachmentId] = preview;
+                    return preview;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private static async Task ApplyThumbnailAsync(NoteEntry entry, byte[] bytes)
+    {
+        try
+        {
+            using var stream = new MemoryStream(bytes).AsRandomAccessStream();
+            var bitmap = new BitmapImage { DecodePixelWidth = 96 };
+            await bitmap.SetSourceAsync(stream);
+            if (bitmap.PixelWidth > 0)
+                entry.Thumbnail = bitmap;
+        }
+        catch (Exception error) when (error is IOException or ArgumentException or System.Runtime.InteropServices.COMException)
+        {
+        }
     }
 
     partial void OnSelectedNoteChanged(NoteEntry? value)
     {
+        if (updatingSavedSummary || value?.IsDraft == true)
+            return;
+
+        ResetBodyEdit();
         int request = ++detailRequest;
         liveDocument = null;
-        OnPropertyChanged(nameof(CanEdit));
+        readerAttachments.Clear();
+        ReaderDocument = null;
+        NativeReaderDocument = null;
+        LockedPasswordHint = string.Empty;
+        UnlockError = string.Empty;
+        IsUnlocking = false;
+        NotifyLockStateChanged();
         IsDetailLoading = false;
         ReaderContent = value?.Body ?? string.Empty;
-        if (!IsPreview && value is { IsLocked: false })
+        if (value is { IsLocked: true })
+        {
+            if (unlockedNotes.TryGetValue(value.Id, out OpenedNote? opened))
+                ShowUnlockedNote(value, opened);
+            return;
+        }
+        if (IsPreview && value?.Id == RichPreviewId)
+            ShowRichPreview(value);
+        else if (IsPreview && value is not null)
+            ShowEditablePreview(value);
+        else if (!IsPreview && value is not null)
             _ = LoadDetailAsync(value, request);
+    }
+
+    public void RefreshThemeRendering()
+    {
+        if (liveDocument is null || IsComposing || HasPendingBody)
+            return;
+
+        if (CanEditBody)
+            ReaderDocument = NoteReaderDocument.Create(liveDocument, readerAttachments,
+                Text("ReaderAttachmentUnavailable"), useNativeBlocks: false, isDarkTheme: IsDarkTheme);
+        else if (HasNativeReader || HasRichReader)
+            RefreshReaderDocument(liveDocument);
+    }
+
+    public async Task LoadPasswordHintAsync()
+    {
+        if (SelectedNote is not { IsLocked: true } note || IsSelectedNoteUnlocked)
+            return;
+
+        if (IsPreview)
+        {
+            LockedPasswordHint = Text("PreviewPasswordHint");
+            return;
+        }
+
+        string? hint = await Account.ReadAsync(async session => await session.NotePasswordHintAsync(note.Id) ?? string.Empty);
+        if (SelectedNote?.Id != note.Id)
+            return;
+        LockedPasswordHint = string.IsNullOrWhiteSpace(hint) ? Text("LockedNoHint") : hint;
+    }
+
+    public async Task<bool> UnlockSelectedNoteAsync(string password)
+    {
+        if (SelectedNote is not { IsLocked: true } note || IsUnlocking)
+            return false;
+        if (string.IsNullOrEmpty(password))
+        {
+            UnlockError = Text("LockedEnterPassword");
+            return false;
+        }
+
+        UnlockError = string.Empty;
+        IsUnlocking = true;
+        try
+        {
+            OpenedNote opened;
+            if (IsPreview)
+            {
+                string body = note.Title + "\n" + Text("PreviewUnlockedBody");
+                opened = new OpenedNote(body, new NoteSpan[]
+                {
+                    new(0, (uint)note.Title.Length + 1, 0, 0, null, false, false, false, false, null, null, false, null),
+                    new((uint)note.Title.Length + 1, (uint)Text("PreviewUnlockedBody").Length, null, 0, null, false, false, false, false, null, null, false, null),
+                });
+            }
+            else
+            {
+                opened = await Account.Session.OpenLockedNoteAsync(note.Id, password);
+            }
+
+            if (SelectedNote?.Id != note.Id)
+                return false;
+
+            unlockedNotes[note.Id] = opened;
+            ShowUnlockedNote(note, opened);
+            return true;
+        }
+        catch (Exception error) when (error is SkykeepException or InvalidOperationException or IOException)
+        {
+            UnlockError = Text("LockedWrongPassword");
+            return false;
+        }
+        finally
+        {
+            IsUnlocking = false;
+        }
+    }
+
+    public void LockSelectedNote()
+    {
+        if (SelectedNote is not { IsLocked: true } note)
+            return;
+
+        unlockedNotes.Remove(note.Id);
+        liveDocument = null;
+        readerAttachments.Clear();
+        ReaderDocument = null;
+        NativeReaderDocument = null;
+        ReaderContent = string.Empty;
+        UnlockError = string.Empty;
+        NotifyLockStateChanged();
+    }
+
+    private void ShowUnlockedNote(NoteEntry note, OpenedNote opened)
+    {
+        var doc = new NoteDocument(note.Id, note.FolderId, note.Title, opened.Text, opened.Spans,
+            note.IsPinned, Locked: false, SdkEditable: false,
+            note.Modified?.ToUnixTimeSeconds());
+        liveDocument = doc;
+        ReaderContent = doc.Text.Replace("\uFFFC", Text("ReaderAttachmentUnavailable"));
+        CanEditBody = false;
+        CanEditMixedBody = false;
+        if (doc.Spans.Any(HasFormatting))
+            RefreshReaderDocument(doc);
+        NotifyLockStateChanged();
+    }
+
+    private void NotifyLockStateChanged()
+    {
+        OnPropertyChanged(nameof(IsSelectedNoteUnlocked));
+        OnPropertyChanged(nameof(ShowLockedPrompt));
+        OnPropertyChanged(nameof(ShowPlainReader));
+        OnPropertyChanged(nameof(CanExportMarkdown));
+        OnPropertyChanged(nameof(CanAttachFile));
+        OnPropertyChanged(nameof(CanRemoveAttachment));
+    }
+
+    internal Task ReloadSelectedNoteAsync()
+    {
+        if (IsPreview || SelectedNote is not { IsLocked: false } note)
+            return Task.CompletedTask;
+
+        ResetBodyEdit();
+        int request = ++detailRequest;
+        return LoadDetailAsync(note, request);
     }
 
     private async Task LoadDetailAsync(NoteEntry note, int request)
@@ -122,35 +424,64 @@ public sealed partial class NotesWorkspaceViewModel
         if (request != detailRequest || !Account.ShowLibrary)
             return;
 
-        IsDetailLoading = false;
         liveDocument = detail;
-        OnPropertyChanged(nameof(CanEdit));
+        OnPropertyChanged(nameof(CanToggleChecklist));
+        OnPropertyChanged(nameof(CanAttachFile));
+        OnPropertyChanged(nameof(CanRemoveAttachment));
+        OnPropertyChanged(nameof(CanExportMarkdown));
         ReaderContent = detail is null ? Account.Text("CloudReadFailed")
-            : detail.Locked ? Text("LockedNoteText") : detail.Text;
-    }
-
-    private bool CanEditLiveNote() => liveDocument is { Locked: false, SdkEditable: true } detail
-        && detail.Id == SelectedNote?.Id
-        && detail.Spans.All(span => span is { Style: null, Indent: 0, Checked: null, Bold: false,
-            Italic: false, Underline: false, Strike: false, Link: null, AttachmentId: null, Quote: false, Emphasis: null });
-
-    private async Task SaveLiveDraftAsync()
-    {
-        string text = DraftBody.ReplaceLineEndings("\n");
-        string? folder = SelectedFolder.Kind == FolderKind.Folder ? SelectedFolder.Id : null;
-        string? createdId = null;
-        bool saved = draftOriginal is { } original
-            ? await Account.WriteAsync(session => session.SaveNoteAsync(original, text), refreshLibrary: false)
-            : await Account.WriteAsync(async session =>
+            : detail.Locked ? Text("LockedNoteText") : detail.Text.Replace("\uFFFC", Text("ReaderAttachmentUnavailable"));
+        if (SelectedNote is { IsTrashed: false } && NoteFormattedDraft.CanEdit(detail))
+        {
+            ShowEditableBody(detail!);
+        }
+        else if (detail is { Locked: false } && detail.Spans.Any(HasFormatting))
+        {
+            var attachments = new Dictionary<string, ReaderAttachment>(StringComparer.Ordinal);
+            foreach (string id in detail.Spans.Select(span => span.AttachmentId).OfType<string>().Distinct())
             {
-                createdId = await session.CreateNoteAsync(text, folder);
-            }, refreshLibrary: false);
-        if (!saved)
-            return;
+                var attachment = await Account.ReadAsync(session => session.NoteAttachmentAsync(id));
+                if (request != detailRequest || !Account.ShowLibrary)
+                    return;
 
-        EndDraft();
-        if (createdId is not null)
-            Query = string.Empty;
-        await RefreshLiveAsync(createdId);
+                NoteTable? table = attachment?.Kind == "table"
+                    ? await Account.ReadAsync(session => session.NoteTableAsync(id))
+                    : null;
+                if (request != detailRequest || !Account.ShowLibrary)
+                    return;
+
+                attachmentPreviewCache.TryGetValue(id, out byte[]? cachedPreview);
+                string label = AttachmentLabel(attachment);
+                attachments[id] = new ReaderAttachment(label, table, attachment, cachedPreview);
+            }
+
+            readerAttachments = attachments;
+            RefreshReaderDocument(detail);
+        }
+        IsDetailLoading = false;
     }
+
+    internal async Task<byte[]?> LoadAttachmentPreviewAsync(ReaderAttachment attachment)
+    {
+        if (attachment.Preview is { Length: > 0 })
+            return attachment.Preview;
+        if (IsPreview || attachment.Info is not { } info)
+            return null;
+        if (info.Kind is not ("drawing" or "image") && !(info.HasPreview && info.Kind is not "table" and not "inline"))
+            return null;
+        if (attachmentPreviewCache.TryGetValue(info.Id, out byte[]? cached))
+            return cached;
+
+        NoteAttachmentPart part = info.HasPreview || info.Kind != "image"
+            ? NoteAttachmentPart.Picture
+            : NoteAttachmentPart.File;
+        byte[]? bytes = await Account.ReadAsync(session => session.NoteAttachmentBytesAsync(info.Id, part));
+        if (bytes is { Length: > 0 })
+            attachmentPreviewCache[info.Id] = bytes;
+        return bytes;
+    }
+
+    private static bool HasFormatting(NoteSpan span) => span is not
+        { Style: null, Indent: 0, Checked: null, Bold: false, Italic: false, Underline: false, Strike: false,
+            Link: null, AttachmentId: null, Quote: false, Emphasis: null, ListStart: null };
 }

@@ -32,9 +32,11 @@ public sealed partial class RemindersWorkspaceViewModel(bool isPreview) : Observ
     public partial bool IsReady { get; private set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasNoResults))]
     public partial bool IsLoading { get; private set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasNoResults))]
     public partial bool HasLoadError { get; private set; }
 
     [ObservableProperty]
@@ -59,7 +61,7 @@ public sealed partial class RemindersWorkspaceViewModel(bool isPreview) : Observ
     [NotifyCanExecuteChangedFor(nameof(QuickAddCommand))]
     public partial string DraftTitle { get; set; } = string.Empty;
 
-    public bool HasNoResults => Rows.Count == 0;
+    public bool HasNoResults => !IsLoading && !HasLoadError && Rows.Count == 0;
     public bool CanQuickAdd => IsReady && SelectedId != Completed
         && (IsPreview || (SelectedId != Flagged && QuickAddList is not null));
     public bool CanManageList => IsReady && ActiveList is not null;
@@ -72,7 +74,14 @@ public sealed partial class RemindersWorkspaceViewModel(bool isPreview) : Observ
     [RelayCommand]
     public async Task LoadAsync()
     {
-        if (!IsPreview || IsReady || IsLoading)
+        if (IsLoading)
+            return;
+        if (!IsPreview)
+        {
+            await RefreshLiveAsync();
+            return;
+        }
+        if (IsReady)
             return;
 
         IsLoading = true;
@@ -107,6 +116,7 @@ public sealed partial class RemindersWorkspaceViewModel(bool isPreview) : Observ
         if (Destinations.FirstOrDefault(destination => destination.Id == id) is not { } destination)
             return;
 
+        bool changed = SelectedId != id;
         SelectedId = id;
         Heading = destination.Name;
         QuickAddCommand.NotifyCanExecuteChanged();
@@ -114,8 +124,11 @@ public sealed partial class RemindersWorkspaceViewModel(bool isPreview) : Observ
             RefreshRows();
         else
         {
-            reminders.Clear();
-            Rows = [];
+            if (changed)
+            {
+                reminders.Clear();
+                Rows = [];
+            }
             _ = LoadLiveViewAsync(id);
         }
     }
