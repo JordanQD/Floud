@@ -345,23 +345,22 @@ public sealed partial class RemindersWorkspaceViewModel
         if (!saved)
             return false;
 
-        if (createdId is not null && repeatFrequency.HasValue)
+        if (createdId is not null && (repeatFrequency.HasValue || !string.IsNullOrWhiteSpace(tagToAdd)))
         {
-            // Repeat rules are written directly via CloudKit after the record exists; if offline/uncreated yet, ignore gracefully.
-            await Account.ReadAsync<object>(async session =>
+            var (flushed, _) = await Account.FlushPendingForDirectWriteAsync();
+            if (flushed)
             {
-                await session.SetReminderRepeatAsync(createdId, repeatFrequency, repeatInterval, null, daysOfWeek);
-                return this;
-            });
-        }
-
-        if (createdId is not null && !string.IsNullOrWhiteSpace(tagToAdd))
-        {
-            await Account.ReadAsync<object>(async session =>
-            {
-                await session.AddReminderTagAsync(createdId, tagToAdd);
-                return this;
-            });
+                if (repeatFrequency.HasValue)
+                {
+                    await Account.WriteDirectAsync(session =>
+                        session.SetReminderRepeatAsync(createdId, repeatFrequency, repeatInterval, null, daysOfWeek));
+                }
+                if (!string.IsNullOrWhiteSpace(tagToAdd))
+                {
+                    await Account.WriteDirectAsync(session =>
+                        session.AddReminderTagAsync(createdId, tagToAdd));
+                }
+            }
         }
 
         await RefreshLiveAsync(silent: true);
@@ -379,37 +378,42 @@ public sealed partial class RemindersWorkspaceViewModel
         return saved;
     }
 
-    private async Task<bool> UpdateLiveAsync(ReminderEntry original, ReminderEntry revised)
+    private async Task<bool> UpdateLiveAsync(ReminderEntry original, ReminderEntry revised, bool refreshAfter = true)
     {
         if (original.IsCompleted != revised.IsCompleted)
         {
             bool ticked = await Account.SaveQueuedAsync(session =>
                 session.CompleteReminderAsync(original.Id, revised.IsCompleted));
-            if (ticked)
+            if (ticked && refreshAfter)
                 await RefreshLiveAsync(silent: true);
             return ticked;
         }
 
-        if (original == revised)
-            return true;
-
+        bool titleChanged = original.Title != revised.Title;
+        bool notesChanged = original.Notes != revised.Notes;
         bool dueChanged = original.Date != revised.Date || original.Time != revised.Time;
+        bool flagChanged = original.IsFlagged != revised.IsFlagged;
+        bool priorityChanged = original.Priority != revised.Priority;
+        bool listChanged = original.ListId != revised.ListId;
         bool parentChanged = !string.Equals(original.ParentId, revised.ParentId, StringComparison.Ordinal);
 
+        if (!titleChanged && !notesChanged && !dueChanged && !flagChanged && !priorityChanged && !listChanged && !parentChanged)
+            return true;
+
         bool saved = await Account.SaveQueuedAsync(session => session.UpdateReminderAsync(original.Id, new ReminderUpdate(
-            Title: original.Title != revised.Title ? revised.Title : null,
-            Notes: original.Notes != revised.Notes && revised.Notes.Length != 0 ? revised.Notes : null,
-            ClearNotes: original.Notes.Length != 0 && revised.Notes.Length == 0,
+            Title: titleChanged ? revised.Title : null,
+            Notes: notesChanged && revised.Notes.Length != 0 ? revised.Notes : null,
+            ClearNotes: notesChanged && original.Notes.Length != 0 && revised.Notes.Length == 0,
             DueUnixSeconds: dueChanged ? ToDueSeconds(revised.Date, revised.Time) : null,
             AllDay: dueChanged && revised.Date.HasValue ? revised.Time is null : null,
             ClearDue: dueChanged && !revised.Date.HasValue,
-            Flagged: original.IsFlagged != revised.IsFlagged ? revised.IsFlagged : null,
-            Priority: original.Priority != revised.Priority ? revised.Priority switch { 3 => 1, 2 => 5, 1 => 9, _ => 0 } : null,
-            ListId: original.ListId != revised.ListId ? revised.ListId : null,
+            Flagged: flagChanged ? revised.IsFlagged : null,
+            Priority: priorityChanged ? revised.Priority switch { 3 => 1, 2 => 5, 1 => 9, _ => 0 } : null,
+            ListId: listChanged ? revised.ListId : null,
             ParentId: parentChanged && revised.ParentId is not null ? revised.ParentId : null,
             ClearParent: parentChanged && revised.ParentId is null)));
 
-        if (saved)
+        if (saved && refreshAfter)
             await RefreshLiveAsync(silent: true);
         return saved;
     }

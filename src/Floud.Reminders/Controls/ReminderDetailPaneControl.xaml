@@ -173,7 +173,8 @@
                                 <CalendarDatePicker
                                     x:Name="EndRepeatDatePicker"
                                     HorizontalAlignment="Stretch"
-                                    AutomationProperties.AutomationId="DetailRepeatEnd" />
+                                    AutomationProperties.AutomationId="DetailRepeatEnd"
+                                    DateChanged="EndRepeatDatePicker_DateChanged" />
                                 <Button
                                     x:Name="ClearEndRepeatButton"
                                     Grid.Column="1"
@@ -236,7 +237,8 @@
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
                             <TextBox
                                 x:Name="UrlInput"
-                                AutomationProperties.AutomationId="DetailUrl" />
+                                AutomationProperties.AutomationId="DetailUrl"
+                                TextChanged="UrlInput_TextChanged" />
                             <Button
                                 x:Name="OpenUrlButton"
                                 Grid.Column="1"

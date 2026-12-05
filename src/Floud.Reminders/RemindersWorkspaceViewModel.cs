@@ -54,12 +54,12 @@ public sealed partial class RemindersWorkspaceViewModel(bool isPreview) : Observ
     public PreviewList? ActiveList => lists.Find(list => list.Id == EffectiveListId(SelectedId));
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanQuickAdd), nameof(CanManageList), nameof(ShowTargetListPicker))]
+    [NotifyPropertyChangedFor(nameof(CanQuickAdd), nameof(CanManageList), nameof(ShowTargetListPicker), nameof(ShowInitialLoading))]
     [NotifyCanExecuteChangedFor(nameof(QuickAddCommand))]
     public partial bool IsReady { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasNoResults))]
+    [NotifyPropertyChangedFor(nameof(HasNoResults), nameof(ShowInitialLoading))]
     public partial bool IsLoading { get; private set; }
 
     [ObservableProperty]
@@ -117,6 +117,7 @@ public sealed partial class RemindersWorkspaceViewModel(bool isPreview) : Observ
     [NotifyPropertyChangedFor(nameof(HasTransientNotice))]
     public partial string TransientNotice { get; private set; } = string.Empty;
 
+    public bool ShowInitialLoading => !IsReady && IsLoading;
     public bool IsSearching => !string.IsNullOrWhiteSpace(Query);
     public bool IsGroupedView => GroupedRows.Count > 0;
     public bool IsFlatView => !IsGroupedView;

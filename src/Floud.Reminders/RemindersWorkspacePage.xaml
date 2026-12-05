@@ -9,6 +9,7 @@
 
     <Page.KeyboardAccelerators>
         <KeyboardAccelerator Key="N" Modifiers="Control" Invoked="FocusQuickAdd_Invoked" />
+        <KeyboardAccelerator Key="N" Modifiers="Control,Shift" Invoked="NewDraftWithDetails_Invoked" />
         <KeyboardAccelerator Key="F" Modifiers="Control" Invoked="FocusSearch_Invoked" />
         <KeyboardAccelerator Key="Escape" Invoked="Escape_Invoked" />
     </Page.KeyboardAccelerators>
@@ -437,6 +438,19 @@
                             TextAlignment="Center" />
                     </StackPanel>
 
+                    <!-- List-area centered loading indicator (respects left NavigationView and right DetailPane) -->
+                    <StackPanel
+                        Grid.Row="2"
+                        Margin="24"
+                        Spacing="12"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        IsHitTestVisible="False"
+                        Visibility="{x:Bind local:RemindersWorkspacePage.Show(ViewModel.IsLoading), Mode=OneWay}">
+                        <ProgressRing IsActive="{x:Bind ViewModel.IsLoading, Mode=OneWay}" />
+                        <TextBlock x:Uid="Loading" Style="{StaticResource FloudSecondaryTextStyle}" />
+                    </StackPanel>
+
                     <!-- Quick-Add Bar with natural-language live preview -->
                     <StackPanel
                         Grid.Row="3"
@@ -471,7 +485,7 @@
                             </Grid>
                         </Border>
 
-                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                        <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
                             <ComboBox
                                 x:Name="TargetListCombo"
                                 MinWidth="116"
@@ -487,8 +501,16 @@
                                 Text="{x:Bind ViewModel.DraftTitle, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                 KeyDown="QuickTitle_KeyDown" />
                             <Button
-                                x:Uid="QuickAdd"
+                                x:Name="QuickAddDetailsButton"
                                 Grid.Column="2"
+                                AutomationProperties.AutomationId="QuickAddWithDetails"
+                                IsEnabled="{x:Bind ViewModel.Account.CanAct, Mode=OneWay, FallbackValue=False}"
+                                Click="QuickAddDetails_Click">
+                                <FontIcon FontSize="14" Glyph="&#xE946;" />
+                            </Button>
+                            <Button
+                                x:Uid="QuickAdd"
+                                Grid.Column="3"
                                 AutomationProperties.AutomationId="QuickAdd"
                                 Style="{StaticResource AccentButtonStyle}"
                                 Command="{x:Bind ViewModel.QuickAddCommand, Mode=OneTime}">
@@ -532,8 +554,9 @@
             Spacing="12"
             HorizontalAlignment="Center"
             VerticalAlignment="Center"
-            Visibility="{x:Bind local:RemindersWorkspacePage.Show(ViewModel.IsLoading), Mode=OneWay}">
-            <ProgressRing IsActive="{x:Bind ViewModel.IsLoading, Mode=OneWay}" />
+            IsHitTestVisible="False"
+            Visibility="{x:Bind local:RemindersWorkspacePage.Show(ViewModel.ShowInitialLoading), Mode=OneWay}">
+            <ProgressRing IsActive="{x:Bind ViewModel.ShowInitialLoading, Mode=OneWay}" />
             <TextBlock x:Uid="Loading" Style="{StaticResource FloudSecondaryTextStyle}" />
         </StackPanel>
 

@@ -234,6 +234,71 @@ public sealed partial class CloudAccountViewModel(CloudLibrary library) : Observ
         }
     }
 
+    /// <summary>
+    /// Flushes any pending local outbox changes for this library before performing a direct CloudKit write
+    /// (such as setting a reminder URL, repeat rule, early alert, tag, or section on a newly created or newly dated item).
+    /// </summary>
+    public async Task<(bool Ok, string? ErrorMessage)> FlushPendingForDirectWriteAsync()
+    {
+        if (!ShowLibrary || shuttingDown)
+            return (false, Text("CloudWriteFailed"));
+
+        CancelAutoSync();
+        try
+        {
+            uint pending = await session.PendingAsync();
+            if (pending == 0)
+                return (true, null);
+
+            Activity = Text("CloudSyncRunning");
+            SyncResult result = await session.SyncAsync(library, uploadPendingChanges: true);
+            if (result.Paused)
+                return (false, Text("CloudSyncIncomplete"));
+            if (result.Refused.Count > 0)
+                return (false, result.Refused[0]);
+            return (true, null);
+        }
+        catch (Exception error) when (IsSdkFailure(error))
+        {
+            string message = FormatSdkError(error);
+            Error = message;
+            return (false, message);
+        }
+    }
+
+    /// <summary>
+    /// Executes a direct CloudKit write serialized through <see cref="CloudSession"/> without silently
+    /// failing while background sync is running, and surfaces the specific engine error message on refusal.
+    /// </summary>
+    public async Task<(bool Ok, string? ErrorMessage)> WriteDirectAsync(Func<CloudSession, Task> write)
+    {
+        if (!ShowLibrary || shuttingDown)
+            return (false, Text("CloudWriteFailed"));
+
+        CancelAutoSync();
+        try
+        {
+            await write(session);
+            Error = string.Empty;
+            Activity = Text("CloudWriteComplete");
+            return (true, null);
+        }
+        catch (Exception error) when (IsSdkFailure(error))
+        {
+            string message = FormatSdkError(error);
+            Error = message;
+            return (false, message);
+        }
+    }
+
+    private string FormatSdkError(Exception error)
+    {
+        string raw = error.Message?.Trim() ?? string.Empty;
+        if (raw.Length == 0)
+            return Text("CloudWriteFailed");
+        return raw;
+    }
+
     public void DeferAutoSync()
     {
         if (autoSyncDelay is not null)

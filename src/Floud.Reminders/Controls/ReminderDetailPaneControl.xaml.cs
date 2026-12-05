@@ -18,6 +18,7 @@ public sealed partial class ReminderDetailPaneControl : UserControl
     private readonly ToggleButton[] weekdayButtons = new ToggleButton[7];
     private RemindersWorkspaceViewModel? viewModel;
     private bool syncingFromVm;
+    private bool pushingToVm;
     private int imageRequest;
 
     public event EventHandler? CloseRequested;
@@ -55,6 +56,8 @@ public sealed partial class ReminderDetailPaneControl : UserControl
         SyncFromViewModel();
     }
 
+    public void FocusTitle() => TitleInput.Focus(FocusState.Programmatic);
+
     public async Task<bool> CommitAsync()
     {
         if (viewModel is null)
@@ -63,7 +66,10 @@ public sealed partial class ReminderDetailPaneControl : UserControl
         PushToViewModel();
         bool ok = await viewModel.SaveDetailsAsync();
         if (ok)
+        {
+            SyncFromViewModel();
             Saved?.Invoke(this, EventArgs.Empty);
+        }
         return ok;
     }
 
@@ -157,19 +163,26 @@ public sealed partial class ReminderDetailPaneControl : UserControl
         switch (e.PropertyName)
         {
             case nameof(RemindersWorkspaceViewModel.SelectedReminder):
+            case nameof(RemindersWorkspaceViewModel.IsCreatingDraft):
+                if (!pushingToVm && !viewModel.IsSavingDetails)
+                    SyncFromViewModel();
+                break;
+            case nameof(RemindersWorkspaceViewModel.DetailHeaderTitle):
+                HeaderTitleText.Text = viewModel.DetailHeaderTitle;
+                break;
             case nameof(RemindersWorkspaceViewModel.EditTags):
-            case nameof(RemindersWorkspaceViewModel.EditUrl):
-            case nameof(RemindersWorkspaceViewModel.EditEarlyAlertIndex):
-            case nameof(RemindersWorkspaceViewModel.EditRepeatPresetKey):
-            case nameof(RemindersWorkspaceViewModel.DetailTimeZoneText):
-            case nameof(RemindersWorkspaceViewModel.DetailUrgent):
-            case nameof(RemindersWorkspaceViewModel.DetailLocationText):
-            case nameof(RemindersWorkspaceViewModel.DetailMessagingText):
-            case nameof(RemindersWorkspaceViewModel.DetailImageAttachmentIds):
+                if (!pushingToVm)
+                    RebuildTagChips();
+                break;
             case nameof(RemindersWorkspaceViewModel.DetailSections):
-                SyncFromViewModel();
+                if (!pushingToVm)
+                    RefreshSectionCombo();
                 break;
             case nameof(RemindersWorkspaceViewModel.IsLoadingDetails):
+                UpdateBusyState();
+                if (!viewModel.IsLoadingDetails && !pushingToVm && !viewModel.IsSavingDetails)
+                    SyncFromViewModel();
+                break;
             case nameof(RemindersWorkspaceViewModel.IsSavingDetails):
                 UpdateBusyState();
                 break;
@@ -189,10 +202,12 @@ public sealed partial class ReminderDetailPaneControl : UserControl
         try
         {
             bool hasItem = viewModel.HasSelectedReminder;
+            HeaderTitleText.Text = viewModel.DetailHeaderTitle;
             EmptySelectionPanel.Visibility = hasItem ? Visibility.Collapsed : Visibility.Visible;
             EditorScroll.Visibility = hasItem ? Visibility.Visible : Visibility.Collapsed;
             SaveButton.IsEnabled = hasItem && !string.IsNullOrWhiteSpace(viewModel.EditTitle);
-            DeleteButton.IsEnabled = hasItem;
+            DeleteButton.Visibility = viewModel.CanDeleteSelected ? Visibility.Visible : Visibility.Collapsed;
+            DeleteButton.IsEnabled = viewModel.CanDeleteSelected;
             UpdateBusyState();
 
             ErrorInfoBar.Message = viewModel.DetailError;
@@ -245,7 +260,7 @@ public sealed partial class ReminderDetailPaneControl : UserControl
             PriorityCombo.SelectedIndex = Math.Clamp(viewModel.EditPriority, 0, 3);
             FlagCheck.IsChecked = viewModel.EditFlagged;
             UrlInput.Text = viewModel.EditUrl;
-            OpenUrlButton.IsEnabled = Uri.TryCreate(viewModel.EditUrl, UriKind.Absolute, out _);
+            UpdateOpenUrlButtonState();
 
             RebuildTagChips();
             RebuildMoreInfoChips();
@@ -262,41 +277,50 @@ public sealed partial class ReminderDetailPaneControl : UserControl
         if (viewModel is null)
             return;
 
-        viewModel.EditTitle = TitleInput.Text.Trim();
-        viewModel.EditNotes = NotesInput.Text;
-        viewModel.EditDate = DatePicker.Date is DateTimeOffset dt ? DateOnly.FromDateTime(dt.DateTime) : null;
-        viewModel.EditAllDay = AllDayCheck.IsChecked != false;
-        viewModel.EditTime = DueTimePicker.Time;
-        viewModel.EditEarlyAlertIndex = Math.Max(0, EarlyAlertCombo.SelectedIndex);
+        pushingToVm = true;
+        try
+        {
+            viewModel.EditTitle = TitleInput.Text.Trim();
+            viewModel.EditNotes = NotesInput.Text;
+            DateOnly? dueDate = DatePicker.Date is DateTimeOffset dt ? DateOnly.FromDateTime(dt.DateTime) : null;
+            viewModel.EditDate = dueDate;
+            viewModel.EditAllDay = AllDayCheck.IsChecked != false;
+            viewModel.EditTime = DueTimePicker.Time;
+            viewModel.EditEarlyAlertIndex = dueDate.HasValue ? Math.Max(0, EarlyAlertCombo.SelectedIndex) : 0;
 
-        int repIdx = Math.Clamp(RepeatPresetCombo.SelectedIndex, 0, ReminderRepeatHelper.Presets.Count - 1);
-        viewModel.EditRepeatPresetKey = ReminderRepeatHelper.Presets[repIdx].Key;
-        int freqIdx = Math.Clamp(CustomFrequencyCombo.SelectedIndex, 0, FrequencyValues.Length - 1);
-        viewModel.EditCustomFrequency = FrequencyValues[freqIdx];
-        viewModel.EditCustomInterval = double.IsNaN(CustomIntervalBox.Value) ? 1 : (int)Math.Clamp(CustomIntervalBox.Value, 1, 1000);
-        viewModel.DaySun = weekdayButtons[0].IsChecked == true;
-        viewModel.DayMon = weekdayButtons[1].IsChecked == true;
-        viewModel.DayTue = weekdayButtons[2].IsChecked == true;
-        viewModel.DayWed = weekdayButtons[3].IsChecked == true;
-        viewModel.DayThu = weekdayButtons[4].IsChecked == true;
-        viewModel.DayFri = weekdayButtons[5].IsChecked == true;
-        viewModel.DaySat = weekdayButtons[6].IsChecked == true;
-        viewModel.EditRepeatEndDate = EndRepeatDatePicker.Date is DateTimeOffset endDt
-            ? DateOnly.FromDateTime(endDt.DateTime)
-            : null;
+            int repIdx = Math.Clamp(RepeatPresetCombo.SelectedIndex, 0, ReminderRepeatHelper.Presets.Count - 1);
+            viewModel.EditRepeatPresetKey = dueDate.HasValue ? ReminderRepeatHelper.Presets[repIdx].Key : "never";
+            int freqIdx = Math.Clamp(CustomFrequencyCombo.SelectedIndex, 0, FrequencyValues.Length - 1);
+            viewModel.EditCustomFrequency = FrequencyValues[freqIdx];
+            viewModel.EditCustomInterval = double.IsNaN(CustomIntervalBox.Value) ? 1 : (int)Math.Clamp(CustomIntervalBox.Value, 1, 1000);
+            viewModel.DaySun = weekdayButtons[0].IsChecked == true;
+            viewModel.DayMon = weekdayButtons[1].IsChecked == true;
+            viewModel.DayTue = weekdayButtons[2].IsChecked == true;
+            viewModel.DayWed = weekdayButtons[3].IsChecked == true;
+            viewModel.DayThu = weekdayButtons[4].IsChecked == true;
+            viewModel.DayFri = weekdayButtons[5].IsChecked == true;
+            viewModel.DaySat = weekdayButtons[6].IsChecked == true;
+            viewModel.EditRepeatEndDate = dueDate.HasValue && EndRepeatDatePicker.Date is DateTimeOffset endDt
+                ? DateOnly.FromDateTime(endDt.DateTime)
+                : null;
 
-        if (ListCombo.SelectedIndex >= 0 && ListCombo.SelectedIndex < viewModel.Lists.Count)
-            viewModel.EditListId = viewModel.Lists[ListCombo.SelectedIndex].Id;
+            if (ListCombo.SelectedIndex >= 0 && ListCombo.SelectedIndex < viewModel.Lists.Count)
+                viewModel.EditListId = viewModel.Lists[ListCombo.SelectedIndex].Id;
 
-        var secs = viewModel.DetailSections;
-        viewModel.EditSectionId = SectionCombo.Visibility == Visibility.Visible && SectionCombo.SelectedIndex > 0
-            && SectionCombo.SelectedIndex - 1 < secs.Count
-            ? secs[SectionCombo.SelectedIndex - 1].Id
-            : null;
+            var secs = viewModel.DetailSections;
+            viewModel.EditSectionId = SectionCombo.Visibility == Visibility.Visible && SectionCombo.SelectedIndex > 0
+                && SectionCombo.SelectedIndex - 1 < secs.Count
+                ? secs[SectionCombo.SelectedIndex - 1].Id
+                : null;
 
-        viewModel.EditPriority = Math.Clamp(PriorityCombo.SelectedIndex, 0, 3);
-        viewModel.EditFlagged = FlagCheck.IsChecked == true;
-        viewModel.EditUrl = UrlInput.Text.Trim();
+            viewModel.EditPriority = Math.Clamp(PriorityCombo.SelectedIndex, 0, 3);
+            viewModel.EditFlagged = FlagCheck.IsChecked == true;
+            viewModel.EditUrl = RemindersWorkspaceViewModel.NormalizeUrl(UrlInput.Text);
+        }
+        finally
+        {
+            pushingToVm = false;
+        }
     }
 
     private void RefreshSectionCombo()
@@ -504,6 +528,14 @@ public sealed partial class ReminderDetailPaneControl : UserControl
         DueTimePicker.IsEnabled = hasDate && AllDayCheck.IsChecked == false;
         ClearDateButton.IsEnabled = hasDate;
         EarlyAlertCombo.IsEnabled = hasDate;
+        if (!hasDate)
+        {
+            if (EarlyAlertCombo.SelectedIndex > 0)
+                EarlyAlertCombo.SelectedIndex = 0;
+            if (RepeatPresetCombo.SelectedIndex > 0)
+                RepeatPresetCombo.SelectedIndex = 0;
+            EndRepeatDatePicker.Date = null;
+        }
     }
 
     private void UpdateRepeatVisibility()
@@ -529,13 +561,20 @@ public sealed partial class ReminderDetailPaneControl : UserControl
     private void DatePicker_DateChanged(CalendarDatePicker sender, CalendarDatePickerDateChangedEventArgs args)
     {
         if (!syncingFromVm)
+        {
             UpdateDateTimeEnabled();
+            UpdateRepeatVisibility();
+        }
     }
 
     private void ClearDateButton_Click(object sender, RoutedEventArgs e)
     {
         DatePicker.Date = null;
+        EarlyAlertCombo.SelectedIndex = 0;
+        RepeatPresetCombo.SelectedIndex = 0;
+        EndRepeatDatePicker.Date = null;
         UpdateDateTimeEnabled();
+        UpdateRepeatVisibility();
     }
 
     private void AllDayCheck_Click(object sender, RoutedEventArgs e)
@@ -546,14 +585,36 @@ public sealed partial class ReminderDetailPaneControl : UserControl
 
     private void RepeatPresetCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (!syncingFromVm)
-            UpdateRepeatVisibility();
+        if (syncingFromVm)
+            return;
+
+        // Apple Reminders requires a due date for repeating reminders; default to today when picking a repeat rule.
+        if (RepeatPresetCombo.SelectedIndex > 0 && !DatePicker.Date.HasValue)
+        {
+            syncingFromVm = true;
+            try
+            {
+                DatePicker.Date = new DateTimeOffset(DateTime.Today);
+                UpdateDateTimeEnabled();
+            }
+            finally
+            {
+                syncingFromVm = false;
+            }
+        }
+        UpdateRepeatVisibility();
     }
 
     private void CustomFrequencyCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (!syncingFromVm)
             UpdateRepeatVisibility();
+    }
+
+    private void EndRepeatDatePicker_DateChanged(CalendarDatePicker sender, CalendarDatePickerDateChangedEventArgs args)
+    {
+        if (!syncingFromVm)
+            ClearEndRepeatButton.IsEnabled = EndRepeatDatePicker.Date.HasValue;
     }
 
     private void ClearEndRepeatButton_Click(object sender, RoutedEventArgs e)
@@ -602,9 +663,23 @@ public sealed partial class ReminderDetailPaneControl : UserControl
         RebuildTagChips();
     }
 
+    private void UrlInput_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (!syncingFromVm)
+            UpdateOpenUrlButtonState();
+    }
+
+    private void UpdateOpenUrlButtonState()
+    {
+        string normalized = RemindersWorkspaceViewModel.NormalizeUrl(UrlInput.Text);
+        OpenUrlButton.IsEnabled = Uri.TryCreate(normalized, UriKind.Absolute, out Uri? uri)
+            && uri.Scheme is "http" or "https" or "mailto";
+    }
+
     private async void OpenUrlButton_Click(object sender, RoutedEventArgs e)
     {
-        if (Uri.TryCreate(UrlInput.Text.Trim(), UriKind.Absolute, out Uri? uri)
+        string normalized = RemindersWorkspaceViewModel.NormalizeUrl(UrlInput.Text);
+        if (Uri.TryCreate(normalized, UriKind.Absolute, out Uri? uri)
             && uri.Scheme is "http" or "https" or "mailto")
         {
             await Launcher.LaunchUriAsync(uri);

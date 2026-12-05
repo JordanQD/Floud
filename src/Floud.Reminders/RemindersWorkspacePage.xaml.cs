@@ -58,6 +58,7 @@ public sealed partial class RemindersWorkspacePage : Page
         RefusedRetryButton.Content = ViewModel.Text("RefusedResend");
         RefusedDiscardButton.Content = ViewModel.Text("RefusedDiscard");
         ToolTipService.SetToolTip(TargetListCombo, ViewModel.Text("QuickAddTargetList"));
+        ToolTipService.SetToolTip(QuickAddDetailsButton, ViewModel.Text("QuickAddWithDetailsTooltip"));
     }
 
     private async void Workspace_Loaded(object sender, RoutedEventArgs args)
@@ -178,11 +179,7 @@ public sealed partial class RemindersWorkspacePage : Page
             ReminderDestinationKind.Smart => CreateSmartIcon(destination.Id),
             ReminderDestinationKind.ListGroup => new FontIcon { Glyph = "\uE8B7" },
             ReminderDestinationKind.Tag => new FontIcon { Glyph = "\uE8EC" },
-            _ => new FontIcon
-            {
-                Glyph = ReminderAppearance.ResolveEmblemGlyph(destination.Emblem),
-                Foreground = ReminderAppearance.CreateBrush(destination.CloudColor, destination.ColorIndex),
-            },
+            _ => ReminderAppearance.CreateEmblemIcon(destination.Emblem, destination.CloudColor, destination.ColorIndex),
         };
 
         var item = new NavigationViewItem
@@ -279,6 +276,24 @@ public sealed partial class RemindersWorkspacePage : Page
     }
 
     private void QuickParseToggle_Click(object sender, RoutedEventArgs e) => ViewModel.ToggleQuickAddVerbatim();
+
+    private async void QuickAddDetails_Click(object sender, RoutedEventArgs e) => await OpenNewReminderDraftAsync();
+
+    private async Task OpenNewReminderDraftAsync()
+    {
+        if (!ViewModel.CanQuickAdd || !ViewModel.Account.CanAct)
+            return;
+
+        if (ActualWidth >= InspectorInlineMinWidth)
+        {
+            ViewModel.OpenNewDraft(ViewModel.DraftTitle, openPane: true);
+            UpdateInspectorLayout();
+            DetailPane.FocusTitle();
+            return;
+        }
+
+        await ShowNewDraftDialogAsync();
+    }
 
     private void DetailsToggleButton_Click(object sender, RoutedEventArgs e)
     {
@@ -447,6 +462,15 @@ public sealed partial class RemindersWorkspacePage : Page
         {
             QuickTitle.Focus(FocusState.Programmatic);
             args.Handled = true;
+        }
+    }
+
+    private async void NewDraftWithDetails_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        if (ViewModel.CanQuickAdd && ViewModel.Account.CanAct)
+        {
+            args.Handled = true;
+            await OpenNewReminderDraftAsync();
         }
     }
 

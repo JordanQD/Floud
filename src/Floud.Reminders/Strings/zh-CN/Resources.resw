@@ -236,4 +236,12 @@
   <data name="DetailsPaneTooltip" xml:space="preserve"><value>打开或关闭详情侧栏</value></data>
   <data name="InspectorEmptyHint" xml:space="preserve"><value>选择一条提醒事项以查看或编辑详情。</value></data>
   <data name="Close" xml:space="preserve"><value>关闭</value></data>
+  <data name="NewReminderDetails" xml:space="preserve"><value>新建提醒事项</value></data>
+  <data name="QuickAddWithDetailsTooltip" xml:space="preserve"><value>打开详情面板新建提醒事项 (Ctrl+Shift+N)</value></data>
+  <data name="ErrorEarlyAlertNeedsAppleDevice" xml:space="preserve"><value>请先在 iPhone 或 Mac 上为任意一条提醒设置一次提前提醒，同步后即可在 Windows 上设置提前提醒。</value></data>
+  <data name="ErrorEarlyAlertNeedsDate" xml:space="preserve"><value>请先为这条提醒设置日期，再设置提前提醒。</value></data>
+  <data name="ErrorRepeatNeedsDate" xml:space="preserve"><value>请先为这条提醒设置日期，再设置重复规则。</value></data>
+  <data name="ErrorInvalidUrl" xml:space="preserve"><value>链接格式无效，请输入有效的网址（如 https://example.com）。</value></data>
+  <data name="ErrorRepeatEndBeforeDue" xml:space="preserve"><value>结束重复日期不能早于提醒的截止日期。</value></data>
+  <data name="ErrorReminderNotOnCloud" xml:space="preserve"><value>这条提醒尚未同步到 iCloud 或已在其他设备删除，请先同步后重试。</value></data>
 </root>

@@ -31,6 +31,27 @@ public sealed partial class RemindersWorkspacePage
         ViewModel.CloseDetails();
     }
 
+    private async Task ShowNewDraftDialogAsync()
+    {
+        ViewModel.OpenNewDraft(ViewModel.DraftTitle, openPane: false);
+        var editor = new ReminderDetailPaneControl { ShowChrome = false, MaxHeight = 500 };
+        editor.Bind(ViewModel);
+
+        var dialog = Dialog("NewReminderDetails", "Save", editor);
+        dialog.Opened += (_, _) => editor.FocusTitle();
+        dialog.PrimaryButtonClick += async (_, args) =>
+        {
+            var deferral = args.GetDeferral();
+            try
+            {
+                args.Cancel = !await editor.CommitAsync();
+            }
+            finally { deferral.Complete(); }
+        };
+        await dialog.ShowAsync();
+        ViewModel.CloseDetails();
+    }
+
     private async Task ConfirmAndDeleteReminderAsync(ReminderEntry entry)
     {
         string message = ViewModel.IsPreview ? entry.Title

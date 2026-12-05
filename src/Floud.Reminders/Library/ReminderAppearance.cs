@@ -1,7 +1,13 @@
 using System.Globalization;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using FluentIcons.Common;
 using Microsoft.UI;
+using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Windows.UI;
+using FluentSymbol = FluentIcons.Common.Symbol;
+using FluentSymbolIcon = FluentIcons.WinUI.SymbolIcon;
 
 namespace Floud.Reminders.Library;
 
@@ -10,8 +16,64 @@ public sealed record ReminderColorOption(string Name, string Hex, string Resourc
     public Color Color => ReminderAppearance.ParseHexColor(Hex, Colors.DodgerBlue);
 }
 
-public static class ReminderAppearance
+public static partial class ReminderAppearance
 {
+    // Exact 70 built-in Apple Reminders list BadgeEmblem icons, ordered 1-to-1 with iOS Reminders' icon picker.
+    // Rendered via FluentIcons.WinUI.SymbolIcon (SeagullFluentIcons.otf), where all 71 glyphs are verified present.
+    private static readonly Dictionary<string, FluentSymbol[]> EmblemFamilies = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["bookmarks"] = [FluentSymbol.Bookmark, FluentSymbol.Pin],
+        ["celebration"] = [FluentSymbol.Gift, FluentSymbol.FoodCake],
+        ["education"] = [FluentSymbol.HatGraduation, FluentSymbol.Backpack, FluentSymbol.Ruler, FluentSymbol.Document, FluentSymbol.BookOpen],
+        ["finance"] = [FluentSymbol.Wallet, FluentSymbol.WalletCreditCard, FluentSymbol.Money],
+        ["fitness"] = [FluentSymbol.Dumbbell, FluentSymbol.Run],
+        ["food"] = [FluentSymbol.Food],
+        ["wine"] = [FluentSymbol.DrinkWine],
+        ["health"] = [FluentSymbol.Pill, FluentSymbol.Stethoscope],
+        ["lifestyle"] = [FluentSymbol.Couch, FluentSymbol.Home],
+        ["location"] = [FluentSymbol.Home, FluentSymbol.Building, FluentSymbol.BuildingBank, FluentSymbol.Tent],
+        ["media"] = [FluentSymbol.Tv, FluentSymbol.MusicNote2, FluentSymbol.Desktop, FluentSymbol.Games, FluentSymbol.Headphones],
+        ["nature"] = [FluentSymbol.LeafTwo, FluentSymbol.FoodCarrot],
+        ["people"] = [FluentSymbol.Person, FluentSymbol.People, FluentSymbol.PeopleTeam],
+        ["pet"] = [FluentSymbol.AnimalPawPrint, FluentSymbol.Teddy, FluentSymbol.FoodFish],
+        ["shopping"] = [FluentSymbol.ShoppingBagTag, FluentSymbol.Cart, FluentSymbol.ShoppingBag, FluentSymbol.Box],
+        ["sport"] = [FluentSymbol.SportSoccer, FluentSymbol.SportBaseball, FluentSymbol.SportBasketball, FluentSymbol.SportAmericanFootball, FluentSymbol.Sport],
+        ["transport"] = [FluentSymbol.VehicleSubway, FluentSymbol.Airplane, FluentSymbol.VehicleShip, FluentSymbol.VehicleCar],
+        ["vacation"] = [FluentSymbol.Beach],
+        ["weather"] = [FluentSymbol.WeatherSunny, FluentSymbol.WeatherMoon, FluentSymbol.Drop, FluentSymbol.WeatherSnowflake, FluentSymbol.Fire],
+        ["work"] = [FluentSymbol.Briefcase, FluentSymbol.WrenchScrewdriver, FluentSymbol.Cut, FluentSymbol.CompassNorthwest, FluentSymbol.Code],
+        ["concept"] = [FluentSymbol.Lightbulb, FluentSymbol.Chat],
+        ["symbol"] = [FluentSymbol.Important, FluentSymbol.TextAsterisk, FluentSymbol.Square, FluentSymbol.Circle, FluentSymbol.Triangle, FluentSymbol.Diamond, FluentSymbol.Heart, FluentSymbol.Star],
+    };
+
+    private static readonly Dictionary<string, FluentSymbol> DirectEmblems = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["home"] = FluentSymbol.Home,
+        ["house"] = FluentSymbol.Home,
+        ["briefcase"] = FluentSymbol.Briefcase,
+        ["cart"] = FluentSymbol.Cart,
+        ["box"] = FluentSymbol.Box,
+        ["book"] = FluentSymbol.BookOpen,
+        ["books"] = FluentSymbol.BookOpen,
+        ["couch"] = FluentSymbol.Couch,
+        ["desktop"] = FluentSymbol.Desktop,
+        ["laptop"] = FluentSymbol.Laptop,
+        ["heart"] = FluentSymbol.Heart,
+        ["star"] = FluentSymbol.Star,
+        ["flag"] = FluentSymbol.Flag,
+        ["calendar"] = FluentSymbol.Calendar,
+        ["mail"] = FluentSymbol.Mail,
+        ["inbox"] = FluentSymbol.MailInbox,
+        ["phone"] = FluentSymbol.Phone,
+        ["lock"] = FluentSymbol.LockClosed,
+        ["key"] = FluentSymbol.Key,
+        ["list"] = FluentSymbol.TextBulletList,
+        ["bullets"] = FluentSymbol.TextBulletList,
+    };
+
+    [GeneratedRegex("^([a-z]+)(\\d*)$", RegexOptions.CultureInvariant)]
+    private static partial Regex EmblemPattern();
+
     public static readonly IReadOnlyList<ReminderColorOption> Colors12 = new ReminderColorOption[]
     {
         new("red", "#FF3B30", "ColorRed"),
@@ -102,38 +164,99 @@ public static class ReminderAppearance
         return false;
     }
 
-    public static string ResolveEmblemGlyph(string? emblem)
+    public static string? ExtractEmblemEmoji(string? emblem)
     {
         if (string.IsNullOrWhiteSpace(emblem))
-            return "\uE8FD"; // BulletedList
+            return null;
+
+        string trimmed = emblem.Trim();
+        if (trimmed.StartsWith('{'))
+        {
+            try
+            {
+                using var doc = JsonDocument.Parse(trimmed);
+                if (doc.RootElement.TryGetProperty("Emoji", out JsonElement prop)
+                    && prop.ValueKind == JsonValueKind.String)
+                {
+                    string? value = prop.GetString()?.Trim();
+                    return string.IsNullOrEmpty(value) ? null : value;
+                }
+            }
+            catch (JsonException)
+            {
+                return null;
+            }
+        }
+
+        // If a bare non-ASCII emoji was stored directly, render it as emoji too.
+        if (trimmed.Length <= 16 && !trimmed.Any(char.IsAsciiLetterOrDigit))
+            return trimmed;
+
+        return null;
+    }
+
+    public static FluentSymbol ResolveEmblemSymbol(string? emblem)
+    {
+        if (string.IsNullOrWhiteSpace(emblem))
+            return FluentSymbol.TextBulletList;
 
         string key = emblem.Trim().ToLowerInvariant();
-        if (key.Contains("home") || key.Contains("house")) return "\uE80F";
-        if (key.Contains("work") || key.Contains("briefcase") || key.Contains("office")) return "\uE821";
-        if (key.Contains("shop") || key.Contains("cart") || key.Contains("bag") || key.Contains("grocer")) return "\uE7BF";
-        if (key.Contains("edu") || key.Contains("school") || key.Contains("book") || key.Contains("study")) return "\uE7BE";
-        if (key.Contains("fit") || key.Contains("run") || key.Contains("sport") || key.Contains("walk")) return "\uE805";
-        if (key.Contains("heart") || key.Contains("love") || key.Contains("health")) return "\uEB51";
-        if (key.Contains("star") || key.Contains("fav")) return "\uE734";
-        if (key.Contains("flag")) return "\uE7C1";
-        if (key.Contains("travel") || key.Contains("plane") || key.Contains("flight")) return "\uE709";
-        if (key.Contains("car") || key.Contains("drive") || key.Contains("commute")) return "\uE804";
-        if (key.Contains("food") || key.Contains("eat") || key.Contains("coffee") || key.Contains("dining")) return "\uED56";
-        if (key.Contains("music") || key.Contains("audio")) return "\uE8D6";
-        if (key.Contains("gift") || key.Contains("party")) return "\uF133";
-        if (key.Contains("calendar") || key.Contains("date")) return "\uE787";
-        if (key.Contains("code") || key.Contains("dev") || key.Contains("computer") || key.Contains("laptop")) return "\uE943";
-        if (key.Contains("money") || key.Contains("finance") || key.Contains("bank") || key.Contains("dollar")) return "\uE8C7";
-        if (key.Contains("people") || key.Contains("family") || key.Contains("person")) return "\uE716";
-        if (key.Contains("pin") || key.Contains("location") || key.Contains("map")) return "\uE707";
-        if (key.Contains("bookmark")) return "\uE8A4";
-        if (key.Contains("light") || key.Contains("idea") || key.Contains("bulb")) return "\uEA80";
-        if (key.Contains("mail") || key.Contains("inbox")) return "\uE715";
-        if (key.Contains("phone") || key.Contains("call")) return "\uE717";
-        if (key.Contains("camera") || key.Contains("photo")) return "\uE722";
-        if (key.Contains("lock") || key.Contains("key")) return "\uE72E";
-        if (key.Contains("paw") || key.Contains("pet")) return "\uE77B";
-        if (key.Contains("med") || key.Contains("pill") || key.Contains("pill")) return "\uE95E";
-        return "\uE8FD";
+        if (DirectEmblems.TryGetValue(key, out FluentSymbol direct))
+            return direct;
+
+        Match match = EmblemPattern().Match(key);
+        if (match.Success && EmblemFamilies.TryGetValue(match.Groups[1].Value, out FluentSymbol[]? family) && family.Length > 0)
+        {
+            int number = match.Groups[2].Length > 0 && int.TryParse(match.Groups[2].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed)
+                ? parsed
+                : 1;
+            int index = number > 0 ? (number - 1) % family.Length : 0;
+            return family[index];
+        }
+
+        return FluentSymbol.TextBulletList;
+    }
+
+    private const string TwemojiFontFamily = "ms-appx:///Assets/Fonts/Twemoji.Mozilla.ttf#Twemoji Mozilla";
+    private const string EmojiWithFallbackFontFamily = "Segoe UI Emoji, ms-appx:///Assets/Fonts/Twemoji.Mozilla.ttf#Twemoji Mozilla";
+
+    public static bool ContainsFlagEmoji(string emoji)
+    {
+        bool hasBlackFlag = false;
+        bool hasTagChar = false;
+        foreach (var rune in emoji.EnumerateRunes())
+        {
+            int v = rune.Value;
+            // Regional Indicator Symbols (U+1F1E6..U+1F1FF): Windows Segoe UI Emoji omits country/region flags.
+            if (v is >= 0x1F1E6 and <= 0x1F1FF)
+                return true;
+            if (v == 0x1F3F4)
+                hasBlackFlag = true;
+            else if (v is >= 0xE0061 and <= 0xE007F)
+                hasTagChar = true;
+        }
+        return hasBlackFlag && hasTagChar;
+    }
+
+    public static IconElement CreateEmblemIcon(string? emblem, string? cloudHex, int? colorIndex)
+    {
+        if (ExtractEmblemEmoji(emblem) is { } emoji)
+        {
+            return new FontIcon
+            {
+                FontFamily = new FontFamily(ContainsFlagEmoji(emoji) ? TwemojiFontFamily : EmojiWithFallbackFontFamily),
+                Glyph = emoji,
+                FontSize = 15,
+                IsTextScaleFactorEnabled = false,
+            };
+        }
+
+        return new FluentSymbolIcon
+        {
+            Symbol = ResolveEmblemSymbol(emblem),
+            IconVariant = IconVariant.Regular,
+            FontSize = 16,
+            Foreground = CreateBrush(cloudHex, colorIndex),
+        };
     }
 }

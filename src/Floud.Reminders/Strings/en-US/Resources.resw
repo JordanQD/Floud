@@ -236,4 +236,12 @@
   <data name="DetailsPaneTooltip" xml:space="preserve"><value>Toggle details pane</value></data>
   <data name="InspectorEmptyHint" xml:space="preserve"><value>Select a reminder to view or edit its details.</value></data>
   <data name="Close" xml:space="preserve"><value>Close</value></data>
+  <data name="NewReminderDetails" xml:space="preserve"><value>New reminder</value></data>
+  <data name="QuickAddWithDetailsTooltip" xml:space="preserve"><value>Add reminder with details (Ctrl+Shift+N)</value></data>
+  <data name="ErrorEarlyAlertNeedsAppleDevice" xml:space="preserve"><value>Set an early reminder once on an Apple device and sync first so iCloud provides your alert account ID.</value></data>
+  <data name="ErrorEarlyAlertNeedsDate" xml:space="preserve"><value>Set a due date before adding an early reminder.</value></data>
+  <data name="ErrorRepeatNeedsDate" xml:space="preserve"><value>Set a due date before adding a repeat schedule.</value></data>
+  <data name="ErrorInvalidUrl" xml:space="preserve"><value>Invalid URL. Enter a valid web address such as https://example.com.</value></data>
+  <data name="ErrorRepeatEndBeforeDue" xml:space="preserve"><value>End repeat date must be on or after the due date.</value></data>
+  <data name="ErrorReminderNotOnCloud" xml:space="preserve"><value>This reminder is not in iCloud yet or was deleted elsewhere. Sync and try again.</value></data>
 </root>
