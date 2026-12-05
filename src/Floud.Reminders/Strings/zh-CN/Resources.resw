@@ -139,4 +139,101 @@
   <data name="CloudTitleProfileBusy" xml:space="preserve"><value>iCloud 正由另一应用使用</value></data>
   <data name="CloudDescriptionProfileBusy" xml:space="preserve"><value>另一个 Floud 应用已连接这份 iCloud 资料。关闭它可以保留登录会话，然后在这里重试。</value></data>
   <data name="CloudRetryConnection" xml:space="preserve"><value>重试</value></data>
+  <data name="PinnedLists" xml:space="preserve"><value>已置顶</value></data>
+  <data name="SmartListsHeader" xml:space="preserve"><value>智能列表</value></data>
+  <data name="TagsHeader" xml:space="preserve"><value>标签</value></data>
+  <data name="ColorRed" xml:space="preserve"><value>红色</value></data>
+  <data name="ColorYellow" xml:space="preserve"><value>黄色</value></data>
+  <data name="ColorLightBlue" xml:space="preserve"><value>浅蓝色</value></data>
+  <data name="ColorIndigo" xml:space="preserve"><value>靛蓝色</value></data>
+  <data name="ColorBrown" xml:space="preserve"><value>棕色</value></data>
+  <data name="ColorGray" xml:space="preserve"><value>灰色</value></data>
+  <data name="ColorRose" xml:space="preserve"><value>玫瑰色</value></data>
+  <data name="ShowCompleted" xml:space="preserve"><value>显示已完成</value></data>
+  <data name="HideCompleted" xml:space="preserve"><value>隐藏已完成</value></data>
+  <data name="ClearCompleted" xml:space="preserve"><value>清理已完成</value></data>
+  <data name="ClearCompletedAll" xml:space="preserve"><value>全部已完成</value></data>
+  <data name="ClearCompletedMonth" xml:space="preserve"><value>早于 1 个月</value></data>
+  <data name="ClearCompletedSixMonths" xml:space="preserve"><value>早于 6 个月</value></data>
+  <data name="ClearCompletedYear" xml:space="preserve"><value>早于 1 年</value></data>
+  <data name="ClearCompletedConfirm" xml:space="preserve"><value>将从此列表中删除符合条件的已完成提醒事项，并在下次同步时提交到 iCloud。确定继续吗？</value></data>
+  <data name="ClearCompletedDone" xml:space="preserve"><value>已清理 {0} 条已完成提醒事项。</value></data>
+  <data name="ClearCompletedNone" xml:space="preserve"><value>没有符合条件的已完成提醒事项。</value></data>
+  <data name="DeleteListConfirmWithItems" xml:space="preserve"><value>删除列表「{0}」及其中的所有提醒事项？此操作会立即同步到 iCloud。</value></data>
+  <data name="NewSection" xml:space="preserve"><value>新建分区</value></data>
+  <data name="RenameSection" xml:space="preserve"><value>重命名分区</value></data>
+  <data name="SectionName" xml:space="preserve"><value>分区名称</value></data>
+  <data name="MoveToSection" xml:space="preserve"><value>移动到分区</value></data>
+  <data name="SectionNone" xml:space="preserve"><value>无分区</value></data>
+  <data name="UngroupedSection" xml:space="preserve"><value>其他</value></data>
+  <data name="AddSubtask" xml:space="preserve"><value>添加子任务</value></data>
+  <data name="IndentSubtask" xml:space="preserve"><value>缩进为子任务</value></data>
+  <data name="OutdentSubtask" xml:space="preserve"><value>取消缩进</value></data>
+  <data name="SubtaskTitlePlaceholder" xml:space="preserve"><value>输入子任务标题</value></data>
+  <data name="ToggleSubtasks" xml:space="preserve"><value>展开或折叠子任务</value></data>
+  <data name="BucketOverdue" xml:space="preserve"><value>已逾期</value></data>
+  <data name="BucketToday" xml:space="preserve"><value>今天</value></data>
+  <data name="BucketTomorrow" xml:space="preserve"><value>明天</value></data>
+  <data name="BucketThisWeek" xml:space="preserve"><value>本周</value></data>
+  <data name="BucketNextWeek" xml:space="preserve"><value>下周</value></data>
+  <data name="BucketNoDate" xml:space="preserve"><value>无日期</value></data>
+  <data name="Repeat" xml:space="preserve"><value>重复</value></data>
+  <data name="RepeatNever" xml:space="preserve"><value>永不</value></data>
+  <data name="RepeatHourly" xml:space="preserve"><value>每小时</value></data>
+  <data name="RepeatDaily" xml:space="preserve"><value>每天</value></data>
+  <data name="RepeatWeekdays" xml:space="preserve"><value>工作日</value></data>
+  <data name="RepeatWeekends" xml:space="preserve"><value>周末</value></data>
+  <data name="RepeatWeekly" xml:space="preserve"><value>每周</value></data>
+  <data name="RepeatBiweekly" xml:space="preserve"><value>每两周</value></data>
+  <data name="RepeatMonthly" xml:space="preserve"><value>每月</value></data>
+  <data name="RepeatEvery3Months" xml:space="preserve"><value>每 3 个月</value></data>
+  <data name="RepeatEvery6Months" xml:space="preserve"><value>每 6 个月</value></data>
+  <data name="RepeatYearly" xml:space="preserve"><value>每年</value></data>
+  <data name="RepeatCustom" xml:space="preserve"><value>自定义</value></data>
+  <data name="RepeatGeneric" xml:space="preserve"><value>重复</value></data>
+  <data name="RepeatEveryNHours" xml:space="preserve"><value>每 {0} 小时</value></data>
+  <data name="RepeatEveryNDays" xml:space="preserve"><value>每 {0} 天</value></data>
+  <data name="RepeatEveryNWeeks" xml:space="preserve"><value>每 {0} 周</value></data>
+  <data name="RepeatEveryNMonths" xml:space="preserve"><value>每 {0} 个月</value></data>
+  <data name="RepeatEveryNYears" xml:space="preserve"><value>每 {0} 年</value></data>
+  <data name="RepeatFrequency" xml:space="preserve"><value>频率</value></data>
+  <data name="RepeatInterval" xml:space="preserve"><value>间隔</value></data>
+  <data name="RepeatWeekdaysPick" xml:space="preserve"><value>指定星期</value></data>
+  <data name="RepeatEndDate" xml:space="preserve"><value>结束重复</value></data>
+  <data name="ClearDate" xml:space="preserve"><value>清除日期</value></data>
+  <data name="EarlyAlert" xml:space="preserve"><value>提前提醒</value></data>
+  <data name="EarlyAlertNone" xml:space="preserve"><value>无</value></data>
+  <data name="EarlyAlert5Min" xml:space="preserve"><value>5 分钟前</value></data>
+  <data name="EarlyAlert15Min" xml:space="preserve"><value>15 分钟前</value></data>
+  <data name="EarlyAlert30Min" xml:space="preserve"><value>30 分钟前</value></data>
+  <data name="EarlyAlert1Hour" xml:space="preserve"><value>1 小时前</value></data>
+  <data name="EarlyAlert2Hours" xml:space="preserve"><value>2 小时前</value></data>
+  <data name="EarlyAlert1Day" xml:space="preserve"><value>1 天前</value></data>
+  <data name="EarlyAlert2Days" xml:space="preserve"><value>2 天前</value></data>
+  <data name="EarlyAlert1Week" xml:space="preserve"><value>1 周前</value></data>
+  <data name="EarlyAlert1Month" xml:space="preserve"><value>1 个月前</value></data>
+  <data name="Tags" xml:space="preserve"><value>标签</value></data>
+  <data name="AddTagPlaceholder" xml:space="preserve"><value>添加标签（如 工作）</value></data>
+  <data name="AddTagButton" xml:space="preserve"><value>添加</value></data>
+  <data name="UrlLabel" xml:space="preserve"><value>URL 链接</value></data>
+  <data name="UrlPlaceholder" xml:space="preserve"><value>https://example.com</value></data>
+  <data name="OpenUrl" xml:space="preserve"><value>打开链接</value></data>
+  <data name="AttachmentsLabel" xml:space="preserve"><value>图片附件</value></data>
+  <data name="MoreInfoLabel" xml:space="preserve"><value>触发条件与元信息</value></data>
+  <data name="UrgentBadge" xml:space="preserve"><value>紧急提醒</value></data>
+  <data name="LocationArriving" xml:space="preserve"><value>到达：{0}</value></data>
+  <data name="LocationLeaving" xml:space="preserve"><value>离开：{0}</value></data>
+  <data name="MessagingPrefix" xml:space="preserve"><value>发信息时：{0}</value></data>
+  <data name="TimeZonePrefix" xml:space="preserve"><value>时区：{0}</value></data>
+  <data name="UnknownSmartFilterNotice" xml:space="preserve"><value>此自定义智能列表包含尚未支持的筛选条件（{0}），显示结果可能与 iPhone 略有差异。</value></data>
+  <data name="RefusedBannerTitle" xml:space="preserve"><value>有 {0} 项更改未被 iCloud 接受</value></data>
+  <data name="RefusedResend" xml:space="preserve"><value>重试</value></data>
+  <data name="RefusedDiscard" xml:space="preserve"><value>放弃</value></data>
+  <data name="QuickAddAsTyped" xml:space="preserve"><value>按原文本添加</value></data>
+  <data name="QuickAddUseParsed" xml:space="preserve"><value>使用识别结果</value></data>
+  <data name="QuickAddTargetList" xml:space="preserve"><value>添加到列表</value></data>
+  <data name="SearchResultsHeading" xml:space="preserve"><value>搜索：{0}</value></data>
+  <data name="DetailsPaneTooltip" xml:space="preserve"><value>打开或关闭详情侧栏</value></data>
+  <data name="InspectorEmptyHint" xml:space="preserve"><value>选择一条提醒事项以查看或编辑详情。</value></data>
+  <data name="Close" xml:space="preserve"><value>关闭</value></data>
 </root>

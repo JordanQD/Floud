@@ -170,24 +170,124 @@ public sealed class CloudSession : IAsyncDisposable
     });
 
     public Task<IReadOnlyList<ReminderList>> ReminderListsAsync() => RunAsync(c => c.Reminders.GetListsAsync());
+    public Task<IReadOnlyList<ReminderGroup>> ReminderGroupsAsync() => RunAsync(c => c.Reminders.GetGroupsAsync());
+    public Task<IReadOnlyList<ReminderSection>> ReminderSectionsAsync(string listId) => RunAsync(c => c.Reminders.GetSectionsAsync(listId));
     public Task<ReminderCounts> ReminderCountsAsync() => RunAsync(c => c.Reminders.GetCountsAsync());
     public Task<IReadOnlyList<ReminderItem>> RemindersAsync(ReminderView view) => RunAsync(c => c.Reminders.GetRemindersAsync(view));
-    public Task<IReadOnlyList<ReminderItem>> ListRemindersAsync(string id) =>
-        RunAsync(c => c.Reminders.GetListRemindersAsync(id, includeCompleted: true));
+    public Task<IReadOnlyList<ReminderItem>> ListRemindersAsync(string id, bool includeCompleted = true) =>
+        RunAsync(c => c.Reminders.GetListRemindersAsync(id, includeCompleted));
+    public Task<IReadOnlyList<ReminderItem>> SearchRemindersAsync(string query) =>
+        RunAsync(c => c.Reminders.SearchAsync(query));
+    public Task<IReadOnlyList<string>> EndingRepeatingReminderIdsAsync() =>
+        RunAsync(c => c.Reminders.GetEndingRepeatingIdsAsync());
+    public Task<ReminderDetail> ReminderDetailAsync(string id) =>
+        RunAsync(c => c.Reminders.GetDetailAsync(id));
+    public Task<ReminderMore> ReminderMoreAsync(string id, bool fetchUrgent = false) =>
+        RunAsync(c => c.Reminders.GetMoreAsync(id, fetchUrgent));
+    public Task<IReadOnlyList<ReminderMarks>> ReminderMarksAsync(IReadOnlyList<string> ids) =>
+        RunAsync(c => c.Reminders.GetMarksAsync(ids));
+    public Task<IReadOnlyList<ReminderTagCount>> ReminderTagsAsync() =>
+        RunAsync(c => c.Reminders.GetTagsAsync());
+    public Task<IReadOnlyList<ReminderItem>> RemindersByTagAsync(string tagName) =>
+        RunAsync(c => c.Reminders.GetRemindersByTagAsync(tagName));
+    public Task<ReminderExtras> ReminderExtrasAsync() =>
+        RunAsync(c => c.Reminders.GetExtrasAsync());
+    public Task<IReadOnlyList<ReminderSmartList>> ReminderSmartListsAsync() =>
+        RunAsync(c => c.Reminders.GetSmartListsAsync());
+    public Task<ReminderSmartListContents> SmartListRemindersAsync(string smartListId) =>
+        RunAsync(c => c.Reminders.GetSmartListRemindersAsync(smartListId));
+    public Task<IReadOnlyList<ReminderItem>> RemindersDueBetweenAsync(long fromUnixSeconds, long toUnixSeconds) =>
+        RunAsync(c => c.Reminders.GetRemindersDueBetweenAsync(fromUnixSeconds, toUnixSeconds));
+    public Task<byte[]?> ReminderAttachmentBytesAsync(string attachmentId) => RunAsync(async c =>
+    {
+        DirectoryInfo directory = Directory.CreateTempSubdirectory("Floud-rem-attachment-");
+        try
+        {
+            string file = Path.Combine(directory.FullName, "attachment");
+            bool downloaded = await c.Reminders.DownloadAttachmentAsync(attachmentId, file).ConfigureAwait(false);
+            return downloaded && File.Exists(file) ? await File.ReadAllBytesAsync(file).ConfigureAwait(false) : null;
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    });
     public Task<string> CreateReminderAsync(string list, string title, long? due, bool allDay) =>
         RunAsync(c => c.Reminders.CreateReminderAsync(list, title, due, allDay));
+    public Task<string> CreateReminderAsync(ReminderCreateOptions options) =>
+        RunAsync(c => c.Reminders.CreateReminderAsync(options));
     public Task UpdateReminderAsync(string id, ReminderUpdate update) => RunAsync(c => c.Reminders.UpdateReminderAsync(id, update));
     public Task CompleteReminderAsync(string id, bool completed) => RunAsync(c => c.Reminders.SetCompletedAsync(id, completed));
     public Task DeleteReminderAsync(string id) => RunAsync(c => c.Reminders.DeleteReminderAsync(id));
+    /// <summary>
+    /// Clears completed reminders in <paramref name="listId"/> completed at or before <paramref name="completedBefore"/>
+    /// (or all completed when null). Designed as a stable contract so upgrading to Skykeep v0.1.50+ can swap the
+    /// implementation to a single atomic SDK transaction without changing any ViewModel or UI caller.
+    /// </summary>
+    public Task<int> ClearCompletedRemindersAsync(string listId, DateTimeOffset? completedBefore = null) => RunAsync(async c =>
+    {
+        var items = await c.Reminders.GetListRemindersAsync(listId, includeCompleted: true).ConfigureAwait(false);
+        long? cutoff = completedBefore?.ToUnixTimeSeconds();
+        var targets = items
+            .Where(item => item.CompletedUnixSeconds is long doneAt && (!cutoff.HasValue || doneAt <= cutoff.Value))
+            .ToArray();
+        var targetIds = targets.Select(item => item.Id).ToHashSet(StringComparer.Ordinal);
+        int cleared = 0;
+        foreach (var item in targets)
+        {
+            if (item.ParentId is not null && targetIds.Contains(item.ParentId))
+                continue;
+            await c.Reminders.DeleteReminderAsync(item.Id).ConfigureAwait(false);
+            cleared++;
+        }
+        return targets.Length;
+    });
+    public Task SetReminderRepeatAsync(string id, long? frequency, long? interval = null,
+        long? endAtUnixSeconds = null, IReadOnlyList<long>? daysOfWeek = null) =>
+        RunAsync(c => c.Reminders.SetRepeatAsync(id, frequency, interval, endAtUnixSeconds, daysOfWeek));
+    public Task ReorderReminderAsync(string listId, string id, string? beforeReminderId = null) =>
+        RunAsync(c => c.Reminders.ReorderReminderAsync(listId, id, beforeReminderId));
+    public Task AddReminderTagAsync(string id, string tagName) => RunAsync(c => c.Reminders.AddTagAsync(id, tagName));
+    public Task RemoveReminderTagAsync(string id, string tagName) => RunAsync(c => c.Reminders.RemoveTagAsync(id, tagName));
+    public Task SetReminderUrlAsync(string id, string? url) => RunAsync(c => c.Reminders.SetUrlAsync(id, url));
+    public Task SetReminderEarlyAlertAsync(string id, long? count, long? unit = null) =>
+        RunAsync(c => c.Reminders.SetEarlyAlertAsync(id, count, unit));
+    public Task<ReminderSection> CreateReminderSectionAsync(string listId, string title) =>
+        RunAsync(c => c.Reminders.CreateSectionAsync(listId, title));
+    public Task RenameReminderSectionAsync(string sectionId, string title) =>
+        RunAsync(c => c.Reminders.RenameSectionAsync(sectionId, title));
+    public Task MoveReminderToSectionAsync(string listId, string id, string? sectionId) =>
+        RunAsync(c => c.Reminders.MoveToSectionAsync(listId, id, sectionId));
     public Task CreateReminderListAsync(string name) => RunAsync(c => c.Reminders.CreateListAsync(name));
+    public Task<ReminderList?> CreateReminderListAsync(string name, string? colourName) => RunAsync(async c =>
+    {
+        var before = (await c.Reminders.GetListsAsync().ConfigureAwait(false))
+            .Select(list => list.Id).ToHashSet(StringComparer.Ordinal);
+        await c.Reminders.CreateListAsync(name).ConfigureAwait(false);
+        var after = await c.Reminders.GetListsAsync().ConfigureAwait(false);
+        var created = after.FirstOrDefault(list => !before.Contains(list.Id))
+            ?? after.LastOrDefault(list => string.Equals(list.Title, name, StringComparison.Ordinal));
+        if (created is not null && !string.IsNullOrWhiteSpace(colourName))
+        {
+            await c.Reminders.SetListColourAsync(created.Id, colourName).ConfigureAwait(false);
+            after = await c.Reminders.GetListsAsync().ConfigureAwait(false);
+            created = after.FirstOrDefault(list => list.Id == created.Id) ?? created;
+        }
+        return created;
+    });
     public Task RenameReminderListAsync(string id, string name) => RunAsync(c => c.Reminders.RenameListAsync(id, name));
     public Task ColourReminderListAsync(string id, string colour) => RunAsync(c => c.Reminders.SetListColourAsync(id, colour));
+    public Task DeleteReminderListAsync(string id) => RunAsync(c => c.Reminders.DeleteListAsync(id));
     public Task DeleteEmptyReminderListAsync(string id) => RunAsync(async c =>
     {
         if ((await c.Reminders.GetListRemindersAsync(id, includeCompleted: true)).Count != 0)
             throw new InvalidOperationException("The Reminders list must be empty.");
         await c.Reminders.DeleteListAsync(id);
     });
+
+    public Task<IReadOnlyList<RefusedChange>> RefusedChangesAsync() => RunAsync(c => c.Sync.GetRefusedChangesAsync());
+    public Task<string?> ResendRefusedChangeAsync(long changeId) => RunAsync(c => c.Sync.ResendRefusedChangeAsync(changeId));
+    public Task DiscardRefusedChangeAsync(long changeId) => RunAsync(c => c.Sync.DiscardRefusedChangeAsync(changeId));
 
     public Task<uint> PendingAsync() => RunAsync(c => c.Reminders.GetUnsentChangesAsync());
     public Task<bool> AppleReachableAsync() => RunAsync(c => c.Account.CheckAppleReachabilityAsync());

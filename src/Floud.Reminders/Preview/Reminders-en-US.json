@@ -1,38 +1,69 @@
 {
+  "groups": [
+    { "id": "grp-life", "name": "Daily Life", "sortOrder": 1 }
+  ],
   "lists": [
-    {
-      "id": "personal",
-      "name": "Personal",
-      "colorIndex": 0
-    },
-    {
-      "id": "work",
-      "name": "Work",
-      "colorIndex": 2
-    },
-    {
-      "id": "errands",
-      "name": "Errands",
-      "colorIndex": 1
-    },
-    {
-      "id": "reading",
-      "name": "Reading",
-      "colorIndex": 3
-    }
+    { "id": "work", "name": "Work", "colorIndex": 8, "cloudColor": "#AF52DE", "emblem": "work", "pinned": true, "pinnedAt": 1700000001000, "sorting": "manual" },
+    { "id": "personal", "name": "Personal", "colorIndex": 5, "cloudColor": "#007AFF", "emblem": "home", "groupId": "grp-life", "sorting": "manual" },
+    { "id": "errands", "name": "Errands", "colorIndex": 3, "cloudColor": "#34C759", "emblem": "shopping", "groupId": "grp-life", "sorting": "manual" },
+    { "id": "reading", "name": "Reading", "colorIndex": 1, "cloudColor": "#FF9500", "emblem": "education1", "sorting": "manual" }
+  ],
+  "sections": [
+    { "id": "sec-sprint", "listId": "work", "title": "This Sprint" },
+    { "id": "sec-followup", "listId": "work", "title": "Follow-up" }
+  ],
+  "smartLists": [
+    { "id": "smart-urgent", "title": "Focus", "colour": "#FF3B30", "emblem": "star", "tagFilter": "important" }
   ],
   "reminders": [
     {
+      "id": "r-workshop",
       "listId": "work",
+      "sectionId": "sec-sprint",
       "title": "Review the workshop outline",
       "notes": "Check that every topic has an owner.",
       "dayOffset": 0,
       "hour": 10,
       "priority": 3,
       "isFlagged": true,
-      "isCompleted": false
+      "isCompleted": false,
+      "recurFrequency": 1,
+      "recurInterval": 1,
+      "daysOfWeek": [2, 3, 4, 5, 6],
+      "tags": ["important", "review"],
+      "url": "https://developer.apple.com",
+      "earlyAlertCount": 15,
+      "earlyAlertUnit": 0
     },
     {
+      "id": "r-workshop-sub1",
+      "listId": "work",
+      "sectionId": "sec-sprint",
+      "parentId": "r-workshop",
+      "title": "Polish Keynote slides",
+      "notes": "Add the latest UI screenshots.",
+      "dayOffset": 0,
+      "hour": 9,
+      "priority": 2,
+      "isFlagged": false,
+      "isCompleted": false,
+      "tags": ["review"]
+    },
+    {
+      "id": "r-workshop-sub2",
+      "listId": "work",
+      "sectionId": "sec-sprint",
+      "parentId": "r-workshop",
+      "title": "Book projector",
+      "notes": "",
+      "dayOffset": 0,
+      "hour": null,
+      "priority": 0,
+      "isFlagged": false,
+      "isCompleted": true
+    },
+    {
+      "id": "r-library",
       "listId": "personal",
       "title": "Return the library books",
       "notes": "Bring the two books from the entryway.",
@@ -40,9 +71,11 @@
       "hour": null,
       "priority": 0,
       "isFlagged": false,
-      "isCompleted": false
+      "isCompleted": false,
+      "locationText": "Arriving: City Library"
     },
     {
+      "id": "r-repair",
       "listId": "errands",
       "title": "Pick up a repair kit",
       "notes": "Ask the shop about replacement parts.",
@@ -50,19 +83,38 @@
       "hour": 16,
       "priority": 1,
       "isFlagged": false,
-      "isCompleted": false
+      "isCompleted": false,
+      "messagingText": "Alex"
     },
     {
+      "id": "r-summary",
       "listId": "work",
+      "sectionId": "sec-followup",
       "title": "Send the project summary",
       "notes": "Include the decisions from the last review.",
       "dayOffset": 2,
       "hour": 14,
       "priority": 2,
       "isFlagged": true,
-      "isCompleted": false
+      "isCompleted": false,
+      "recurFrequency": 2,
+      "recurInterval": 1,
+      "tags": ["important"]
     },
     {
+      "id": "r-overdue",
+      "listId": "personal",
+      "title": "Pay broadband bill",
+      "notes": "Check autopay status.",
+      "dayOffset": -1,
+      "hour": 18,
+      "priority": 3,
+      "isFlagged": false,
+      "isCompleted": false,
+      "isUrgent": true
+    },
+    {
+      "id": "r-photos",
       "listId": "personal",
       "title": "Sort the weekend photos",
       "notes": "",
@@ -73,7 +125,9 @@
       "isCompleted": false
     },
     {
+      "id": "r-done1",
       "listId": "work",
+      "sectionId": "sec-followup",
       "title": "Confirm the meeting room",
       "notes": "The booking has been confirmed.",
       "dayOffset": -1,
@@ -83,6 +137,7 @@
       "isCompleted": true
     },
     {
+      "id": "r-done2",
       "listId": "errands",
       "title": "Buy mailing supplies",
       "notes": "",

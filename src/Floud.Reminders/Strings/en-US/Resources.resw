@@ -139,4 +139,101 @@
   <data name="CloudTitleProfileBusy" xml:space="preserve"><value>iCloud is in use</value></data>
   <data name="CloudDescriptionProfileBusy" xml:space="preserve"><value>Another Floud app is connected to this iCloud profile. Close that app to keep your session, then try again here.</value></data>
   <data name="CloudRetryConnection" xml:space="preserve"><value>Try again</value></data>
+  <data name="PinnedLists" xml:space="preserve"><value>Pinned</value></data>
+  <data name="SmartListsHeader" xml:space="preserve"><value>Smart lists</value></data>
+  <data name="TagsHeader" xml:space="preserve"><value>Tags</value></data>
+  <data name="ColorRed" xml:space="preserve"><value>Red</value></data>
+  <data name="ColorYellow" xml:space="preserve"><value>Yellow</value></data>
+  <data name="ColorLightBlue" xml:space="preserve"><value>Light blue</value></data>
+  <data name="ColorIndigo" xml:space="preserve"><value>Indigo</value></data>
+  <data name="ColorBrown" xml:space="preserve"><value>Brown</value></data>
+  <data name="ColorGray" xml:space="preserve"><value>Gray</value></data>
+  <data name="ColorRose" xml:space="preserve"><value>Rose</value></data>
+  <data name="ShowCompleted" xml:space="preserve"><value>Show completed</value></data>
+  <data name="HideCompleted" xml:space="preserve"><value>Hide completed</value></data>
+  <data name="ClearCompleted" xml:space="preserve"><value>Clear completed</value></data>
+  <data name="ClearCompletedAll" xml:space="preserve"><value>All completed</value></data>
+  <data name="ClearCompletedMonth" xml:space="preserve"><value>Older than 1 month</value></data>
+  <data name="ClearCompletedSixMonths" xml:space="preserve"><value>Older than 6 months</value></data>
+  <data name="ClearCompletedYear" xml:space="preserve"><value>Older than 1 year</value></data>
+  <data name="ClearCompletedConfirm" xml:space="preserve"><value>Delete matching completed reminders from this list? Changes will upload on the next sync.</value></data>
+  <data name="ClearCompletedDone" xml:space="preserve"><value>Cleared {0} completed reminders.</value></data>
+  <data name="ClearCompletedNone" xml:space="preserve"><value>No matching completed reminders to clear.</value></data>
+  <data name="DeleteListConfirmWithItems" xml:space="preserve"><value>Delete “{0}” and all its reminders from iCloud?</value></data>
+  <data name="NewSection" xml:space="preserve"><value>New section</value></data>
+  <data name="RenameSection" xml:space="preserve"><value>Rename section</value></data>
+  <data name="SectionName" xml:space="preserve"><value>Section name</value></data>
+  <data name="MoveToSection" xml:space="preserve"><value>Move to section</value></data>
+  <data name="SectionNone" xml:space="preserve"><value>No section</value></data>
+  <data name="UngroupedSection" xml:space="preserve"><value>Others</value></data>
+  <data name="AddSubtask" xml:space="preserve"><value>Add subtask</value></data>
+  <data name="IndentSubtask" xml:space="preserve"><value>Indent as subtask</value></data>
+  <data name="OutdentSubtask" xml:space="preserve"><value>Outdent subtask</value></data>
+  <data name="SubtaskTitlePlaceholder" xml:space="preserve"><value>Subtask title</value></data>
+  <data name="ToggleSubtasks" xml:space="preserve"><value>Expand or collapse subtasks</value></data>
+  <data name="BucketOverdue" xml:space="preserve"><value>Overdue</value></data>
+  <data name="BucketToday" xml:space="preserve"><value>Today</value></data>
+  <data name="BucketTomorrow" xml:space="preserve"><value>Tomorrow</value></data>
+  <data name="BucketThisWeek" xml:space="preserve"><value>This week</value></data>
+  <data name="BucketNextWeek" xml:space="preserve"><value>Next week</value></data>
+  <data name="BucketNoDate" xml:space="preserve"><value>No date</value></data>
+  <data name="Repeat" xml:space="preserve"><value>Repeat</value></data>
+  <data name="RepeatNever" xml:space="preserve"><value>Never</value></data>
+  <data name="RepeatHourly" xml:space="preserve"><value>Hourly</value></data>
+  <data name="RepeatDaily" xml:space="preserve"><value>Daily</value></data>
+  <data name="RepeatWeekdays" xml:space="preserve"><value>Weekdays</value></data>
+  <data name="RepeatWeekends" xml:space="preserve"><value>Weekends</value></data>
+  <data name="RepeatWeekly" xml:space="preserve"><value>Weekly</value></data>
+  <data name="RepeatBiweekly" xml:space="preserve"><value>Biweekly</value></data>
+  <data name="RepeatMonthly" xml:space="preserve"><value>Monthly</value></data>
+  <data name="RepeatEvery3Months" xml:space="preserve"><value>Every 3 months</value></data>
+  <data name="RepeatEvery6Months" xml:space="preserve"><value>Every 6 months</value></data>
+  <data name="RepeatYearly" xml:space="preserve"><value>Yearly</value></data>
+  <data name="RepeatCustom" xml:space="preserve"><value>Custom</value></data>
+  <data name="RepeatGeneric" xml:space="preserve"><value>Repeats</value></data>
+  <data name="RepeatEveryNHours" xml:space="preserve"><value>Every {0} hours</value></data>
+  <data name="RepeatEveryNDays" xml:space="preserve"><value>Every {0} days</value></data>
+  <data name="RepeatEveryNWeeks" xml:space="preserve"><value>Every {0} weeks</value></data>
+  <data name="RepeatEveryNMonths" xml:space="preserve"><value>Every {0} months</value></data>
+  <data name="RepeatEveryNYears" xml:space="preserve"><value>Every {0} years</value></data>
+  <data name="RepeatFrequency" xml:space="preserve"><value>Frequency</value></data>
+  <data name="RepeatInterval" xml:space="preserve"><value>Interval</value></data>
+  <data name="RepeatWeekdaysPick" xml:space="preserve"><value>Days of week</value></data>
+  <data name="RepeatEndDate" xml:space="preserve"><value>End repeat</value></data>
+  <data name="ClearDate" xml:space="preserve"><value>Clear date</value></data>
+  <data name="EarlyAlert" xml:space="preserve"><value>Early reminder</value></data>
+  <data name="EarlyAlertNone" xml:space="preserve"><value>None</value></data>
+  <data name="EarlyAlert5Min" xml:space="preserve"><value>5 minutes before</value></data>
+  <data name="EarlyAlert15Min" xml:space="preserve"><value>15 minutes before</value></data>
+  <data name="EarlyAlert30Min" xml:space="preserve"><value>30 minutes before</value></data>
+  <data name="EarlyAlert1Hour" xml:space="preserve"><value>1 hour before</value></data>
+  <data name="EarlyAlert2Hours" xml:space="preserve"><value>2 hours before</value></data>
+  <data name="EarlyAlert1Day" xml:space="preserve"><value>1 day before</value></data>
+  <data name="EarlyAlert2Days" xml:space="preserve"><value>2 days before</value></data>
+  <data name="EarlyAlert1Week" xml:space="preserve"><value>1 week before</value></data>
+  <data name="EarlyAlert1Month" xml:space="preserve"><value>1 month before</value></data>
+  <data name="Tags" xml:space="preserve"><value>Tags</value></data>
+  <data name="AddTagPlaceholder" xml:space="preserve"><value>Add a tag (e.g. work)</value></data>
+  <data name="AddTagButton" xml:space="preserve"><value>Add</value></data>
+  <data name="UrlLabel" xml:space="preserve"><value>URL</value></data>
+  <data name="UrlPlaceholder" xml:space="preserve"><value>https://example.com</value></data>
+  <data name="OpenUrl" xml:space="preserve"><value>Open link</value></data>
+  <data name="AttachmentsLabel" xml:space="preserve"><value>Images</value></data>
+  <data name="MoreInfoLabel" xml:space="preserve"><value>Triggers and info</value></data>
+  <data name="UrgentBadge" xml:space="preserve"><value>Urgent</value></data>
+  <data name="LocationArriving" xml:space="preserve"><value>Arriving: {0}</value></data>
+  <data name="LocationLeaving" xml:space="preserve"><value>Leaving: {0}</value></data>
+  <data name="MessagingPrefix" xml:space="preserve"><value>When messaging: {0}</value></data>
+  <data name="TimeZonePrefix" xml:space="preserve"><value>Time zone: {0}</value></data>
+  <data name="UnknownSmartFilterNotice" xml:space="preserve"><value>This smart list uses filters not yet supported ({0}), so results may differ slightly from your iPhone.</value></data>
+  <data name="RefusedBannerTitle" xml:space="preserve"><value>{0} changes were refused by iCloud</value></data>
+  <data name="RefusedResend" xml:space="preserve"><value>Retry</value></data>
+  <data name="RefusedDiscard" xml:space="preserve"><value>Discard</value></data>
+  <data name="QuickAddAsTyped" xml:space="preserve"><value>Add as typed</value></data>
+  <data name="QuickAddUseParsed" xml:space="preserve"><value>Use parsed</value></data>
+  <data name="QuickAddTargetList" xml:space="preserve"><value>Target list</value></data>
+  <data name="SearchResultsHeading" xml:space="preserve"><value>Search: {0}</value></data>
+  <data name="DetailsPaneTooltip" xml:space="preserve"><value>Toggle details pane</value></data>
+  <data name="InspectorEmptyHint" xml:space="preserve"><value>Select a reminder to view or edit its details.</value></data>
+  <data name="Close" xml:space="preserve"><value>Close</value></data>
 </root>

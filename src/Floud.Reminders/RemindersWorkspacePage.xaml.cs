@@ -1,8 +1,7 @@
-using Floud.UI;
 using System.ComponentModel;
 using System.Globalization;
 using Floud.Reminders.Library;
-using Microsoft.UI;
+using Floud.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -10,14 +9,13 @@ using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Windows.System;
-using Windows.UI;
 
 namespace Floud.Reminders;
 
 public sealed partial class RemindersWorkspacePage : Page
 {
-    private static readonly Color[] ListColors =
-        [Colors.DodgerBlue, Colors.MediumSeaGreen, Colors.MediumPurple, Colors.DarkOrange, Colors.HotPink];
+    private const double InspectorInlineMinWidth = 960;
+    private bool syncingTargetList;
 
     public RemindersWorkspacePage(RemindersWorkspaceViewModel viewModel)
     {
@@ -27,6 +25,12 @@ public sealed partial class RemindersWorkspacePage : Page
         WorkspaceTitleBar.Title = ViewModel.Text("AppTitle");
         if (ViewModel.IsPreview)
             WorkspaceTitleBar.Subtitle = ViewModel.Text("PreviewLabel");
+
+        ApplyLocalizedMenuChrome();
+        DetailPane.Bind(ViewModel);
+        DetailPane.CloseRequested += (_, _) => ViewModel.CloseDetails();
+        DetailPane.DeleteRequested += async (_, entry) => await ConfirmAndDeleteReminderAsync(entry);
+
         ViewModel.PropertyChanged += ViewModel_PropertyChanged;
         Loaded += Workspace_Loaded;
     }
@@ -37,13 +41,34 @@ public sealed partial class RemindersWorkspacePage : Page
     public static Visibility Show(bool value) => value ? Visibility.Visible : Visibility.Collapsed;
     public static Visibility Hide(bool value) => Show(!value);
     public static Visibility ShowText(string value) => Show(!string.IsNullOrWhiteSpace(value));
+    public static double CompletedOpacity(bool completed) => completed ? 0.55 : 1.0;
+
+    public static Brush DueBrush(bool overdue) => (Brush)Application.Current.Resources[
+        overdue ? "SystemFillColorCriticalBrush" : "TextFillColorSecondaryBrush"];
+
+    private void ApplyLocalizedMenuChrome()
+    {
+        ToolTipService.SetToolTip(DetailsToggleButton, ViewModel.Text("DetailsPaneTooltip"));
+        NewSectionMenuItem.Text = ViewModel.Text("NewSection");
+        ClearCompletedSubMenu.Text = ViewModel.Text("ClearCompleted");
+        ClearCompletedAllItem.Text = ViewModel.Text("ClearCompletedAll");
+        ClearCompletedMonthItem.Text = ViewModel.Text("ClearCompletedMonth");
+        ClearCompletedSixMonthsItem.Text = ViewModel.Text("ClearCompletedSixMonths");
+        ClearCompletedYearItem.Text = ViewModel.Text("ClearCompletedYear");
+        RefusedRetryButton.Content = ViewModel.Text("RefusedResend");
+        RefusedDiscardButton.Content = ViewModel.Text("RefusedDiscard");
+        ToolTipService.SetToolTip(TargetListCombo, ViewModel.Text("QuickAddTargetList"));
+    }
 
     private async void Workspace_Loaded(object sender, RoutedEventArgs args)
     {
         Loaded -= Workspace_Loaded;
         if (ViewModel.IsPreview)
             await ViewModel.LoadAsync();
+        UpdateInspectorLayout();
     }
+
+    private void Page_SizeChanged(object sender, SizeChangedEventArgs e) => UpdateInspectorLayout();
 
     private void ListNavigation_Loaded(object sender, RoutedEventArgs args)
     {
@@ -58,100 +83,163 @@ public sealed partial class RemindersWorkspacePage : Page
     {
         if (ListNavigation.DisplayMode != NavigationViewDisplayMode.Expanded)
             ListNavigation.IsPaneOpen = false;
-        ReminderList.Focus(FocusState.Programmatic);
+        (ViewModel.IsGroupedView ? GroupedReminderList : ReminderList).Focus(FocusState.Programmatic);
     }
 
     private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs args)
     {
-        if (args.PropertyName == nameof(RemindersWorkspaceViewModel.Destinations))
-            RefreshNavigation();
-        else if (args.PropertyName == nameof(RemindersWorkspaceViewModel.SelectedId))
-            SelectCurrentDestination();
+        switch (args.PropertyName)
+        {
+            case nameof(RemindersWorkspaceViewModel.Destinations):
+                RefreshNavigation();
+                RefreshTargetListCombo();
+                break;
+            case nameof(RemindersWorkspaceViewModel.SelectedId):
+                SelectCurrentDestination();
+                break;
+            case nameof(RemindersWorkspaceViewModel.QuickAddTargetListIndex):
+                RefreshTargetListCombo();
+                break;
+            case nameof(RemindersWorkspaceViewModel.IsInspectorOpen):
+                UpdateInspectorLayout();
+                break;
+        }
+    }
+
+    private void UpdateInspectorLayout()
+    {
+        bool wide = ActualWidth >= InspectorInlineMinWidth || ActualWidth <= 0;
+        bool showInline = ViewModel.IsInspectorOpen && wide;
+        DetailsHostColumn.Width = showInline ? new GridLength(348) : new GridLength(0);
+        DetailPane.Visibility = showInline ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void RefreshTargetListCombo()
+    {
+        syncingTargetList = true;
+        try
+        {
+            TargetListCombo.ItemsSource = ViewModel.Lists.Select(l => l.Name).ToArray();
+            TargetListCombo.SelectedIndex = ViewModel.QuickAddTargetListIndex;
+        }
+        finally
+        {
+            syncingTargetList = false;
+        }
+    }
+
+    private void TargetListCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!syncingTargetList && TargetListCombo.SelectedIndex >= 0)
+            ViewModel.QuickAddTargetListIndex = TargetListCombo.SelectedIndex;
     }
 
     private void RefreshNavigation()
     {
-        // Keep native item containers when only counts or labels changed.
-        var items = ListNavigation.MenuItems.OfType<NavigationViewItem>()
-            .ToDictionary(item => (string)item.Tag);
-        var destinations = ViewModel.Destinations;
-        if (items.Count != destinations.Count || destinations.Any(destination => !items.ContainsKey(destination.Id)))
+        ListNavigation.MenuItems.Clear();
+
+        bool pinnedHeader = false;
+        bool smartHeader = false;
+        bool listsHeader = false;
+        bool tagsHeader = false;
+
+        foreach (ReminderDestination destination in ViewModel.Destinations)
         {
-            bool listsHeaderAdded = false;
-            ListNavigation.MenuItems.Clear();
-            foreach (ReminderDestination destination in destinations)
+            switch (destination.Kind)
             {
-                if (destination.ColorIndex.HasValue && !listsHeaderAdded)
-                {
+                case ReminderDestinationKind.PinnedList when !pinnedHeader:
+                    ListNavigation.MenuItems.Add(new NavigationViewItemHeader { Content = ViewModel.Text("PinnedLists") });
+                    pinnedHeader = true;
+                    break;
+                case ReminderDestinationKind.CustomSmartList when !smartHeader:
+                    ListNavigation.MenuItems.Add(new NavigationViewItemHeader { Content = ViewModel.Text("SmartListsHeader") });
+                    smartHeader = true;
+                    break;
+                case ReminderDestinationKind.ListGroup or ReminderDestinationKind.List when !listsHeader:
                     ListNavigation.MenuItems.Add(new NavigationViewItemHeader { Content = ViewModel.Text("MyLists") });
-                    listsHeaderAdded = true;
-                }
-                ListNavigation.MenuItems.Add(CreateDestination(destination));
+                    listsHeader = true;
+                    break;
+                case ReminderDestinationKind.Tag when !tagsHeader:
+                    ListNavigation.MenuItems.Add(new NavigationViewItemHeader { Content = ViewModel.Text("TagsHeader") });
+                    tagsHeader = true;
+                    break;
             }
-            SelectCurrentDestination();
-            return;
+
+            ListNavigation.MenuItems.Add(CreateDestinationItem(destination));
         }
 
-        foreach (ReminderDestination destination in destinations)
-        {
-            var item = items[destination.Id];
-            item.Content = destination.Name;
-            item.InfoBadge.Value = destination.Count;
-            if (destination.ColorIndex is int color)
-                ApplyListColor(item.Icon, destination, color);
-        }
+        SelectCurrentDestination();
     }
 
-    private NavigationViewItem CreateDestination(ReminderDestination destination)
+    private NavigationViewItem CreateDestinationItem(ReminderDestination destination)
     {
-        Symbol symbol = destination.Id switch
+        IconElement icon = destination.Kind switch
         {
-            RemindersWorkspaceViewModel.Today => Symbol.CalendarDay,
-            RemindersWorkspaceViewModel.Scheduled => Symbol.Calendar,
-            RemindersWorkspaceViewModel.All => Symbol.List,
-            RemindersWorkspaceViewModel.Flagged => Symbol.Flag,
-            RemindersWorkspaceViewModel.Completed => Symbol.Accept,
-            _ => Symbol.List,
+            ReminderDestinationKind.Smart => CreateSmartIcon(destination.Id),
+            ReminderDestinationKind.ListGroup => new FontIcon { Glyph = "\uE8B7" },
+            ReminderDestinationKind.Tag => new FontIcon { Glyph = "\uE8EC" },
+            _ => new FontIcon
+            {
+                Glyph = ReminderAppearance.ResolveEmblemGlyph(destination.Emblem),
+                Foreground = ReminderAppearance.CreateBrush(destination.CloudColor, destination.ColorIndex),
+            },
         };
-        var icon = new SymbolIcon(symbol);
-        if (destination.ColorIndex is int color)
-            ApplyListColor(icon, destination, color);
 
         var item = new NavigationViewItem
         {
             Content = destination.Name,
             Icon = icon,
             Tag = destination.Id,
-            InfoBadge = new InfoBadge { Value = destination.Count },
+            InfoBadge = destination.Count > 0 ? new InfoBadge { Value = destination.Count } : null,
+            SelectsOnInvoked = destination.Kind != ReminderDestinationKind.ListGroup,
         };
         AutomationProperties.SetAutomationId(item, "Destination-" + destination.Id);
+
+        if (destination.Kind == ReminderDestinationKind.ListGroup && destination.Children is { Count: > 0 } children)
+        {
+            item.IsExpanded = true;
+            foreach (var child in children)
+                item.MenuItems.Add(CreateDestinationItem(child));
+        }
+
         return item;
     }
 
-    private void ApplyListColor(IconElement icon, ReminderDestination destination, int previewColor)
+    private static FontIcon CreateSmartIcon(string id) => id switch
     {
-        if (ViewModel.IsPreview)
-        {
-            icon.Foreground = new SolidColorBrush(ListColors[previewColor]);
-            return;
-        }
+        RemindersWorkspaceViewModel.Today => new FontIcon { Glyph = "\uE787", Foreground = ReminderAppearance.CreateBrush("#2A82E0", null) },
+        RemindersWorkspaceViewModel.Scheduled => new FontIcon { Glyph = "\uE8BF", Foreground = ReminderAppearance.CreateBrush("#D84A3F", null) },
+        RemindersWorkspaceViewModel.All => new FontIcon { Glyph = "\uE8FD", Foreground = ReminderAppearance.CreateBrush("#7A8796", null) },
+        RemindersWorkspaceViewModel.Flagged => new FontIcon { Glyph = "\uE7C1", Foreground = ReminderAppearance.CreateBrush("#FF9500", null) },
+        RemindersWorkspaceViewModel.Completed => new FontIcon { Glyph = "\uE73E", Foreground = ReminderAppearance.CreateBrush("#778392", null) },
+        _ => new FontIcon { Glyph = "\uE8FD" },
+    };
 
-        string? value = destination.CloudColor?.TrimStart('#');
-        if (value is { Length: 6 or 8 }
-            && uint.TryParse(value, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out uint rgb))
-        {
-            icon.Foreground = new SolidColorBrush(Color.FromArgb(255,
-                (byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb));
-        }
+    private void SelectCurrentDestination()
+    {
+        NavigationViewItem? match = FindNavItem(ListNavigation.MenuItems, ViewModel.SelectedId);
+        if (match is not null && !ReferenceEquals(ListNavigation.SelectedItem, match))
+            ListNavigation.SelectedItem = match;
     }
 
-    private void SelectCurrentDestination() =>
-        ListNavigation.SelectedItem = ListNavigation.MenuItems.OfType<NavigationViewItem>()
-            .FirstOrDefault(item => Equals(item.Tag, ViewModel.SelectedId));
+    private static NavigationViewItem? FindNavItem(IList<object> items, string tag)
+    {
+        foreach (var obj in items)
+        {
+            if (obj is not NavigationViewItem nav)
+                continue;
+            if (Equals(nav.Tag, tag))
+                return nav;
+            if (nav.MenuItems.Count > 0 && FindNavItem(nav.MenuItems, tag) is { } child)
+                return child;
+        }
+        return null;
+    }
 
     private void ListNavigation_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
-        if (args.SelectedItemContainer is { Tag: string id } && id != ViewModel.SelectedId)
+        if (args.SelectedItemContainer is { Tag: string id } && id != ViewModel.SelectedId
+            && !id.StartsWith("group:", StringComparison.Ordinal))
             ViewModel.Select(id);
     }
 
@@ -190,6 +278,24 @@ public sealed partial class RemindersWorkspacePage : Page
         }
     }
 
+    private void QuickParseToggle_Click(object sender, RoutedEventArgs e) => ViewModel.ToggleQuickAddVerbatim();
+
+    private void DetailsToggleButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.IsInspectorOpen)
+            ViewModel.CloseDetails();
+        else
+            ViewModel.IsInspectorOpen = true;
+    }
+
+    private void ToggleCompleted_Click(object sender, RoutedEventArgs e) => ViewModel.ToggleShowCompleted();
+
+    private void ToggleSubtasks_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string id })
+            ViewModel.ToggleSubtasksExpanded(id);
+    }
+
     private async void CompleteReminder_Click(object sender, RoutedEventArgs args)
     {
         if (sender is CheckBox { Tag: string id, IsChecked: bool completed } checkbox && ViewModel.Find(id) is { } entry)
@@ -207,7 +313,49 @@ public sealed partial class RemindersWorkspacePage : Page
     private async void ReminderList_ItemClick(object sender, ItemClickEventArgs args)
     {
         if (ViewModel.Account.CanAct && args.ClickedItem is ReminderRow row)
-            await EditReminderAsync(row.Entry);
+            await OpenReminderDetailsAsync(row.Entry);
+    }
+
+    private async void RowDetailsButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.Account.CanAct && sender is Button { Tag: string id } && ViewModel.Find(id) is { } entry)
+            await OpenReminderDetailsAsync(entry);
+    }
+
+    private async void RowUrl_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is HyperlinkButton { Tag: string url }
+            && Uri.TryCreate(url, UriKind.Absolute, out Uri? uri)
+            && uri.Scheme is "http" or "https" or "mailto")
+        {
+            await Launcher.LaunchUriAsync(uri);
+        }
+    }
+
+    private async Task OpenReminderDetailsAsync(ReminderEntry entry)
+    {
+        bool wide = ActualWidth >= InspectorInlineMinWidth;
+        if (wide)
+        {
+            await ViewModel.OpenDetailsAsync(entry, openPane: true);
+            UpdateInspectorLayout();
+            return;
+        }
+
+        await ShowDetailsDialogAsync(entry);
+    }
+
+    private async void ReminderList_DragItemsCompleted(ListViewBase sender, DragItemsCompletedEventArgs args)
+    {
+        if (!ViewModel.CanReorderCurrentList || args.Items.FirstOrDefault() is not ReminderRow moved)
+            return;
+
+        int newIndex = ViewModel.Rows.IndexOf(moved);
+        if (newIndex < 0)
+            return;
+
+        string? beforeId = newIndex + 1 < ViewModel.Rows.Count ? ViewModel.Rows[newIndex + 1].Id : null;
+        await ViewModel.ReorderInManualListAsync(moved.Id, beforeId);
     }
 
     private void ReminderList_ContextRequested(UIElement sender, ContextRequestedEventArgs args)
@@ -216,7 +364,7 @@ public sealed partial class RemindersWorkspacePage : Page
             return;
 
         for (DependencyObject? element = args.OriginalSource as DependencyObject;
-             element is not null && element != ReminderList;
+             element is not null && element != sender;
              element = VisualTreeHelper.GetParent(element))
         {
             if (element is not FrameworkElement { DataContext: ReminderRow row } anchor)
@@ -224,19 +372,43 @@ public sealed partial class RemindersWorkspacePage : Page
 
             ReminderEntry entry = row.Entry;
             var menu = new MenuFlyout();
-            AddAction(menu, "Details", async () => await EditReminderAsync(entry));
+            AddAction(menu, "Details", () => OpenReminderDetailsAsync(entry));
             AddAction(menu, entry.IsCompleted ? "Reopen" : "Complete",
                 async () => { await ViewModel.UpdateAsync(entry with { IsCompleted = !entry.IsCompleted }); });
             AddAction(menu, entry.IsFlagged ? "Unflag" : "Flag",
                 async () => { await ViewModel.UpdateAsync(entry with { IsFlagged = !entry.IsFlagged }); });
+
             menu.Items.Add(new MenuFlyoutSeparator());
-            AddAction(menu, "DeleteReminder", async () =>
+            if (entry.ParentId is null)
             {
-                string message = ViewModel.IsPreview ? entry.Title
-                    : string.Format(CultureInfo.CurrentCulture, ViewModel.Text("CloudDeleteReminderMessage"), entry.Title);
-                if (await ConfirmDeleteAsync("DeleteReminder", message))
-                    await ViewModel.DeleteAsync(entry);
-            });
+                AddAction(menu, "AddSubtask", () => AddSubtaskDialogAsync(entry));
+                if (ViewModel.CanIndent(entry))
+                    AddAction(menu, "IndentSubtask", async () => { await ViewModel.IndentSubtaskAsync(entry); });
+            }
+            else
+            {
+                AddAction(menu, "OutdentSubtask", async () => { await ViewModel.OutdentSubtaskAsync(entry); });
+            }
+
+            var secs = ViewModel.CurrentSections;
+            if (secs.Count > 0 && ViewModel.ActiveList?.Id == entry.ListId)
+            {
+                var moveSub = new MenuFlyoutSubItem { Text = ViewModel.Text("MoveToSection") };
+                var noneItem = new MenuFlyoutItem { Text = ViewModel.Text("SectionNone") };
+                noneItem.Click += async (_, _) => await ViewModel.MoveToSectionAsync(entry, null);
+                moveSub.Items.Add(noneItem);
+                foreach (var sec in secs)
+                {
+                    string secId = sec.Id;
+                    var secItem = new MenuFlyoutItem { Text = sec.Title };
+                    secItem.Click += async (_, _) => await ViewModel.MoveToSectionAsync(entry, secId);
+                    moveSub.Items.Add(secItem);
+                }
+                menu.Items.Add(moveSub);
+            }
+
+            menu.Items.Add(new MenuFlyoutSeparator());
+            AddAction(menu, "DeleteReminder", () => ConfirmAndDeleteReminderAsync(entry));
 
             if (args.TryGetPosition(anchor, out var position))
                 menu.ShowAt(anchor, new FlyoutShowOptions { Position = position });
@@ -253,5 +425,48 @@ public sealed partial class RemindersWorkspacePage : Page
         AutomationProperties.SetAutomationId(item, key);
         item.Click += async (_, _) => await action();
         menu.Items.Add(item);
+    }
+
+    private async void RefusedRetry_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.RefusedChanges.FirstOrDefault() is { } first)
+            await ViewModel.ResendRefusedChangeAsync(first.Id);
+    }
+
+    private async void RefusedDiscard_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.RefusedChanges.FirstOrDefault() is { } first)
+            await ViewModel.DiscardRefusedChangeAsync(first.Id);
+    }
+
+    private void TransientNotice_Closed(InfoBar sender, InfoBarClosedEventArgs args) => ViewModel.DismissTransientNotice();
+
+    private void FocusQuickAdd_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        if (ViewModel.CanQuickAdd)
+        {
+            QuickTitle.Focus(FocusState.Programmatic);
+            args.Handled = true;
+        }
+    }
+
+    private void FocusSearch_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        if (ViewModel.IsReady)
+        {
+            if (!ListNavigation.IsPaneOpen)
+                ListNavigation.IsPaneOpen = true;
+            SearchBox.Focus(FocusState.Programmatic);
+            args.Handled = true;
+        }
+    }
+
+    private void Escape_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        if (ViewModel.IsInspectorOpen)
+        {
+            ViewModel.CloseDetails();
+            args.Handled = true;
+        }
     }
 }

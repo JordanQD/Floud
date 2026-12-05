@@ -1,0 +1,302 @@
+<UserControl
+    x:Class="Floud.Reminders.Controls.ReminderDetailPaneControl"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <Style x:Key="DetailPropertyLabelStyle" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Margin" Value="0,0,0,6" />
+        </Style>
+        <Style x:Key="DetailSectionBorderStyle" TargetType="Border">
+            <Setter Property="Padding" Value="0,10" />
+            <Setter Property="BorderBrush" Value="{ThemeResource DividerStrokeColorDefaultBrush}" />
+            <Setter Property="BorderThickness" Value="0,0,0,1" />
+        </Style>
+    </UserControl.Resources>
+
+    <Border
+        x:Name="OuterCard"
+        HorizontalAlignment="Stretch"
+        VerticalAlignment="Stretch"
+        Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
+        BackgroundSizing="InnerBorderEdge"
+        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+        BorderThickness="1"
+        CornerRadius="8">
+        <Grid RowDefinitions="Auto,*,Auto">
+            <!-- Header (modeled after OmniDown TaskDetailsPaneControl) -->
+            <Border
+                x:Name="HeaderBorder"
+                Grid.Row="0"
+                Padding="16,12,10,10"
+                BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                BorderThickness="0,0,0,1">
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                    <TextBlock
+                        x:Name="HeaderTitleText"
+                        VerticalAlignment="Center"
+                        FontSize="15"
+                        FontWeight="SemiBold" />
+                    <ProgressRing
+                        x:Name="BusyRing"
+                        Grid.Column="1"
+                        Width="16"
+                        Height="16"
+                        VerticalAlignment="Center"
+                        Visibility="Collapsed" />
+                    <Button
+                        x:Name="ClosePaneButton"
+                        Grid.Column="2"
+                        Width="30"
+                        Height="30"
+                        Padding="0"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        AutomationProperties.AutomationId="CloseDetailsPane"
+                        Click="ClosePaneButton_Click">
+                        <FontIcon FontSize="12" Glyph="&#xE711;" />
+                    </Button>
+                </Grid>
+            </Border>
+
+            <!-- Empty hint when open with no selection -->
+            <StackPanel
+                x:Name="EmptySelectionPanel"
+                Grid.Row="1"
+                Margin="24"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Spacing="8"
+                Visibility="Collapsed">
+                <FontIcon
+                    FontSize="24"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Glyph="&#xE946;" />
+                <TextBlock
+                    x:Name="EmptyHintText"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    TextAlignment="Center"
+                    TextWrapping="Wrap" />
+            </StackPanel>
+
+            <!-- Scrollable property sections -->
+            <ScrollViewer
+                x:Name="EditorScroll"
+                Grid.Row="1"
+                Padding="16,4,16,16"
+                HorizontalScrollBarVisibility="Disabled"
+                VerticalScrollBarVisibility="Auto">
+                <StackPanel Spacing="0">
+                    <!-- Title & Notes -->
+                    <Border Style="{StaticResource DetailSectionBorderStyle}">
+                        <StackPanel Spacing="10">
+                            <TextBox
+                                x:Name="TitleInput"
+                                AutomationProperties.AutomationId="DetailTitle"
+                                TextChanged="TitleInput_TextChanged" />
+                            <TextBox
+                                x:Name="NotesInput"
+                                AutomationProperties.AutomationId="DetailNotes"
+                                AcceptsReturn="True"
+                                TextWrapping="Wrap"
+                                MinHeight="64"
+                                MaxHeight="140" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Date, Time & Early Alert -->
+                    <Border Style="{StaticResource DetailSectionBorderStyle}">
+                        <StackPanel Spacing="8">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                <CalendarDatePicker
+                                    x:Name="DatePicker"
+                                    HorizontalAlignment="Stretch"
+                                    AutomationProperties.AutomationId="DetailDate"
+                                    DateChanged="DatePicker_DateChanged" />
+                                <Button
+                                    x:Name="ClearDateButton"
+                                    Grid.Column="1"
+                                    VerticalAlignment="Bottom"
+                                    Height="32"
+                                    Width="32"
+                                    Padding="0"
+                                    Click="ClearDateButton_Click">
+                                    <FontIcon FontSize="12" Glyph="&#xE711;" />
+                                </Button>
+                            </Grid>
+                            <CheckBox
+                                x:Name="AllDayCheck"
+                                AutomationProperties.AutomationId="DetailAllDay"
+                                Click="AllDayCheck_Click" />
+                            <TimePicker
+                                x:Name="DueTimePicker"
+                                HorizontalAlignment="Stretch"
+                                AutomationProperties.AutomationId="DetailTime" />
+                            <ComboBox
+                                x:Name="EarlyAlertCombo"
+                                HorizontalAlignment="Stretch"
+                                AutomationProperties.AutomationId="DetailEarlyAlert" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Repeat Rule -->
+                    <Border Style="{StaticResource DetailSectionBorderStyle}">
+                        <StackPanel Spacing="8">
+                            <ComboBox
+                                x:Name="RepeatPresetCombo"
+                                HorizontalAlignment="Stretch"
+                                AutomationProperties.AutomationId="DetailRepeat"
+                                SelectionChanged="RepeatPresetCombo_SelectionChanged" />
+
+                            <StackPanel x:Name="CustomRepeatPanel" Spacing="8" Visibility="Collapsed">
+                                <Grid ColumnDefinitions="*,110" ColumnSpacing="8">
+                                    <ComboBox
+                                        x:Name="CustomFrequencyCombo"
+                                        HorizontalAlignment="Stretch"
+                                        SelectionChanged="CustomFrequencyCombo_SelectionChanged" />
+                                    <NumberBox
+                                        x:Name="CustomIntervalBox"
+                                        Grid.Column="1"
+                                        Minimum="1"
+                                        Maximum="1000"
+                                        SpinButtonPlacementMode="Inline" />
+                                </Grid>
+                                <StackPanel x:Name="WeekdaysPanel" Spacing="4" Visibility="Collapsed">
+                                    <TextBlock x:Name="WeekdaysLabel" Style="{StaticResource DetailPropertyLabelStyle}" />
+                                    <Grid x:Name="WeekdaysGrid" ColumnSpacing="4" />
+                                </StackPanel>
+                            </StackPanel>
+
+                            <Grid x:Name="EndRepeatRow" ColumnDefinitions="*,Auto" ColumnSpacing="6" Visibility="Collapsed">
+                                <CalendarDatePicker
+                                    x:Name="EndRepeatDatePicker"
+                                    HorizontalAlignment="Stretch"
+                                    AutomationProperties.AutomationId="DetailRepeatEnd" />
+                                <Button
+                                    x:Name="ClearEndRepeatButton"
+                                    Grid.Column="1"
+                                    VerticalAlignment="Bottom"
+                                    Height="32"
+                                    Width="32"
+                                    Padding="0"
+                                    Click="ClearEndRepeatButton_Click">
+                                    <FontIcon FontSize="12" Glyph="&#xE711;" />
+                                </Button>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Organization: List, Section, Priority, Flag -->
+                    <Border Style="{StaticResource DetailSectionBorderStyle}">
+                        <StackPanel Spacing="8">
+                            <ComboBox
+                                x:Name="ListCombo"
+                                HorizontalAlignment="Stretch"
+                                AutomationProperties.AutomationId="DetailList"
+                                SelectionChanged="ListCombo_SelectionChanged" />
+                            <ComboBox
+                                x:Name="SectionCombo"
+                                HorizontalAlignment="Stretch"
+                                AutomationProperties.AutomationId="DetailSection"
+                                Visibility="Collapsed" />
+                            <ComboBox
+                                x:Name="PriorityCombo"
+                                HorizontalAlignment="Stretch"
+                                AutomationProperties.AutomationId="DetailPriority" />
+                            <CheckBox
+                                x:Name="FlagCheck"
+                                AutomationProperties.AutomationId="DetailFlag" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Tags -->
+                    <Border Style="{StaticResource DetailSectionBorderStyle}">
+                        <StackPanel Spacing="8">
+                            <TextBlock x:Name="TagsLabel" Style="{StaticResource DetailPropertyLabelStyle}" Margin="0" />
+                            <StackPanel x:Name="TagChipsPanel" Orientation="Horizontal" Spacing="6" />
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                <AutoSuggestBox
+                                    x:Name="NewTagBox"
+                                    AutomationProperties.AutomationId="DetailNewTag"
+                                    TextChanged="NewTagBox_TextChanged"
+                                    QuerySubmitted="NewTagBox_QuerySubmitted" />
+                                <Button
+                                    x:Name="AddTagButton"
+                                    Grid.Column="1"
+                                    AutomationProperties.AutomationId="DetailAddTag"
+                                    Click="AddTagButton_Click" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- URL -->
+                    <Border Style="{StaticResource DetailSectionBorderStyle}">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                            <TextBox
+                                x:Name="UrlInput"
+                                AutomationProperties.AutomationId="DetailUrl" />
+                            <Button
+                                x:Name="OpenUrlButton"
+                                Grid.Column="1"
+                                VerticalAlignment="Bottom"
+                                Height="32"
+                                Width="32"
+                                Padding="0"
+                                Click="OpenUrlButton_Click">
+                                <FontIcon FontSize="13" Glyph="&#xE8A7;" />
+                            </Button>
+                        </Grid>
+                    </Border>
+
+                    <!-- Image Attachments -->
+                    <Border x:Name="AttachmentsSection" Style="{StaticResource DetailSectionBorderStyle}" Visibility="Collapsed">
+                        <StackPanel Spacing="8">
+                            <TextBlock x:Name="AttachmentsLabel" Style="{StaticResource DetailPropertyLabelStyle}" Margin="0" />
+                            <StackPanel x:Name="AttachmentsPanel" Orientation="Horizontal" Spacing="8" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Read-only triggers & metadata -->
+                    <Border x:Name="MoreInfoSection" Padding="0,10,0,4" Visibility="Collapsed">
+                        <StackPanel Spacing="6">
+                            <TextBlock x:Name="MoreInfoLabel" Style="{StaticResource DetailPropertyLabelStyle}" Margin="0" />
+                            <StackPanel x:Name="MoreInfoChipsPanel" Spacing="6" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- Footer actions -->
+            <Border
+                x:Name="FooterBorder"
+                Grid.Row="2"
+                Padding="16,10"
+                BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                BorderThickness="0,1,0,0">
+                <StackPanel Spacing="8">
+                    <InfoBar
+                        x:Name="ErrorInfoBar"
+                        Severity="Error"
+                        IsClosable="False"
+                        IsOpen="False" />
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                        <Button
+                            x:Name="DeleteButton"
+                            AutomationProperties.AutomationId="DetailDelete"
+                            Click="DeleteButton_Click">
+                            <FontIcon FontSize="14" Glyph="&#xE74D;" />
+                        </Button>
+                        <Button
+                            x:Name="SaveButton"
+                            Grid.Column="2"
+                            Style="{StaticResource AccentButtonStyle}"
+                            AutomationProperties.AutomationId="DetailSave"
+                            Click="SaveButton_Click" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Border>
+</UserControl>
