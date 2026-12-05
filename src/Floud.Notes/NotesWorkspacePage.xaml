@@ -21,6 +21,7 @@
         </Style>
         <DataTemplate x:Key="MixedBodyEditorTemplate">
             <editor:RichEditor AllowTables="False" AllowImages="False" AllowRichPaste="False"
+                DefaultFontSize="11"
                 CaretBrush="{ThemeResource TextFillColorPrimaryBrush}"
                 DefaultForeground="{ThemeResource TextFillColorPrimaryBrush}" />
         </DataTemplate>
@@ -352,7 +353,8 @@
                             AutomationProperties.AutomationId="RichReaderBody"
                             Document="{x:Bind ViewModel.ReaderDocument, Mode=OneWay}"
                             IsReadOnly="{x:Bind ViewModel.IsBodyReadOnly, Mode=OneWay}" AllowRichPaste="False"
-                            AllowTables="False" AllowImages="False" LostFocus="BodyEditor_LostFocus" KeyDown="BodyEditor_KeyDown"
+                            AllowTables="False" AllowImages="False" DefaultFontSize="11"
+                            LostFocus="BodyEditor_LostFocus" KeyDown="BodyEditor_KeyDown"
                             CaretBrush="{ThemeResource TextFillColorPrimaryBrush}"
                             DefaultForeground="{ThemeResource TextFillColorPrimaryBrush}"
                             Visibility="{x:Bind local:NotesWorkspacePage.Show(ViewModel.HasRichReader), Mode=OneWay}" />

@@ -334,9 +334,6 @@ public sealed partial class NotesWorkspacePage : Page
             FolderNavigation.IsPaneOpen = false;
         UpdateLayoutForWidth();
         BodyEditor.Focus(FocusState.Programmatic);
-        BodyEditor.SetHeading(1);
-        BodyEditor.SetFontSize(20);
-        SyncHeadingCaretSize(BodyEditor);
         UpdateFormatButtons();
     }
 

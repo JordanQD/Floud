@@ -17,7 +17,7 @@ Floud 基于 WinUI 3 和 Fluent Design，为 Apple iCloud 备忘录（`Floud.Not
 
 | 仓库 | 当前状态 / 基准版本 | 职责 |
 | --- | --- | --- |
-| [Floud](https://github.com/JordanQD/Floud) (`Floud.App`) | `v0.1.0-alpha`（阶段 4.1 进行中），引用 `Skykeep.Windows.SDK 0.1.46-write.5`、`WinUIRichEditor 1.3.0` | WinUI 3 双应用外壳、`Floud.Core`、`Floud.UI`、编辑器与工作区 |
+| [Floud](https://github.com/JordanQD/Floud) (`Floud.App`) | `v0.1.0-alpha`（阶段 4.2 进行中），引用 `Skykeep.Windows.SDK 0.1.46-write.6`、`WinUIRichEditor 1.4.1` | WinUI 3 双应用外壳、`Floud.Core`、`Floud.UI`、编辑器与工作区 |
 | [iCloud-Windows-SDK](https://github.com/JordanQD/iCloud-Windows-SDK) | `0.1.46-write.5`（基于 Skykeep `v0.1.46` / `29594902` + `eng/skykeep/windows_notes.rs` 扩展） | Rust 引擎构建、UniFFI C# 绑定、Windows 凭据桥接与公共 SDK |
 | [上游 Skykeep](https://github.com/YashwanthKamireddi/Skykeep)（本地参考仓） | `v0.1.50-8-gdfe6ab50` | 协议实现（`quince-icloud`）、本地库（`quince-core`）、同步队列（`quince-sync`）及桌面端功能参考 |
 
@@ -292,7 +292,7 @@ Floud 基于 WinUI 3 和 Fluent Design，为 Apple iCloud 备忘录（`Floud.Not
 
 ### 阶段 4.1 · 备忘录编辑与管理完善（`Floud.Notes`）
 
-阶段 4.1 已接入 `WinUIRichEditor 1.3.0`、基础富文本保存、已有表格原位单元格编辑、清单勾选、照片／绘图预览与录音／文件读取。[富文本控件调研](PHASE-4.1-EDITOR-RESEARCH.md)
+阶段 4.1 已接入 `WinUIRichEditor 1.4.1`、基础富文本保存、已有表格原位单元格编辑、清单勾选、照片／绘图预览与录音／文件读取。[富文本控件调研](PHASE-4.1-EDITOR-RESEARCH.md)
 
 #### 4.1.1 直接编辑、自动保存与跨设备往返验收（最高优先级）
 - [x] 新建和符合条件的现有备忘录共用可直接输入的 `WinUIRichEditor`，首行默认采用标题样式（含中文 IME 上屏字号与粗体同步），有内容后才创建，删空离开时自动删除空备忘录
@@ -301,7 +301,7 @@ Floud 基于 WinUI 3 和 Fluent Design，为 Apple iCloud 备忘录（`Floud.Not
 - [x] 混合备忘录支持原位编辑普通段落与本地自动保存，保留清单、表格和附件；详情采用两阶段渲染避免纯文本闪烁
 - [ ] 用专用备忘录验证纯富文本与混合备忘录在 Floud 与 iPhone 间的双向回读（正文、标题、列表、清单、表格、附件均保持原位且无冲突副本）
 - [ ] 接入应用运行时保存后自动调度上传，在编辑器右上角／状态区细化「正在保存 / 待上传 / 已保存 / 上传失败」提示，并保留手动同步入口（已接入 `CloudAccountViewModel` 5 秒防抖非阻塞后台上传；状态细化提示与真机验证延后处理）
-- [ ] 跟踪上游 `WinUIRichEditor 1.3.0` 首行标题空行与非空行光标垂直错位问题（`RichEditor::CaretInLayout` 空段落分支坐标参考系差异，待上游修复或后续替换／定制）
+- [x] 升级至 `WinUIRichEditor 1.4.1`（上游 Issue #92 已修复首行标题空行与非空行光标垂直错位及删空/中文 IME 丢格式问题），并同步将段落缩进步长对齐 `20 DIP`、清理旧版标题重绘 hack
 
 #### 4.1.2 富文本格式工具栏与完整编辑能力
 按 [PHASE-4.1-EDITOR-RESEARCH.md](PHASE-4.1-EDITOR-RESEARCH.md#格式工具栏方案) 的 Files 风格 `CommandBar` 方案落地：

@@ -32,6 +32,8 @@ internal sealed class ReaderFileBlock(ReaderAttachment attachment) : Block
 
 internal static class NoteReaderDocument
 {
+    internal const int IndentStepDips = 20;
+
     public static FlowDocument Create(NoteDocument note, IReadOnlyDictionary<string, ReaderAttachment> attachments,
         string unavailableAttachment, bool useNativeBlocks = false, bool isDarkTheme = false)
     {
@@ -94,6 +96,8 @@ internal static class NoteReaderDocument
 
             if (paragraph.Inlines.Count > 0 || !hasBlock)
             {
+                if (paragraph.Inlines.Count == 0 && !hasBlock && lineStyle?.Style is 0 or 1 or 2)
+                    paragraph.Inlines.Add(ToRun(string.Empty, null, lineStyle, isDarkTheme));
                 if (paragraph is ReaderParagraph row && !hasBlock
                     && !text.AsSpan(lineStart, contentEnd - lineStart).Contains('\uFFFC'))
                     row.SourceLength = contentEnd - lineStart;
@@ -216,7 +220,6 @@ internal static class NoteReaderDocument
         } : new Paragraph();
         paragraph.MarginBottom = 5;
         paragraph.HeadingLevel = format?.Style switch { 0 => 1, 1 => 2, 2 => 3, _ => 0 };
-        paragraph.LineSpacing = paragraph.HeadingLevel is >= 1 and <= 3 ? 1.2 : 0;
         paragraph.IsQuote = format?.Quote == true;
         paragraph.ListType = format?.Style switch { 100 or 101 => ListKind.Bullet, 102 => ListKind.Ordered, _ => ListKind.None };
         paragraph.ListMarker = format?.Style == 101 ? ListMarkerStyle.Dash : ListMarkerStyle.Default;
@@ -224,7 +227,7 @@ internal static class NoteReaderDocument
         if (paragraph.IsListItem)
             paragraph.ListLevel = depth;
         else
-            paragraph.Indent = depth * 16;
+            paragraph.Indent = depth * IndentStepDips;
         if (format?.Style == 103 && !useNativeBlocks)
             paragraph.Inlines.Add(new Run { Text = format.Checked == true ? "☑  " : "☐  " });
         return paragraph;

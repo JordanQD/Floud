@@ -202,7 +202,23 @@ public sealed partial class NotesWorkspaceViewModel : ObservableObject
         IsComposing = true;
         ReaderDocument = new FlowDocument
         {
-            Blocks = { new Paragraph { MarginBottom = 5, LineSpacing = 1.2 } },
+            Blocks =
+            {
+                new Paragraph
+                {
+                    HeadingLevel = 1,
+                    MarginBottom = 5,
+                    Inlines =
+                    {
+                        new Run
+                        {
+                            Text = string.Empty,
+                            FontSize = 20,
+                            FontWeight = new Windows.UI.Text.FontWeight { Weight = 700 },
+                        },
+                    },
+                },
+            },
         };
         CanEditBody = true;
         return true;

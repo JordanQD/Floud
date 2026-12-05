@@ -21,7 +21,7 @@ public sealed partial class NotesWorkspacePage
     private readonly Dictionary<TextBox, Func<Task<bool>>> tableEdits = [];
     private readonly SemaphoreSlim tableFlush = new(1);
     private bool isFormatDialogOpen;
-    private bool syncingHeadingRuns;
+    private bool clearingLinkColor;
     private RichEditor FormattingEditor => mixedEditor ?? BodyEditor;
 
     private void ConfigureBodyEditor()
@@ -35,13 +35,13 @@ public sealed partial class NotesWorkspacePage
         bodySaveTimer.Tick += async (_, _) => await ViewModel.SaveBodyAsync();
         BodyEditor.TextChanged += (_, _) =>
         {
-            ScheduleHeadingSync(BodyEditor);
+            ClearStaleLinkColor(BodyEditor);
             UpdateFormatButtons();
             ScheduleBodySave();
         };
         BodyEditor.SelectionChanged += (_, _) =>
         {
-            SyncHeadingCaretSize(BodyEditor);
+            ClearStaleLinkColor(BodyEditor);
             UpdateFormatButtons();
         };
         BodyEditor.GotFocus += (_, _) => mixedEditor = null;
@@ -159,16 +159,22 @@ public sealed partial class NotesWorkspacePage
                 editor.RemoveList();
                 editor.SetHeading(1);
                 editor.SetFontSize(20);
+                if (!editor.GetCaretFormat().Bold)
+                    editor.ToggleBold();
                 break;
             case NoteFormat.StyleHeading:
                 editor.RemoveList();
                 editor.SetHeading(2);
                 editor.SetFontSize(16);
+                if (!editor.GetCaretFormat().Bold)
+                    editor.ToggleBold();
                 break;
             case NoteFormat.StyleSubheading:
                 editor.RemoveList();
                 editor.SetHeading(3);
                 editor.SetFontSize(14);
+                if (!editor.GetCaretFormat().Bold)
+                    editor.ToggleBold();
                 break;
             case NoteFormat.StyleBody:
                 editor.RemoveList();
@@ -240,114 +246,36 @@ public sealed partial class NotesWorkspacePage
                 editor.SetForeground(NoteEmphasisPalette.ToColor(5, isDark));
                 break;
             case NoteFormat.IndentIncrease:
-                editor.Indent(16);
+                editor.Indent(NoteReaderDocument.IndentStepDips);
                 break;
             case NoteFormat.IndentDecrease:
-                editor.Indent(-16);
+                editor.Indent(-NoteReaderDocument.IndentStepDips);
                 break;
             case NoteFormat.ClearFormatting:
                 editor.ClearFormatting();
                 break;
         }
-        SyncHeadingRunSizes(editor);
         UpdateFormatButtons();
         editor.Focus(FocusState.Programmatic);
     }
 
-    private void ScheduleHeadingSync(RichEditor editor)
+    private void ClearStaleLinkColor(RichEditor editor)
     {
-        if (syncingHeadingRuns || editor.IsReadOnly)
+        if (clearingLinkColor || editor.IsReadOnly || editor.HasSelection)
             return;
-
-        DispatcherQueue.TryEnqueue(() =>
+        if (editor.CurrentLinkUri() is null && editor.GetCaretFormat().Foreground == NoteEmphasisPalette.LinkColor)
         {
-            SyncHeadingRunSizes(editor);
-            SyncHeadingCaretSize(editor);
-            UpdateFormatButtons();
-        });
-    }
-
-    private void SyncHeadingCaretSize(RichEditor editor)
-    {
-        if (syncingHeadingRuns || editor.IsReadOnly)
-            return;
-
-        var caret = editor.GetCaretFormat();
-        if (caret.Heading is not (>= 1 and <= 3))
-            return;
-
-        double expectedSize = HeadingFontSize(caret.Heading);
-        bool needSize = Math.Abs(caret.FontSize - expectedSize) > 0.1;
-        bool needBold = !caret.Bold;
-        if (!needSize && !needBold)
-            return;
-
-        syncingHeadingRuns = true;
-        try
-        {
-            if (needSize)
-                editor.SetFontSize(expectedSize);
-            if (needBold)
-                editor.ToggleBold();
-        }
-        finally
-        {
-            syncingHeadingRuns = false;
-        }
-    }
-
-    private void SyncHeadingRunSizes(RichEditor editor)
-    {
-        if (syncingHeadingRuns || editor.IsReadOnly || editor.Document is not { } document)
-            return;
-
-        bool changed = false;
-        foreach (Editor.Paragraph paragraph in document.Blocks.OfType<Editor.Paragraph>())
-        {
-            double expectedSize = HeadingFontSize(paragraph.HeadingLevel);
-            bool isHeading = paragraph.HeadingLevel is >= 1 and <= 3;
-            double expectedSpacing = isHeading ? 1.2 : 0;
-            if (Math.Abs(paragraph.LineSpacing - expectedSpacing) > 0.01)
+            clearingLinkColor = true;
+            try
             {
-                paragraph.LineSpacing = expectedSpacing;
-                changed = true;
+                editor.SetForeground(null);
             }
-            foreach (Editor.Run run in paragraph.Inlines.OfType<Editor.Run>())
+            finally
             {
-                if (Math.Abs(run.FontSize - expectedSize) > 0.1)
-                {
-                    run.FontSize = expectedSize;
-                    changed = true;
-                }
-                if (isHeading && run.FontWeight.Weight != 700)
-                {
-                    run.FontWeight = new Windows.UI.Text.FontWeight { Weight = 700 };
-                    changed = true;
-                }
+                clearingLinkColor = false;
             }
         }
-
-        if (!changed)
-            return;
-
-        syncingHeadingRuns = true;
-        try
-        {
-            editor.NotifyDocumentChanged();
-        }
-        finally
-        {
-            syncingHeadingRuns = false;
-        }
     }
-
-    private static double HeadingFontSize(int headingLevel) => headingLevel switch
-    {
-        1 => 20,
-        2 => 16,
-        3 => 14,
-        _ => 11,
-    };
 
     private async Task EditHyperlinkDialogAsync(RichEditor editor)
     {
@@ -467,7 +395,7 @@ public sealed partial class NotesWorkspacePage
         var editor = (RichEditor)((DataTemplate)Resources["MixedBodyEditorTemplate"]).LoadContent();
         editor.Document = document;
         editor.Height = 42;
-        // WinUIRichEditor 1.3 draws text 10 DIPs inside its surface.
+        // WinUIRichEditor draws text 10 DIPs inside its surface.
         editor.Margin = new Thickness(-10, 0, 0, 0);
         AutomationProperties.SetAutomationId(editor, "MixedBodyEditor");
         AutomationProperties.SetName(editor, ViewModel.Text("MixedBodyEditorName"));
@@ -477,7 +405,7 @@ public sealed partial class NotesWorkspacePage
             scroll.VerticalScrollBarVisibility = ScrollBarVisibility.Disabled;
             canvas.SizeChanged += (_, args) =>
             {
-                // WinUIRichEditor 1.3 appends 40 DIPs to a stand-alone document. Here the outer note owns spacing.
+                // WinUIRichEditor appends 40 DIPs to a stand-alone document. Here the outer note owns spacing.
                 const double documentEndPadding = 40;
                 double height = Math.Max(24, Math.Ceiling(args.NewSize.Height - documentEndPadding
                     + canvas.Margin.Top + canvas.Margin.Bottom));
@@ -498,7 +426,7 @@ public sealed partial class NotesWorkspacePage
         {
             if (ReferenceEquals(mixedEditor, editor))
             {
-                SyncHeadingCaretSize(editor);
+                ClearStaleLinkColor(editor);
                 UpdateFormatButtons();
             }
         };
@@ -514,7 +442,7 @@ public sealed partial class NotesWorkspacePage
 
         void SectionChanged()
         {
-            ScheduleHeadingSync(editor);
+            ClearStaleLinkColor(editor);
             section.IsDirty = true;
             ViewModel.Account.DeferAutoSync();
             if (ReferenceEquals(mixedEditor, editor))

@@ -161,14 +161,15 @@ internal static class NoteFormattedDraft
 
     private static (uint? Style, uint Indent, bool Quote)? ParagraphSettings(Paragraph paragraph)
     {
+        if (paragraph.Indent < 0 || double.IsNaN(paragraph.Indent) || double.IsInfinity(paragraph.Indent))
+            return null;
+
+        int indentSteps = (int)Math.Round(paragraph.Indent / NoteReaderDocument.IndentStepDips);
         if (paragraph.IsListItem)
         {
-            if (paragraph.HeadingLevel != 0 || paragraph.ListLevel < 0
-                || paragraph.Indent < 0 || paragraph.Indent % 16 != 0)
+            if (paragraph.HeadingLevel != 0 || paragraph.ListLevel < 0)
                 return null;
-            int depth = paragraph.ListLevel + (int)(paragraph.Indent / 16);
-            if (depth is < 0 or > 8)
-                return null;
+            int depth = Math.Clamp(paragraph.ListLevel + indentSteps, 0, 8);
             uint? style = (paragraph.ListType, paragraph.ListMarker) switch
             {
                 (ListKind.Bullet, ListMarkerStyle.Default or ListMarkerStyle.Disc) => 100u,
@@ -179,10 +180,10 @@ internal static class NoteFormattedDraft
             return style is null ? null : (style, (uint)depth, paragraph.IsQuote);
         }
 
-        if (paragraph.Indent is < 0 or > 128 || paragraph.Indent % 16 != 0)
-            return null;
+        if (indentSteps > 8)
+            indentSteps = 8;
 
         uint? heading = paragraph.HeadingLevel == 0 ? null : (uint)(paragraph.HeadingLevel - 1);
-        return (heading, (uint)(paragraph.Indent / 16), paragraph.IsQuote);
+        return (heading, (uint)indentSteps, paragraph.IsQuote);
     }
 }
