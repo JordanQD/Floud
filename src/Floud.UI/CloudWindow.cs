@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using Floud.Core;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using Skykeep.Sdk;
 using Windows.Graphics;
 
 namespace Floud.UI;
@@ -56,6 +57,12 @@ public static class CloudWindow
         CloudSettings.RestoreAppearance(workspace);
         ShowOnboarding();
         window.Activated += RestoreOnActivation;
+        window.Activated += (_, args) => UpdatePresence(window, account, args.WindowActivationState != WindowActivationState.Deactivated);
+        window.AppWindow.Changed += (_, args) =>
+        {
+            if (args.DidPresenterChange || args.DidVisibilityChange)
+                UpdatePresence(window, account, null);
+        };
         window.Closed += (_, _) => onboarding?.Dispose();
         OwnSession(window, account, beforeClose);
         account.PropertyChanged += async (_, args) =>
@@ -135,6 +142,17 @@ public static class CloudWindow
             width, height));
     }
 
+    private static void UpdatePresence(Window window, CloudAccountViewModel account, bool? isFocused)
+    {
+        bool minimized = window.AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized };
+        if (minimized || !window.AppWindow.IsVisible)
+        {
+            account.UpdateWindowPresence(PushWindowPresence.Hidden);
+            return;
+        }
+        account.UpdateWindowPresence(isFocused == true ? PushWindowPresence.Focused : PushWindowPresence.Open);
+    }
+
     private static void OwnSession(Window window, CloudAccountViewModel account, Func<Task<bool>>? beforeClose)
     {
         bool closing = false;
@@ -157,6 +175,9 @@ public static class CloudWindow
 
             try
             {
+                // Bounded 4-second flush of any queued local edits before closing; offline or slow networks
+                // exit safely with changes preserved in the durable local outbox.
+                await account.FlushBeforeCloseAsync(TimeSpan.FromSeconds(4));
                 await account.DisposeAsync();
             }
             finally

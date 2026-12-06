@@ -105,6 +105,7 @@ public sealed partial class NotesWorkspaceViewModel
             }
             ResetBodyEdit();
         }
+        Account.NotifyEditingSettled();
         return true;
     }
 

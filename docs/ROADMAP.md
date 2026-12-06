@@ -17,8 +17,8 @@ Floud 基于 WinUI 3 和 Fluent Design，为 Apple iCloud 备忘录（`Floud.Not
 
 | 仓库 | 当前状态 / 基准版本 | 职责 |
 | --- | --- | --- |
-| [Floud](https://github.com/JordanQD/Floud) (`Floud.App`) | `v0.1.0-alpha`（阶段 4.2 进行中），引用 `Skykeep.Windows.SDK 0.1.46-write.6`、`WinUIRichEditor 1.4.1` | WinUI 3 双应用外壳、`Floud.Core`、`Floud.UI`、编辑器与工作区 |
-| [iCloud-Windows-SDK](https://github.com/JordanQD/iCloud-Windows-SDK) | `0.1.46-write.5`（基于 Skykeep `v0.1.46` / `29594902` + `eng/skykeep/windows_notes.rs` 扩展） | Rust 引擎构建、UniFFI C# 绑定、Windows 凭据桥接与公共 SDK |
+| [Floud](https://github.com/JordanQD/Floud) (`Floud.App`) | `v0.1.0-alpha`（阶段 4.3 实时同步已合入），引用 `Skykeep.Windows.SDK 0.1.46-write.8`、`WinUIRichEditor 1.4.1` | WinUI 3 双应用外壳、`Floud.Core`、`Floud.UI`、编辑器与工作区 |
+| [iCloud-Windows-SDK](https://github.com/JordanQD/iCloud-Windows-SDK) | `0.1.46-write.8`（基于 Skykeep `v0.1.46` / `29594902` + `windows_notes.rs` / `windows_reminders.rs` / `windows_sync.rs` 扩展） | Rust 引擎构建、UniFFI C# 绑定、Windows 凭据桥接与公共 SDK |
 | [上游 Skykeep](https://github.com/YashwanthKamireddi/Skykeep)（本地参考仓） | `v0.1.50-8-gdfe6ab50` | 协议实现（`quince-icloud`）、本地库（`quince-core`）、同步队列（`quince-sync`）及桌面端功能参考 |
 
 ---
@@ -262,18 +262,19 @@ Floud 基于 WinUI 3 和 Fluent Design，为 Apple iCloud 备忘录（`Floud.Not
 
 #### 4.0.1 上游基线升级、同步引擎与并发基础设施
 - [ ] **升级上游基线至 Skykeep `v0.1.50+`**：合入三方合并修复、表格原始负载存储、`note_first_pictures` 缩略图索引、提醒事项排序／撤销／清理／夏令时修复、锁定账户识别
-- [ ] **网络与本地读写解耦**：参考 Skykeep `refresh.rs`「网络请求绝不持有 SQLite 锁」原则，避免同步／下载附件期间阻塞本机 SQLite 列表读取与详情秒开
-- [ ] **封装完整 `Outbox` 队列接口**：
-  - 暴露 `outbox_pending(service)`（按 Notes / Reminders 查询待上传条目详情）
+- [x] **网络与本地读写解耦**：拆分生命周期锁与 Notes/Reminders 同步锁，本机 SQLite 列表读取与详情秒开不再被网络同步阻塞（`0.1.46-write.7`）
+- [x] **封装完整 `Outbox` 队列接口**：
+  - 暴露 `outbox_pending_count(service)` / `outbox_pending_items(service)`（按 Notes / Reminders 查询待上传条目详情）
   - 暴露 `outbox_refused`、`outbox_resend`、`outbox_discard`（冲突／拒绝条目可视化重发或放弃）
-  - 区分独立「仅排空上传（`drain_outbox`）」与「仅拉取增量（`pull_only`）」，确保拉取时自动 `replay` 叠加未上传修改
-- [ ] **导出实时下行推送与降级轮询**：
-  - 封装 `quince_icloud::courier` Web Push 长连接与事件回调（订阅 `com.apple.notes` / `com.apple.reminders`，250ms 合并防抖，11h 续订 / 23h 换令牌，断线指数退避）
-  - 封装轻量 `changes/database` token 探测接口，供 Web Push 不可用、窗口重新获焦或断网恢复时低开销探测增量变更
-- [ ] **补齐 `AccountService` 会话与账户信息**：暴露 `ensure_session`（会话保活）、`apple_id` / `account_info`（姓名、邮箱、条款／修复状态）与 `forget_account`（本地数据清理）
+  - 区分独立「仅排空上传（`drain_outbox`）」、「仅拉取增量（`pull_only`）」与「手动全量对账（`notes_reconcile`）」，确保拉取时自动 `replay` 叠加未上传修改
+- [x] **导出实时下行推送与降级轮询**：
+  - 封装 `quince_icloud::courier` Web Push 长连接与事件回调（订阅 `com.apple.notes` / `com.apple.reminders`，支持中国区 `REGIONAL_REGISTRY` 识别、250ms 合并防抖、11h 续订 / 23h 换令牌、断线指数退避）
+  - 内置轻量 `changes/database` token 降级轮询（推送断开时按窗口焦点/最小化动态调整间隔 5s / 15s / 60s）
+- [x] **补齐 `AccountService` 会话与账户信息**：暴露 `ensure_session`（会话保活）、`account_info`（姓名、Apple ID、中国区标识、条款／修复状态）与 `forget_account`（本地数据清理）
 
 #### 4.0.2 备忘录 SDK 补齐与真实账户缺陷修复
-- [ ] **修复锁定备忘录在列表中缺失（实测高优先级）**：上游 `crates/quince-icloud/src/notes.rs` 同步遍历记录时仅匹配 `recordType == "Note"`，忽略了 CloudKit 的 `"PasswordProtectedNote"` 记录，导致真实账户的锁定备忘录不进入本地 SQLite 列表；需补充解析 `PasswordProtectedNote` 并在真实锁定笔记上验收 `note_password_hint` 与 `note_open_locked`
+- [x] **修复锁定备忘录在列表中缺失与删除残留（`0.1.46-write.7` / `0.1.46-write.8`）**：补充同步 `PasswordProtectedNote` 记录，修复 `MarkedForDeletion`、布尔 `Deleted`、`PasswordProtectedNote_UserSpecific` 引用及前缀 Tombstone 删除同步，并支持手动同步全量对账清理历史残留
+- [ ] **修复自定义密码锁定备忘录解密（上游 `notes_locked.rs` 未实测缺陷）**：上游 Skykeep 至 `v0.1.60` 仍未在真实账户实测锁定备忘录解密。`0.1.46-write.8` 实测诊断已确认 Apple `PasswordProtectedNote` 记录确实包含全部字段（`CryptoInitializationVector`、`CryptoIterationCount`、`CryptoSalt`、`CryptoTag`、`CryptoWrappedKey`、`PasswordHint`、`TextDataEncrypted`、`TitleEncrypted`），但 `notes_locked.rs::number_of` 按原始 JSON `i64` 解析 `CryptoIterationCount` 失败（报 `missing CryptoIterationCount`），后续需排查 `CryptoIterationCount` 的实际 CloudKit JSON 字段编码类型以及 IV 长度（12 vs 16 字节）并验证真实解密往返
 - [ ] **导出 `note_first_pictures()` 与附件尺寸**：一次 SQL 返回各备忘录首张图片／绘图／PDF 预览图附件 ID（替代当前应用层逐条 `GetNoteAsync` 懒加载，大幅降低列表渲染开销），并在 `NAttachment` 补齐 `width` / `height`
 - [ ] **补齐 `created_at` 字段**：在 `NItem` / `NDoc` 暴露创建时间，支持按创建时间排序与日期分组
 - [ ] **优化 `note_add_file`**：参照 Skykeep `lay_attached()` 立即本地更新正文与 `runs`，避免阻塞等待整库 `notes_reread()`
@@ -370,10 +371,10 @@ Floud 基于 WinUI 3 和 Fluent Design，为 Apple iCloud 备忘录（`Floud.Not
 
 涉及 `iCloud-Windows-SDK`、`Floud.Core`、`Floud.UI` 与双应用：
 
-- [ ] 接入保存后自动调度上传与失败指数退避重试，区分「本地已保存 / 正在同步 / 待上传 / 上传失败」状态
-- [ ] 接入 Apple CloudKit Web Push（`courier`）与轻量变更令牌轮询 fallback，实现 iPhone 修改秒级同步到桌面
-- [ ] 在 `Floud.UI` 提供统一的「未发送／被拒绝更改」横幅与管理界面（列出记录摘要、失败原因，支持逐条「重试」与二次确认后「放弃」）
-- [ ] 完善账户设置页：显示当前 Apple ID／账户信息、高级数据保护状态、退出登录前检查未发送变更数量，并提供「保留本地数据 / 清除本机数据」选项
+- [x] 接入保存后 3 秒防抖自动调度上传（`DrainOutboxAsync`）与失败指数退避重试 + 断网恢复监听（`NetworkInformation.NetworkStatusChanged`）+ 关窗前 4 秒限时排空，区分「本地已保存 / 正在同步 / 待上传 / 上传失败」状态
+- [x] 接入 Apple CloudKit Web Push（`courier`）与轻量变更令牌轮询 fallback（按窗口聚焦/失焦/最小化自动降频），实现 iPhone 修改秒级静默刷新到桌面
+- [x] 在 `Floud.UI` 提供统一的「未发送／被拒绝更改」横幅与管理界面（`SyncChangesDialog`，列出记录摘要、失败原因，支持逐条「重试」与二次确认后「放弃」）
+- [x] 完善账户设置页：显示当前 Apple ID／姓名、中国区标识、实时推送状态、高级数据保护状态、退出登录前检查未发送变更数量，并提供「保留本地数据 / 清除本机数据」选项
 - [ ] 验证离线自动保存、断网恢复自动续传、进程异常退出恢复队列、以及多设备并发编辑三方合并（正文、清单、表格、附件、重复提醒均不丢数据、不覆盖正在输入的草稿）
 - [ ] 大资料库与混合笔记性能优化：正文优先渲染、图片／附件按需懒加载与本地缓存管理、相邻笔记预读（`ahead`）、列表虚拟化验证
 

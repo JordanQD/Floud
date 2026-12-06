@@ -38,6 +38,7 @@ public sealed partial class NotesWorkspaceViewModel : ObservableObject
             Account.PropertyChanged += Account_PropertyChanged;
             Account.LibraryRefreshed += Account_LibraryRefreshed;
             Account.BackgroundSyncCompleted += Account_BackgroundSyncCompleted;
+            Account.RemoteChangesArrived += Account_RemoteChangesArrived;
         }
     }
 

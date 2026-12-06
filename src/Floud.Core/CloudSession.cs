@@ -6,14 +6,14 @@ public enum CloudLibrary { Notes, Reminders }
 
 public sealed class CloudSession : IAsyncDisposable
 {
-    private readonly SemaphoreSlim operations = new(1);
+    private readonly SemaphoreSlim lifecycle = new(1);
     private FileStream? owner;
-    private ICloudClient? client;
-    private bool closing;
+    private volatile ICloudClient? client;
+    private volatile bool closing;
 
     public async Task<bool> OpenAsync()
     {
-        await operations.WaitAsync().ConfigureAwait(false);
+        await lifecycle.WaitAsync().ConfigureAwait(false);
         try
         {
             ObjectDisposedException.ThrowIf(closing, this);
@@ -26,8 +26,9 @@ public sealed class CloudSession : IAsyncDisposable
 
             try
             {
-                client = FloudProfile.CreateClient();
-                await client.Account.InitializeAsync().ConfigureAwait(false);
+                var created = FloudProfile.CreateClient();
+                await created.Account.InitializeAsync().ConfigureAwait(false);
+                client = created;
                 return true;
             }
             catch
@@ -38,7 +39,7 @@ public sealed class CloudSession : IAsyncDisposable
         }
         finally
         {
-            operations.Release();
+            lifecycle.Release();
         }
     }
 
@@ -66,10 +67,12 @@ public sealed class CloudSession : IAsyncDisposable
     public Task<ReadAccess> AccessAsync() => RunAsync(c => c.Account.GetReadAccessAsync());
     public Task<ReadAccess> RequestAccessAsync() => RunAsync(c => c.Account.RequestReadAccessAsync());
     public Task<ReadAccess> FollowAccessAsync() => RunAsync(c => c.Account.FollowReadAccessAsync());
+    public Task<AccountInfo> AccountInfoAsync() => RunAsync(c => c.Account.GetAccountInfoAsync());
+    public Task<SessionHealth> EnsureSessionAsync() => RunAsync(c => c.Account.EnsureSessionAsync());
 
     public async Task DisconnectAsync()
     {
-        await operations.WaitAsync().ConfigureAwait(false);
+        await lifecycle.WaitAsync().ConfigureAwait(false);
         try
         {
             ObjectDisposedException.ThrowIf(closing, this);
@@ -77,22 +80,25 @@ public sealed class CloudSession : IAsyncDisposable
         }
         finally
         {
-            operations.Release();
+            lifecycle.Release();
         }
     }
 
-    public async Task SignOutAsync()
+    public async Task SignOutAsync(bool forgetLocalData = false)
     {
-        await operations.WaitAsync().ConfigureAwait(false);
+        await lifecycle.WaitAsync().ConfigureAwait(false);
         try
         {
             ObjectDisposedException.ThrowIf(closing, this);
-            await (client ?? throw new InvalidOperationException()).Account.SignOutAsync().ConfigureAwait(false);
+            var active = client ?? throw new InvalidOperationException();
+            if (forgetLocalData)
+                await active.Account.ForgetLocalAccountAsync().ConfigureAwait(false);
+            await active.Account.SignOutAsync().ConfigureAwait(false);
             await ReleaseAsync().ConfigureAwait(false);
         }
         finally
         {
-            operations.Release();
+            lifecycle.Release();
         }
     }
 
@@ -289,11 +295,28 @@ public sealed class CloudSession : IAsyncDisposable
     public Task<string?> ResendRefusedChangeAsync(long changeId) => RunAsync(c => c.Sync.ResendRefusedChangeAsync(changeId));
     public Task DiscardRefusedChangeAsync(long changeId) => RunAsync(c => c.Sync.DiscardRefusedChangeAsync(changeId));
 
-    public Task<uint> PendingAsync() => RunAsync(c => c.Reminders.GetUnsentChangesAsync());
+    public Task<uint> PendingAsync(CloudLibrary? library = null) => RunAsync(c => c.Sync.GetPendingCountAsync(ServiceName(library)));
+    public Task<IReadOnlyList<PendingChange>> PendingChangesAsync(CloudLibrary? library = null) =>
+        RunAsync(c => c.Sync.GetPendingChangesAsync(ServiceName(library)));
     public Task<bool> AppleReachableAsync() => RunAsync(c => c.Account.CheckAppleReachabilityAsync());
+    public Task<CloudPushWatcher> OpenPushWatcherAsync(CloudLibrary library) => RunAsync(c =>
+        c.Push.OpenWatcherAsync(new[] { library == CloudLibrary.Notes ? "com.apple.notes" : "com.apple.reminders" }));
+    public Task<SyncResult> DrainOutboxAsync(CloudLibrary library) => RunAsync(c => library == CloudLibrary.Notes
+        ? c.Sync.DrainNotesOutboxAsync()
+        : c.Sync.DrainRemindersOutboxAsync());
+    public Task<SyncResult> PullIncrementalAsync(CloudLibrary library) => RunAsync(c => library == CloudLibrary.Notes
+        ? c.Sync.PullNotesIncrementalAsync()
+        : c.Sync.PullRemindersIncrementalAsync());
     public Task<SyncResult> SyncAsync(CloudLibrary library, bool uploadPendingChanges) => RunAsync(c => library == CloudLibrary.Notes
-        ? c.Sync.SyncNotesAsync(uploadPendingChanges)
+        ? c.Sync.ReconcileNotesAsync(uploadPendingChanges)
         : c.Sync.SyncRemindersAsync(uploadPendingChanges));
+
+    private static string? ServiceName(CloudLibrary? library) => library switch
+    {
+        CloudLibrary.Notes => "notes",
+        CloudLibrary.Reminders => "reminders",
+        _ => null,
+    };
 
     private Task RunAsync(Func<ICloudClient, Task> action) => RunAsync(async c =>
     {
@@ -301,32 +324,26 @@ public sealed class CloudSession : IAsyncDisposable
         return true;
     });
 
-    private async Task<T> RunAsync<T>(Func<ICloudClient, Task<T>> action)
+    private Task<T> RunAsync<T>(Func<ICloudClient, Task<T>> action)
     {
-        await operations.WaitAsync().ConfigureAwait(false);
-        try
-        {
-            ObjectDisposedException.ThrowIf(closing, this);
-            return await action(client ?? throw new InvalidOperationException()).ConfigureAwait(false);
-        }
-        finally
-        {
-            operations.Release();
-        }
+        ObjectDisposedException.ThrowIf(closing, this);
+        var active = client ?? throw new InvalidOperationException();
+        return action(active);
     }
 
     private async Task ReleaseAsync()
     {
-        if (client is not null)
-            await client.DisposeAsync().ConfigureAwait(false);
+        var active = client;
         client = null;
+        if (active is not null)
+            await active.DisposeAsync().ConfigureAwait(false);
         owner?.Dispose();
         owner = null;
     }
 
     public async ValueTask DisposeAsync()
     {
-        await operations.WaitAsync().ConfigureAwait(false);
+        await lifecycle.WaitAsync().ConfigureAwait(false);
         try
         {
             closing = true;
@@ -334,7 +351,7 @@ public sealed class CloudSession : IAsyncDisposable
         }
         finally
         {
-            operations.Release();
+            lifecycle.Release();
         }
     }
 }

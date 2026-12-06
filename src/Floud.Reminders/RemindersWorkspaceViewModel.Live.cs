@@ -36,8 +36,10 @@ public sealed partial class RemindersWorkspaceViewModel
             return;
 
         accountAttached = true;
+        Account.CanAutoSync = () => !IsSavingDetails && !IsCreatingDraft;
         Account.LibraryRefreshed += Account_LibraryRefreshed;
         Account.BackgroundSyncCompleted += Account_BackgroundSyncCompleted;
+        Account.RemoteChangesArrived += Account_RemoteChangesArrived;
         Account.PropertyChanged += Account_PropertyChanged;
     }
 
@@ -79,6 +81,8 @@ public sealed partial class RemindersWorkspaceViewModel
     private async void Account_LibraryRefreshed(object? sender, EventArgs args) => await RefreshLiveAsync(silent: false);
 
     private async void Account_BackgroundSyncCompleted(object? sender, EventArgs args) => await RefreshLiveAsync(silent: true);
+
+    private async void Account_RemoteChangesArrived(object? sender, EventArgs args) => await RefreshLiveAsync(silent: true);
 
     private async Task RefreshLiveAsync(bool silent = false)
     {

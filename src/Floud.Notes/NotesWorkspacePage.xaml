@@ -373,6 +373,17 @@
                             Visibility="{x:Bind local:NotesWorkspacePage.Hide(ViewModel.HasReader), Mode=OneWay}" />
                         <StackPanel Grid.Row="2" Margin="28,0,28,12" Spacing="8">
                             <InfoBar
+                                x:Name="RefusedChangesBar"
+                                Severity="Warning"
+                                IsClosable="False"
+                                IsOpen="{x:Bind ViewModel.Account.HasRefusedChanges, Mode=OneWay, FallbackValue=False}"
+                                Title="{x:Bind ViewModel.Account.RefusedBannerTitle, Mode=OneWay, FallbackValue=''}"
+                                Message="{x:Bind ViewModel.Account.FirstRefusedSummary, Mode=OneWay, FallbackValue=''}">
+                                <InfoBar.ActionButton>
+                                    <Button x:Name="ManageRefusedButton" Click="ManageSyncQueue_Click" />
+                                </InfoBar.ActionButton>
+                            </InfoBar>
+                            <InfoBar
                                 x:Name="ActionStatusBar"
                                 AutomationProperties.AutomationId="ActionStatusBar"
                                 Severity="Informational"
@@ -391,13 +402,16 @@
             </Grid>
         </NavigationView>
 
-        <Grid Grid.Row="2" Margin="16,4,16,8" ColumnDefinitions="Auto,*" ColumnSpacing="8"
+        <Grid Grid.Row="2" Margin="16,4,16,8" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8"
             Visibility="{x:Bind local:NotesWorkspacePage.Show(ViewModel.Account.ShowLibrary), Mode=OneWay}">
-            <ProgressRing Width="16" Height="16" IsActive="{x:Bind ViewModel.Account.IsBusy, Mode=OneWay, FallbackValue=False}"
-                Visibility="{x:Bind local:NotesWorkspacePage.Show(ViewModel.Account.IsBusy), Mode=OneWay}" />
-            <TextBlock Grid.Column="1" AutomationProperties.AutomationId="CloudActivity" AutomationProperties.LiveSetting="Polite"
+            <ProgressRing Width="16" Height="16" IsActive="{x:Bind ViewModel.Account.ShowSyncActivity, Mode=OneWay, FallbackValue=False}"
+                Visibility="{x:Bind local:NotesWorkspacePage.Show(ViewModel.Account.ShowSyncActivity), Mode=OneWay}" />
+            <TextBlock Grid.Column="1" VerticalAlignment="Center" AutomationProperties.AutomationId="CloudActivity" AutomationProperties.LiveSetting="Polite"
                 Text="{x:Bind ViewModel.Account.StatusLine, Mode=OneWay, FallbackValue=''}"
                 Style="{StaticResource FloudSecondaryTextStyle}" />
+            <HyperlinkButton Grid.Column="2" Padding="6,2" FontSize="12"
+                Content="{x:Bind ViewModel.Account.ChannelStatusLabel, Mode=OneWay, FallbackValue=''}"
+                Click="ManageSyncQueue_Click" />
         </Grid>
 
         <StackPanel Grid.Row="1"

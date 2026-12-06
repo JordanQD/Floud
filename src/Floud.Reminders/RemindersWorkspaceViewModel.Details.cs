@@ -324,6 +324,7 @@ public sealed partial class RemindersWorkspaceViewModel
         IsInspectorOpen = false;
         SelectedReminder = null;
         DetailError = string.Empty;
+        Account.NotifyEditingSettled();
     }
 
     public async Task<bool> SaveDetailsAsync()
@@ -499,6 +500,7 @@ public sealed partial class RemindersWorkspaceViewModel
         finally
         {
             IsSavingDetails = false;
+            Account.NotifyEditingSettled();
         }
     }
 
