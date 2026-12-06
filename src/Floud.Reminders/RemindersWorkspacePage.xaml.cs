@@ -16,6 +16,7 @@ public sealed partial class RemindersWorkspacePage : Page
 {
     private const double InspectorInlineMinWidth = 960;
     private bool syncingTargetList;
+    private bool syncingFilterControls;
 
     public RemindersWorkspacePage(RemindersWorkspaceViewModel viewModel)
     {
@@ -23,10 +24,9 @@ public sealed partial class RemindersWorkspacePage : Page
         viewModel.AttachAccount();
         InitializeComponent();
         WorkspaceTitleBar.Title = ViewModel.Text("AppTitle");
-        if (ViewModel.IsPreview)
-            WorkspaceTitleBar.Subtitle = ViewModel.Text("PreviewLabel");
 
         ApplyLocalizedMenuChrome();
+        ConfigureSearchChrome();
         DetailPane.Bind(ViewModel);
         DetailPane.CloseRequested += (_, _) => ViewModel.CloseDetails();
         DetailPane.DeleteRequested += async (_, entry) => await ConfirmAndDeleteReminderAsync(entry);
@@ -80,12 +80,128 @@ public sealed partial class RemindersWorkspacePage : Page
     private void TitleBar_PaneToggleRequested(TitleBar sender, object args) =>
         ListNavigation.IsPaneOpen = !ListNavigation.IsPaneOpen;
 
-    private void Search_QuerySubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args)
+    private async void TitleBarSync_Click(object sender, RoutedEventArgs args) =>
+        await ViewModel.Account.SyncAsync();
+
+    private void ConfigureSearchChrome()
     {
+        syncingFilterControls = true;
+        try
+        {
+            SearchBox.PlaceholderText = ViewModel.Text("SearchPlaceholder");
+            SearchBox.ScopeTooltip = ViewModel.Text("SearchScopeTooltip");
+            SearchBox.FilterTooltip = ViewModel.Text("SearchFilterTooltip");
+            SearchBox.ClearTooltip = ViewModel.Text("SearchClearTooltip");
+
+            ScopeAllListsItem.Text = ViewModel.Text("SearchScopeAllLists");
+            ScopeCurrentViewItem.Text = ViewModel.Text("SearchScopeCurrentView");
+
+            FilterFlyoutTitle.Text = ViewModel.Text("FilterFlyoutTitle");
+            FilterScopeLabel.Text = ViewModel.Text("FilterScopeLabel");
+            FilterStatusLabel.Text = ViewModel.Text("FilterStatusLabel");
+            FilterPriorityLabel.Text = ViewModel.Text("FilterPriorityLabel");
+            FilterDateLabel.Text = ViewModel.Text("FilterDateLabel");
+            FilterOnlyShowLabel.Text = ViewModel.Text("FilterOnlyShowLabel");
+            FilterFlaggedCheckBox.Content = ViewModel.Text("FilterFlaggedOnly");
+            FilterRepeatingCheckBox.Content = ViewModel.Text("FilterRepeatingOnly");
+            ResetFiltersButton.Content = ViewModel.Text("FilterReset");
+            CloseFiltersButton.Content = ViewModel.Text("FilterDone");
+
+            FilterScopeCombo.ItemsSource = new[]
+            {
+                ViewModel.Text("SearchScopeAllLists"),
+                ViewModel.Text("SearchScopeCurrentView"),
+            };
+            FilterScopeCombo.SelectedIndex = ViewModel.SearchScopeIndex;
+
+            FilterStatusCombo.ItemsSource = new[]
+            {
+                ViewModel.Text("FilterStatusDefault"),
+                ViewModel.Text("FilterStatusIncomplete"),
+                ViewModel.Text("FilterStatusCompleted"),
+            };
+            FilterStatusCombo.SelectedIndex = ViewModel.FilterCompletionIndex;
+
+            FilterPriorityCombo.ItemsSource = new[]
+            {
+                ViewModel.Text("FilterPriorityAny"),
+                ViewModel.Text("Priority3"),
+                ViewModel.Text("Priority2"),
+                ViewModel.Text("Priority1"),
+            };
+            FilterPriorityCombo.SelectedIndex = ViewModel.FilterPriorityIndex;
+
+            FilterDateCombo.ItemsSource = new[]
+            {
+                ViewModel.Text("FilterDateAny"),
+                ViewModel.Text("FilterDateOverdue"),
+                ViewModel.Text("FilterDateToday"),
+                ViewModel.Text("FilterDateNext7Days"),
+                ViewModel.Text("FilterDateNoDate"),
+            };
+            FilterDateCombo.SelectedIndex = ViewModel.FilterDateIndex;
+        }
+        finally
+        {
+            syncingFilterControls = false;
+        }
+    }
+
+    private void ScopeAllLists_Click(object sender, RoutedEventArgs args) =>
+        ViewModel.SetSearchScope(ReminderSearchScope.AllLists);
+
+    private void ScopeCurrentView_Click(object sender, RoutedEventArgs args) =>
+        ViewModel.SetSearchScope(ReminderSearchScope.CurrentView);
+
+    private void FilterScopeCombo_SelectionChanged(object sender, SelectionChangedEventArgs args)
+    {
+        if (!syncingFilterControls && FilterScopeCombo.SelectedIndex is >= 0 and <= 1)
+            ViewModel.SetSearchScope((ReminderSearchScope)FilterScopeCombo.SelectedIndex);
+    }
+
+    private void FilterStatusCombo_SelectionChanged(object sender, SelectionChangedEventArgs args)
+    {
+        if (!syncingFilterControls && FilterStatusCombo.SelectedIndex is >= 0 and <= 2)
+            ViewModel.SetFilterCompletion((ReminderCompletionFilter)FilterStatusCombo.SelectedIndex);
+    }
+
+    private void FilterPriorityCombo_SelectionChanged(object sender, SelectionChangedEventArgs args)
+    {
+        if (!syncingFilterControls && FilterPriorityCombo.SelectedIndex is >= 0 and <= 3)
+            ViewModel.SetFilterPriority((ReminderPriorityFilter)FilterPriorityCombo.SelectedIndex);
+    }
+
+    private void FilterDateCombo_SelectionChanged(object sender, SelectionChangedEventArgs args)
+    {
+        if (!syncingFilterControls && FilterDateCombo.SelectedIndex is >= 0 and <= 4)
+            ViewModel.SetFilterDate((ReminderDateFilter)FilterDateCombo.SelectedIndex);
+    }
+
+    private void FilterFlaggedCheckBox_Click(object sender, RoutedEventArgs args) =>
+        ViewModel.SetFilterFlaggedOnly(FilterFlaggedCheckBox.IsChecked == true);
+
+    private void FilterRepeatingCheckBox_Click(object sender, RoutedEventArgs args) =>
+        ViewModel.SetFilterRepeatingOnly(FilterRepeatingCheckBox.IsChecked == true);
+
+    private void ResetFiltersButton_Click(object sender, RoutedEventArgs args) =>
+        ViewModel.ResetFilters();
+
+    private async void CloseFiltersButton_Click(object sender, RoutedEventArgs args)
+    {
+        SearchFilterFlyout.Hide();
+        await ViewModel.CommitSearchAsync();
+    }
+
+    private async void Search_QuerySubmitted(object? sender, string query)
+    {
+        await ViewModel.CommitSearchAsync();
         if (ListNavigation.DisplayMode != NavigationViewDisplayMode.Expanded)
             ListNavigation.IsPaneOpen = false;
         (ViewModel.IsGroupedView ? GroupedReminderList : ReminderList).Focus(FocusState.Programmatic);
     }
+
+    private async void Search_QueryCleared(object? sender, EventArgs args) =>
+        await ViewModel.ClearCommittedSearchAsync();
 
     private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs args)
     {
@@ -478,9 +594,7 @@ public sealed partial class RemindersWorkspacePage : Page
     {
         if (ViewModel.IsReady)
         {
-            if (!ListNavigation.IsPaneOpen)
-                ListNavigation.IsPaneOpen = true;
-            SearchBox.Focus(FocusState.Programmatic);
+            SearchBox.FocusInput();
             args.Handled = true;
         }
     }

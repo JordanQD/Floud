@@ -5,6 +5,7 @@
     xmlns:library="using:Floud.Notes.Library"
     xmlns:controls="using:Floud.Notes.Controls"
     xmlns:editor="using:WinUIRichEditor.Controls"
+    xmlns:ui="using:Floud.UI"
     xmlns:local="using:Floud.Notes"
     SizeChanged="OnSizeChanged">
     <Page.KeyboardAccelerators>
@@ -45,12 +46,151 @@
         <TitleBar
             x:Name="WorkspaceTitleBar"
             AutomationProperties.AutomationId="NotesTitleBar"
+            Subtitle="{x:Bind ViewModel.TitleBarSubtitle, Mode=OneWay}"
             IsPaneToggleButtonVisible="{x:Bind ViewModel.IsReady, Mode=OneWay}"
             PaneToggleRequested="TitleBar_PaneToggleRequested"
             BackRequested="TitleBar_BackRequested">
+            <TitleBar.Resources>
+                <HorizontalAlignment x:Key="TitleBarContentHorizontalAlignment">Stretch</HorizontalAlignment>
+            </TitleBar.Resources>
             <TitleBar.IconSource>
                 <ImageIconSource ImageSource="ms-appx:///Assets/AppIcon.ico" />
             </TitleBar.IconSource>
+            <TitleBar.LeftHeader>
+                <ui:TitleBarSyncButton
+                    x:Name="TitleBarSyncButton"
+                    AutomationProperties.AutomationId="CloudSync"
+                    Visibility="{x:Bind local:NotesWorkspacePage.Show(ViewModel.Account.ShowLibrary), Mode=OneWay}"
+                    IsSyncing="{x:Bind ViewModel.Account.IsSyncing, Mode=OneWay, FallbackValue=False}"
+                    CanSync="{x:Bind ViewModel.Account.CanAct, Mode=OneWay, FallbackValue=False}"
+                    HasAttention="{x:Bind ViewModel.HasSyncAttention, Mode=OneWay}"
+                    TooltipText="{x:Bind ViewModel.SyncTooltip, Mode=OneWay}"
+                    Click="TitleBarSync_Click" />
+            </TitleBar.LeftHeader>
+            <TitleBar.Content>
+                <ui:TitleBarSearchBox
+                    x:Name="SearchBox"
+                    MaxWidth="520"
+                    HorizontalAlignment="Stretch"
+                    VerticalAlignment="Center"
+                    AutomationProperties.AutomationId="NotesSearch"
+                    Visibility="{x:Bind local:NotesWorkspacePage.Show(ViewModel.IsReady), Mode=OneWay}"
+                    IsEnabled="{x:Bind ViewModel.CanBrowse, Mode=OneWay}"
+                    Text="{x:Bind ViewModel.Query, Mode=TwoWay}"
+                    ScopeLabel="{x:Bind ViewModel.SearchScopeLabel, Mode=OneWay}"
+                    ActiveFilterCount="{x:Bind ViewModel.ActiveFilterCount, Mode=OneWay}"
+                    QuerySubmitted="SearchBox_QuerySubmitted"
+                    QueryCleared="SearchBox_QueryCleared">
+                    <ui:TitleBarSearchBox.ScopeFlyout>
+                        <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                            <ToggleMenuFlyoutItem
+                                x:Name="ScopeCurrentFolderItem"
+                                IsChecked="{x:Bind ViewModel.IsScopeCurrentFolder, Mode=OneWay}"
+                                Click="ScopeCurrentFolder_Click" />
+                            <ToggleMenuFlyoutItem
+                                x:Name="ScopeAllFoldersItem"
+                                IsChecked="{x:Bind ViewModel.IsScopeAllFolders, Mode=OneWay}"
+                                Click="ScopeAllFolders_Click" />
+                            <ToggleMenuFlyoutItem
+                                x:Name="ScopeIncludeTrashItem"
+                                IsChecked="{x:Bind ViewModel.IsScopeIncludeTrash, Mode=OneWay}"
+                                Click="ScopeIncludeTrash_Click" />
+                        </MenuFlyout>
+                    </ui:TitleBarSearchBox.ScopeFlyout>
+                    <ui:TitleBarSearchBox.FilterFlyout>
+                        <Flyout x:Name="SearchFilterFlyout" Placement="BottomEdgeAlignedRight">
+                            <StackPanel Width="320" Spacing="12">
+                                <TextBlock
+                                    x:Name="FilterFlyoutTitle"
+                                    Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                <Grid ColumnDefinitions="92,*" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="10" RowSpacing="10">
+                                    <TextBlock
+                                        x:Name="FilterScopeLabel"
+                                        Grid.Row="0"
+                                        Grid.Column="0"
+                                        VerticalAlignment="Center"
+                                        Style="{StaticResource CaptionTextBlockStyle}"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    <ComboBox
+                                        x:Name="FilterScopeCombo"
+                                        Grid.Row="0"
+                                        Grid.Column="1"
+                                        HorizontalAlignment="Stretch"
+                                        SelectedIndex="{x:Bind ViewModel.SearchScopeIndex, Mode=OneWay}"
+                                        SelectionChanged="FilterScopeCombo_SelectionChanged" />
+
+                                    <TextBlock
+                                        x:Name="FilterSortLabel"
+                                        Grid.Row="1"
+                                        Grid.Column="0"
+                                        VerticalAlignment="Center"
+                                        Style="{StaticResource CaptionTextBlockStyle}"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    <ComboBox
+                                        x:Name="FilterSortCombo"
+                                        Grid.Row="1"
+                                        Grid.Column="1"
+                                        HorizontalAlignment="Stretch"
+                                        SelectedIndex="{x:Bind ViewModel.SortOrderIndex, Mode=OneWay}"
+                                        SelectionChanged="FilterSortCombo_SelectionChanged" />
+
+                                    <TextBlock
+                                        x:Name="FilterDateLabel"
+                                        Grid.Row="2"
+                                        Grid.Column="0"
+                                        VerticalAlignment="Center"
+                                        Style="{StaticResource CaptionTextBlockStyle}"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    <ComboBox
+                                        x:Name="FilterDateCombo"
+                                        Grid.Row="2"
+                                        Grid.Column="1"
+                                        HorizontalAlignment="Stretch"
+                                        SelectedIndex="{x:Bind ViewModel.DateFilterIndex, Mode=OneWay}"
+                                        SelectionChanged="FilterDateCombo_SelectionChanged" />
+
+                                    <TextBlock
+                                        x:Name="FilterOnlyShowLabel"
+                                        Grid.Row="3"
+                                        Grid.Column="0"
+                                        VerticalAlignment="Center"
+                                        Style="{StaticResource CaptionTextBlockStyle}"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    <StackPanel Grid.Row="3" Grid.Column="1" Orientation="Horizontal" Spacing="12">
+                                        <CheckBox
+                                            x:Name="FilterPinnedCheckBox"
+                                            MinWidth="0"
+                                            IsChecked="{x:Bind ViewModel.FilterPinnedOnly, Mode=OneWay}"
+                                            Click="FilterPinnedCheckBox_Click" />
+                                        <CheckBox
+                                            x:Name="FilterLockedCheckBox"
+                                            MinWidth="0"
+                                            IsChecked="{x:Bind ViewModel.FilterLockedOnly, Mode=OneWay}"
+                                            Click="FilterLockedCheckBox_Click" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <ToggleSwitch
+                                    x:Name="FilterGroupByDateToggle"
+                                    IsOn="{x:Bind ViewModel.GroupByDate, Mode=OneWay}"
+                                    Toggled="FilterGroupByDateToggle_Toggled" />
+
+                                <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,2,0,0">
+                                    <Button
+                                        x:Name="ResetFiltersButton"
+                                        Grid.Column="0"
+                                        Click="ResetFiltersButton_Click" />
+                                    <Button
+                                        x:Name="CloseFiltersButton"
+                                        Grid.Column="2"
+                                        Style="{StaticResource AccentButtonStyle}"
+                                        Click="CloseFiltersButton_Click" />
+                                </Grid>
+                            </StackPanel>
+                        </Flyout>
+                    </ui:TitleBarSearchBox.FilterFlyout>
+                </ui:TitleBarSearchBox>
+            </TitleBar.Content>
         </TitleBar>
 
         <NavigationView
@@ -73,10 +213,6 @@
             ItemInvoked="FolderNavigation_ItemInvoked"
             Visibility="{x:Bind local:NotesWorkspacePage.Show(ViewModel.IsReady), Mode=OneWay}">
             <NavigationView.FooterMenuItems>
-                <NavigationViewItem x:Uid="CloudSyncFooter" Tag="cloud-sync" Icon="Sync"
-                    AutomationProperties.AutomationId="CloudSync"
-                    IsEnabled="{x:Bind ViewModel.Account.CanAct, Mode=OneWay, FallbackValue=False}" SelectsOnInvoked="False"
-                    Visibility="{x:Bind local:NotesWorkspacePage.Show(ViewModel.Account.ShowLibrary), Mode=OneWay}" />
                 <NavigationViewItem
                     x:Uid="NewFolder"
                     AutomationProperties.AutomationId="NewFolder"
@@ -96,14 +232,24 @@
                     BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
                     BorderThickness="0,0,1,0">
                     <Grid RowDefinitions="Auto,*,Auto">
-                        <Grid Margin="12,12,12,8" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
-                            <AutoSuggestBox
-                                x:Name="SearchBox"
-                                x:Uid="SearchBox" QuerySubmitted="SearchBox_QuerySubmitted"
-                                AutomationProperties.AutomationId="NotesSearch"
-                                IsEnabled="{x:Bind ViewModel.CanBrowse, Mode=OneWay}"
-                                QueryIcon="Find"
-                                Text="{x:Bind ViewModel.Query, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                        <Grid Margin="14,10,12,8" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+                            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                <TextBlock
+                                    Style="{StaticResource BodyStrongTextBlockStyle}"
+                                    Text="{x:Bind ViewModel.ListHeaderTitle, Mode=OneWay}"
+                                    TextTrimming="CharacterEllipsis"
+                                    VerticalAlignment="Center" />
+                                <Border
+                                    Padding="6,1"
+                                    CornerRadius="10"
+                                    VerticalAlignment="Center"
+                                    Background="{ThemeResource SubtleFillColorSecondaryBrush}">
+                                    <TextBlock
+                                        Style="{StaticResource CaptionTextBlockStyle}"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        Text="{x:Bind ViewModel.ListHeaderCountLabel, Mode=OneWay}" />
+                                </Border>
+                            </StackPanel>
                             <Button
                                 x:Name="SortOptionsButton"
                                 x:Uid="SortOptions"
@@ -166,13 +312,27 @@
                             </ListView.ItemContainerTransitions>
                             <ListView.GroupStyle>
                                 <GroupStyle>
+                                    <GroupStyle.HeaderContainerStyle>
+                                        <Style TargetType="ListViewHeaderItem">
+                                            <Setter Property="MinHeight" Value="0" />
+                                            <Setter Property="Padding" Value="0" />
+                                            <Setter Property="Margin" Value="0" />
+                                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                        </Style>
+                                    </GroupStyle.HeaderContainerStyle>
                                     <GroupStyle.HeaderTemplate>
                                         <DataTemplate x:DataType="library:NoteGroup">
-                                            <TextBlock
-                                                Margin="12,6,0,2"
-                                                AutomationProperties.HeadingLevel="Level2"
-                                                Style="{StaticResource BodyStrongTextBlockStyle}"
-                                                Text="{x:Bind Name, Mode=OneTime}" />
+                                            <Border
+                                                Margin="8,8,8,2"
+                                                Padding="4,0,4,4"
+                                                BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                                                BorderThickness="0,0,0,1"
+                                                Visibility="{x:Bind local:NotesWorkspacePage.ShowText(Name), Mode=OneTime}">
+                                                <TextBlock
+                                                    AutomationProperties.HeadingLevel="Level2"
+                                                    Style="{StaticResource BodyStrongTextBlockStyle}"
+                                                    Text="{x:Bind Name, Mode=OneTime}" />
+                                            </Border>
                                         </DataTemplate>
                                     </GroupStyle.HeaderTemplate>
                                 </GroupStyle>

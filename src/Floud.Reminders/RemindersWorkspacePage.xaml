@@ -4,6 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:Floud.Reminders.Controls"
     xmlns:library="using:Floud.Reminders.Library"
+    xmlns:ui="using:Floud.UI"
     xmlns:local="using:Floud.Reminders"
     SizeChanged="Page_SizeChanged">
 
@@ -198,11 +199,156 @@
         <TitleBar
             x:Name="WorkspaceTitleBar"
             AutomationProperties.AutomationId="RemindersTitleBar"
+            Subtitle="{x:Bind ViewModel.TitleBarSubtitle, Mode=OneWay}"
             IsPaneToggleButtonVisible="{x:Bind ViewModel.IsReady, Mode=OneWay}"
             PaneToggleRequested="TitleBar_PaneToggleRequested">
+            <TitleBar.Resources>
+                <HorizontalAlignment x:Key="TitleBarContentHorizontalAlignment">Stretch</HorizontalAlignment>
+            </TitleBar.Resources>
             <TitleBar.IconSource>
                 <ImageIconSource ImageSource="ms-appx:///Assets/AppIcon.ico" />
             </TitleBar.IconSource>
+            <TitleBar.LeftHeader>
+                <ui:TitleBarSyncButton
+                    x:Name="TitleBarSyncButton"
+                    AutomationProperties.AutomationId="CloudSync"
+                    Visibility="{x:Bind local:RemindersWorkspacePage.Show(ViewModel.Account.ShowLibrary), Mode=OneWay}"
+                    IsSyncing="{x:Bind ViewModel.Account.IsSyncing, Mode=OneWay, FallbackValue=False}"
+                    CanSync="{x:Bind ViewModel.Account.CanAct, Mode=OneWay, FallbackValue=False}"
+                    HasAttention="{x:Bind ViewModel.HasSyncAttention, Mode=OneWay}"
+                    TooltipText="{x:Bind ViewModel.SyncTooltip, Mode=OneWay}"
+                    Click="TitleBarSync_Click" />
+            </TitleBar.LeftHeader>
+            <TitleBar.Content>
+                <ui:TitleBarSearchBox
+                    x:Name="SearchBox"
+                    MaxWidth="520"
+                    HorizontalAlignment="Stretch"
+                    VerticalAlignment="Center"
+                    AutomationProperties.AutomationId="ReminderSearch"
+                    Visibility="{x:Bind local:RemindersWorkspacePage.Show(ViewModel.IsReady), Mode=OneWay}"
+                    IsEnabled="{x:Bind ViewModel.IsReady, Mode=OneWay}"
+                    Text="{x:Bind ViewModel.Query, Mode=TwoWay}"
+                    ScopeLabel="{x:Bind ViewModel.SearchScopeLabel, Mode=OneWay}"
+                    ActiveFilterCount="{x:Bind ViewModel.ActiveFilterCount, Mode=OneWay}"
+                    QuerySubmitted="Search_QuerySubmitted"
+                    QueryCleared="Search_QueryCleared">
+                    <ui:TitleBarSearchBox.ScopeFlyout>
+                        <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                            <ToggleMenuFlyoutItem
+                                x:Name="ScopeAllListsItem"
+                                IsChecked="{x:Bind ViewModel.IsScopeAllLists, Mode=OneWay}"
+                                Click="ScopeAllLists_Click" />
+                            <ToggleMenuFlyoutItem
+                                x:Name="ScopeCurrentViewItem"
+                                IsChecked="{x:Bind ViewModel.IsScopeCurrentView, Mode=OneWay}"
+                                Click="ScopeCurrentView_Click" />
+                        </MenuFlyout>
+                    </ui:TitleBarSearchBox.ScopeFlyout>
+                    <ui:TitleBarSearchBox.FilterFlyout>
+                        <Flyout x:Name="SearchFilterFlyout" Placement="BottomEdgeAlignedRight">
+                            <StackPanel Width="320" Spacing="12">
+                                <TextBlock
+                                    x:Name="FilterFlyoutTitle"
+                                    Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                <Grid ColumnDefinitions="92,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnSpacing="10" RowSpacing="10">
+                                    <TextBlock
+                                        x:Name="FilterScopeLabel"
+                                        Grid.Row="0"
+                                        Grid.Column="0"
+                                        VerticalAlignment="Center"
+                                        Style="{StaticResource CaptionTextBlockStyle}"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    <ComboBox
+                                        x:Name="FilterScopeCombo"
+                                        Grid.Row="0"
+                                        Grid.Column="1"
+                                        HorizontalAlignment="Stretch"
+                                        SelectedIndex="{x:Bind ViewModel.SearchScopeIndex, Mode=OneWay}"
+                                        SelectionChanged="FilterScopeCombo_SelectionChanged" />
+
+                                    <TextBlock
+                                        x:Name="FilterStatusLabel"
+                                        Grid.Row="1"
+                                        Grid.Column="0"
+                                        VerticalAlignment="Center"
+                                        Style="{StaticResource CaptionTextBlockStyle}"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    <ComboBox
+                                        x:Name="FilterStatusCombo"
+                                        Grid.Row="1"
+                                        Grid.Column="1"
+                                        HorizontalAlignment="Stretch"
+                                        SelectedIndex="{x:Bind ViewModel.FilterCompletionIndex, Mode=OneWay}"
+                                        SelectionChanged="FilterStatusCombo_SelectionChanged" />
+
+                                    <TextBlock
+                                        x:Name="FilterPriorityLabel"
+                                        Grid.Row="2"
+                                        Grid.Column="0"
+                                        VerticalAlignment="Center"
+                                        Style="{StaticResource CaptionTextBlockStyle}"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    <ComboBox
+                                        x:Name="FilterPriorityCombo"
+                                        Grid.Row="2"
+                                        Grid.Column="1"
+                                        HorizontalAlignment="Stretch"
+                                        SelectedIndex="{x:Bind ViewModel.FilterPriorityIndex, Mode=OneWay}"
+                                        SelectionChanged="FilterPriorityCombo_SelectionChanged" />
+
+                                    <TextBlock
+                                        x:Name="FilterDateLabel"
+                                        Grid.Row="3"
+                                        Grid.Column="0"
+                                        VerticalAlignment="Center"
+                                        Style="{StaticResource CaptionTextBlockStyle}"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    <ComboBox
+                                        x:Name="FilterDateCombo"
+                                        Grid.Row="3"
+                                        Grid.Column="1"
+                                        HorizontalAlignment="Stretch"
+                                        SelectedIndex="{x:Bind ViewModel.FilterDateIndex, Mode=OneWay}"
+                                        SelectionChanged="FilterDateCombo_SelectionChanged" />
+
+                                    <TextBlock
+                                        x:Name="FilterOnlyShowLabel"
+                                        Grid.Row="4"
+                                        Grid.Column="0"
+                                        VerticalAlignment="Center"
+                                        Style="{StaticResource CaptionTextBlockStyle}"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    <StackPanel Grid.Row="4" Grid.Column="1" Orientation="Horizontal" Spacing="12">
+                                        <CheckBox
+                                            x:Name="FilterFlaggedCheckBox"
+                                            MinWidth="0"
+                                            IsChecked="{x:Bind ViewModel.FilterFlaggedOnly, Mode=OneWay}"
+                                            Click="FilterFlaggedCheckBox_Click" />
+                                        <CheckBox
+                                            x:Name="FilterRepeatingCheckBox"
+                                            MinWidth="0"
+                                            IsChecked="{x:Bind ViewModel.FilterRepeatingOnly, Mode=OneWay}"
+                                            Click="FilterRepeatingCheckBox_Click" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,2,0,0">
+                                    <Button
+                                        x:Name="ResetFiltersButton"
+                                        Grid.Column="0"
+                                        Click="ResetFiltersButton_Click" />
+                                    <Button
+                                        x:Name="CloseFiltersButton"
+                                        Grid.Column="2"
+                                        Style="{StaticResource AccentButtonStyle}"
+                                        Click="CloseFiltersButton_Click" />
+                                </Grid>
+                            </StackPanel>
+                        </Flyout>
+                    </ui:TitleBarSearchBox.FilterFlyout>
+                </ui:TitleBarSearchBox>
+            </TitleBar.Content>
         </TitleBar>
 
         <NavigationView
@@ -224,24 +370,7 @@
             SelectionChanged="ListNavigation_SelectionChanged"
             ItemInvoked="ListNavigation_ItemInvoked"
             Visibility="{x:Bind local:RemindersWorkspacePage.Show(ViewModel.IsReady), Mode=OneWay}">
-            <NavigationView.AutoSuggestBox>
-                <AutoSuggestBox
-                    x:Name="SearchBox"
-                    x:Uid="Search"
-                    AutomationProperties.AutomationId="ReminderSearch"
-                    QueryIcon="Find"
-                    Text="{x:Bind ViewModel.Query, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                    QuerySubmitted="Search_QuerySubmitted" />
-            </NavigationView.AutoSuggestBox>
             <NavigationView.FooterMenuItems>
-                <NavigationViewItem
-                    x:Uid="CloudSyncFooter"
-                    Tag="cloud-sync"
-                    Icon="Sync"
-                    AutomationProperties.AutomationId="CloudSync"
-                    IsEnabled="{x:Bind ViewModel.Account.CanAct, Mode=OneWay, FallbackValue=False}"
-                    SelectsOnInvoked="False"
-                    Visibility="{x:Bind local:RemindersWorkspacePage.Show(ViewModel.Account.ShowLibrary), Mode=OneWay}" />
                 <NavigationViewItem
                     x:Uid="NewList"
                     AutomationProperties.AutomationId="NewList"

@@ -45,6 +45,15 @@ public sealed partial class RemindersWorkspaceViewModel
 
     private void Account_PropertyChanged(object? sender, PropertyChangedEventArgs args)
     {
+        if (args.PropertyName is nameof(CloudAccountViewModel.IsSyncing)
+            or nameof(CloudAccountViewModel.PendingCount)
+            or nameof(CloudAccountViewModel.HasRefusedChanges)
+            or nameof(CloudAccountViewModel.ChannelStatusLabel)
+            or nameof(CloudAccountViewModel.Activity))
+        {
+            OnPropertyChanged(nameof(HasSyncAttention));
+            OnPropertyChanged(nameof(SyncTooltip));
+        }
         if (args.PropertyName == nameof(CloudAccountViewModel.CanAct))
             QuickAddCommand.NotifyCanExecuteChanged();
         if (args.PropertyName != nameof(CloudAccountViewModel.ShowLibrary))
@@ -73,6 +82,8 @@ public sealed partial class RemindersWorkspaceViewModel
             SmartFilterNotice = string.Empty;
             CloseDetails();
             SelectedId = All;
+            committedQuery = string.Empty;
+            committedScope = ReminderSearchScope.AllLists;
             Query = string.Empty;
             DraftTitle = string.Empty;
         }
@@ -170,11 +181,11 @@ public sealed partial class RemindersWorkspaceViewModel
 
         SelectedId = targetId;
         Heading = IsSearching
-            ? Format("SearchResultsHeading", Query.Trim())
+            ? Format("SearchResultsHeading", committedQuery)
             : FindDestination(targetId)?.Name ?? Text(All);
 
         if (IsSearching)
-            await SearchLiveAsync(Query.Trim(), silent);
+            await SearchLiveAsync(committedQuery, silent);
         else
             await LoadLiveViewAsync(targetId, silent);
     }

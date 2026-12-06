@@ -57,6 +57,15 @@ public sealed partial class NotesWorkspaceViewModel
 
     private void Account_PropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
     {
+        if (args.PropertyName is nameof(CloudAccountViewModel.IsSyncing)
+            or nameof(CloudAccountViewModel.PendingCount)
+            or nameof(CloudAccountViewModel.HasRefusedChanges)
+            or nameof(CloudAccountViewModel.ChannelStatusLabel)
+            or nameof(CloudAccountViewModel.Activity))
+        {
+            OnPropertyChanged(nameof(HasSyncAttention));
+            OnPropertyChanged(nameof(SyncTooltip));
+        }
         if (args.PropertyName == nameof(CloudAccountViewModel.CanAct))
         {
             OnPropertyChanged(nameof(CanBrowse));
@@ -85,6 +94,8 @@ public sealed partial class NotesWorkspaceViewModel
             Folders.Clear();
             removableFolders.Clear();
             ResetBodyEdit();
+            committedQuery = string.Empty;
+            committedScope = NoteSearchScope.CurrentFolder;
             Query = string.Empty;
         }
     }
@@ -165,11 +176,29 @@ public sealed partial class NotesWorkspaceViewModel
         Folders.Clear();
         Folders.Add(AllFolder);
         foreach (var folder in source)
-            Folders.Add(new NotesFolder(folder.Id, folder.Title,
+            Folders.Add(new NotesFolder(folder.Id, LocalizeFolderTitle(folder),
                 folder.Trash ? FolderKind.Trash : FolderKind.Folder, (int)folder.Count));
         SelectedFolder = Folders.FirstOrDefault(folder => folder.Id == selectedId) ?? AllFolder;
 
         await SearchLiveAsync(preferredId, silent);
+    }
+
+    private string LocalizeFolderTitle(NoteFolder folder)
+    {
+        if (folder.Trash
+            || string.Equals(folder.Id, "TrashFolder-CloudKit", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(folder.Title, "Recently Deleted", StringComparison.OrdinalIgnoreCase))
+        {
+            return Text("RecentlyDeleted");
+        }
+
+        if (string.Equals(folder.Id, "DefaultFolder-CloudKit", StringComparison.OrdinalIgnoreCase)
+            && string.Equals(folder.Title, "Notes", StringComparison.OrdinalIgnoreCase))
+        {
+            return Text("DefaultNotesFolder");
+        }
+
+        return folder.Title;
     }
 
     public async Task SearchLiveAsync(string? preferredId = null, bool silent = false)
@@ -184,9 +213,11 @@ public sealed partial class NotesWorkspaceViewModel
             HasLoadError = false;
         }
         NotesFolder folder = SelectedFolder;
-        string query = Query.Trim();
-        var result = await Account.ReadAsync(session => session.NotesAsync(
-            folder.Kind == FolderKind.All ? null : folder.Id, query));
+        string query = committedQuery;
+        string? folderFilter = committedScope == NoteSearchScope.CurrentFolder && folder.Kind != FolderKind.All
+            ? folder.Id
+            : null;
+        var result = await Account.ReadAsync(session => session.NotesAsync(folderFilter, query));
         if (request != listRequest || !Account.ShowLibrary)
             return;
 
@@ -205,7 +236,7 @@ public sealed partial class NotesWorkspaceViewModel
                 string.Empty, note.ModifiedUnixSeconds is long seconds ? DateTimeOffset.FromUnixTimeSeconds(seconds) : null,
                 note.Pinned, note.Locked, trashIds.Contains(note.FolderId ?? string.Empty))
             { CloudSnippet = note.Snippet })
-            .Where(MatchesFolder)
+            .Where(MatchesScopeAndFilters)
             .ToArray();
         if (!HasPendingBody && !IsComposing)
         {
