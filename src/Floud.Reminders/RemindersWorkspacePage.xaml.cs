@@ -56,7 +56,7 @@ public sealed partial class RemindersWorkspacePage : Page
         ClearCompletedSixMonthsItem.Text = ViewModel.Text("ClearCompletedSixMonths");
         ClearCompletedYearItem.Text = ViewModel.Text("ClearCompletedYear");
         RefusedRetryButton.Content = ViewModel.Text("RefusedResend");
-        RefusedDiscardButton.Content = ViewModel.Text("RefusedDiscard");
+        RefusedManageButton.Content = ViewModel.Account.Text("CloudManageButton");
         ToolTipService.SetToolTip(TargetListCombo, ViewModel.Text("QuickAddTargetList"));
         ToolTipService.SetToolTip(QuickAddDetailsButton, ViewModel.Text("QuickAddWithDetailsTooltip"));
     }
@@ -448,10 +448,10 @@ public sealed partial class RemindersWorkspacePage : Page
             await ViewModel.ResendRefusedChangeAsync(first.Id);
     }
 
-    private async void RefusedDiscard_Click(object sender, RoutedEventArgs e)
+    private async void ManageSyncQueue_Click(object sender, RoutedEventArgs e)
     {
-        if (ViewModel.RefusedChanges.FirstOrDefault() is { } first)
-            await ViewModel.DiscardRefusedChangeAsync(first.Id);
+        if (!ViewModel.IsPreview && ViewModel.Account.ShowLibrary)
+            await SyncChangesDialog.ShowAsync(this, ViewModel.Account);
     }
 
     private void TransientNotice_Closed(InfoBar sender, InfoBarClosedEventArgs args) => ViewModel.DismissTransientNotice();

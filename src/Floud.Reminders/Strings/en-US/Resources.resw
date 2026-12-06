@@ -244,4 +244,28 @@
   <data name="ErrorInvalidUrl" xml:space="preserve"><value>Invalid URL. Enter a valid web address such as https://example.com.</value></data>
   <data name="ErrorRepeatEndBeforeDue" xml:space="preserve"><value>End repeat date must be on or after the due date.</value></data>
   <data name="ErrorReminderNotOnCloud" xml:space="preserve"><value>This reminder is not in iCloud yet or was deleted elsewhere. Sync and try again.</value></data>
+  <data name="CloudChannelLive" xml:space="preserve"><value>Live push connected</value></data>
+  <data name="CloudChannelPolling" xml:space="preserve"><value>Auto polling</value></data>
+  <data name="CloudRegionChina" xml:space="preserve"><value>China iCloud</value></data>
+  <data name="CloudAdpOpen" xml:space="preserve"><value>Data access ready</value></data>
+  <data name="CloudAdpWaiting" xml:space="preserve"><value>Waiting for device approval</value></data>
+  <data name="CloudAdpNeeded" xml:space="preserve"><value>Approval required</value></data>
+  <data name="CloudSyncClosing" xml:space="preserve"><value>Uploading changes before closing…</value></data>
+  <data name="CloudSessionExpired" xml:space="preserve"><value>Your iCloud session expired. Please verify again.</value></data>
+  <data name="CloudRefusedBannerTitle" xml:space="preserve"><value>{0} changes were refused by iCloud</value></data>
+  <data name="CloudManageQueueButton" xml:space="preserve"><value>Manage sync queue ({0} pending · {1} refused)</value></data>
+  <data name="CloudManageButton" xml:space="preserve"><value>Manage</value></data>
+  <data name="CloudQueueDialogTitle" xml:space="preserve"><value>Pending &amp; refused changes</value></data>
+  <data name="CloudUploadNow" xml:space="preserve"><value>Upload now</value></data>
+  <data name="CloudQueueEmpty" xml:space="preserve"><value>All local changes are synced with iCloud.</value></data>
+  <data name="CloudRefusedSectionTitle" xml:space="preserve"><value>Refused by iCloud ({0})</value></data>
+  <data name="CloudPendingSectionTitle" xml:space="preserve"><value>Waiting to upload ({0})</value></data>
+  <data name="CloudPendingItemDetail" xml:space="preserve"><value>Action: {0} · Attempts: {1}</value></data>
+  <data name="CloudQueueRetry" xml:space="preserve"><value>Retry</value></data>
+  <data name="CloudQueueDiscard" xml:space="preserve"><value>Discard</value></data>
+  <data name="CloudQueueConfirmDiscard" xml:space="preserve"><value>Confirm discard (keep iCloud copy)</value></data>
+  <data name="CloudSignOutPendingWarning" xml:space="preserve"><value>You still have {0} unsent changes not uploaded to iCloud. Upload them first so nothing is left behind.</value></data>
+  <data name="CloudForgetLocalCopy" xml:space="preserve"><value>Also delete the cached local iCloud library on this PC</value></data>
+  <data name="CloudUploadAndSignOut" xml:space="preserve"><value>Upload and sign out</value></data>
+  <data name="CloudSignOutAnyway" xml:space="preserve"><value>Sign out anyway</value></data>
 </root>

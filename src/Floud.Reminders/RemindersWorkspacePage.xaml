@@ -336,7 +336,7 @@
                                 <Button x:Name="RefusedRetryButton" Click="RefusedRetry_Click" />
                             </InfoBar.ActionButton>
                             <InfoBar.Content>
-                                <Button x:Name="RefusedDiscardButton" Margin="0,0,0,12" Click="RefusedDiscard_Click" />
+                                <Button x:Name="RefusedManageButton" Margin="0,0,0,12" Click="ManageSyncQueue_Click" />
                             </InfoBar.Content>
                         </InfoBar>
 
@@ -532,20 +532,27 @@
         <Grid
             Grid.Row="2"
             Margin="16,4,16,8"
-            ColumnDefinitions="Auto,*"
+            ColumnDefinitions="Auto,*,Auto"
             ColumnSpacing="8"
             Visibility="{x:Bind local:RemindersWorkspacePage.Show(ViewModel.Account.ShowLibrary), Mode=OneWay}">
             <ProgressRing
                 Width="16"
                 Height="16"
-                IsActive="{x:Bind ViewModel.Account.IsBusy, Mode=OneWay, FallbackValue=False}"
-                Visibility="{x:Bind local:RemindersWorkspacePage.Show(ViewModel.Account.IsBusy), Mode=OneWay}" />
+                IsActive="{x:Bind ViewModel.Account.ShowSyncActivity, Mode=OneWay, FallbackValue=False}"
+                Visibility="{x:Bind local:RemindersWorkspacePage.Show(ViewModel.Account.ShowSyncActivity), Mode=OneWay}" />
             <TextBlock
                 Grid.Column="1"
+                VerticalAlignment="Center"
                 AutomationProperties.AutomationId="CloudActivity"
                 AutomationProperties.LiveSetting="Polite"
                 Text="{x:Bind ViewModel.Account.StatusLine, Mode=OneWay, FallbackValue=''}"
                 Style="{StaticResource FloudSecondaryTextStyle}" />
+            <HyperlinkButton
+                Grid.Column="2"
+                Padding="6,2"
+                FontSize="12"
+                Content="{x:Bind ViewModel.Account.ChannelStatusLabel, Mode=OneWay, FallbackValue=''}"
+                Click="ManageSyncQueue_Click" />
         </Grid>
 
         <StackPanel

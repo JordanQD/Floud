@@ -89,7 +89,31 @@ public sealed partial class NotesWorkspaceViewModel
         }
     }
 
-    private async void Account_LibraryRefreshed(object? sender, EventArgs args) => await RefreshLiveAsync();
+    private async void Account_LibraryRefreshed(object? sender, EventArgs args) => await RefreshLiveAsync(silent: false);
+
+    private async void Account_RemoteChangesArrived(object? sender, EventArgs args)
+    {
+        if (IsPreview || !Account.ShowLibrary || HasPendingBody || IsComposing)
+            return;
+
+        string? currentId = SelectedNote?.Id;
+        await RefreshLiveAsync(currentId, silent: true);
+
+        if (currentId is not null && SelectedNote?.Id == currentId && !HasPendingBody && !IsComposing && !IsDetailLoading
+            && liveDocument is { Locked: false } current && current.Id == currentId)
+        {
+            NoteDocument? latest = await Account.ReadAsync(session => session.NoteAsync(currentId));
+            if (latest is not null && !HasPendingBody && !IsComposing && ReferenceEquals(liveDocument, current)
+                && (latest.Text != current.Text || !latest.Spans.SequenceEqual(current.Spans)))
+            {
+                await ReloadSelectedNoteAsync();
+            }
+            else if (latest is not null && ReferenceEquals(liveDocument, current))
+            {
+                liveDocument = latest;
+            }
+        }
+    }
 
     private async void Account_BackgroundSyncCompleted(object? sender, EventArgs args)
     {
@@ -108,22 +132,28 @@ public sealed partial class NotesWorkspaceViewModel
         }
     }
 
-    private async Task RefreshLiveAsync(string? preferredId = null)
+    private async Task RefreshLiveAsync(string? preferredId = null, bool silent = false)
     {
         if (IsPreview || !Account.ShowLibrary || HasPendingBody || IsComposing)
             return;
 
         int request = ++listRequest;
-        IsLoading = true;
-        HasLoadError = false;
+        if (!silent)
+        {
+            IsLoading = true;
+            HasLoadError = false;
+        }
         var source = await Account.ReadAsync(session => session.NoteFoldersAsync());
         if (request != listRequest || !Account.ShowLibrary)
             return;
 
         if (source is null)
         {
-            HasLoadError = true;
-            IsLoading = false;
+            if (!silent)
+            {
+                HasLoadError = true;
+                IsLoading = false;
+            }
             return;
         }
 
@@ -139,17 +169,20 @@ public sealed partial class NotesWorkspaceViewModel
                 folder.Trash ? FolderKind.Trash : FolderKind.Folder, (int)folder.Count));
         SelectedFolder = Folders.FirstOrDefault(folder => folder.Id == selectedId) ?? AllFolder;
 
-        await SearchLiveAsync(preferredId);
+        await SearchLiveAsync(preferredId, silent);
     }
 
-    public async Task SearchLiveAsync(string? preferredId = null)
+    public async Task SearchLiveAsync(string? preferredId = null, bool silent = false)
     {
         if (IsPreview || !Account.ShowLibrary || !await SaveBodyAsync())
             return;
 
         int request = ++listRequest;
-        IsLoading = true;
-        HasLoadError = false;
+        if (!silent)
+        {
+            IsLoading = true;
+            HasLoadError = false;
+        }
         NotesFolder folder = SelectedFolder;
         string query = Query.Trim();
         var result = await Account.ReadAsync(session => session.NotesAsync(
@@ -159,8 +192,11 @@ public sealed partial class NotesWorkspaceViewModel
 
         if (result is null)
         {
-            HasLoadError = true;
-            IsLoading = false;
+            if (!silent)
+            {
+                HasLoadError = true;
+                IsLoading = false;
+            }
             return;
         }
 
@@ -315,10 +351,21 @@ public sealed partial class NotesWorkspaceViewModel
             return;
         }
 
-        string? hint = await Account.ReadAsync(async session => await session.NotePasswordHintAsync(note.Id) ?? string.Empty);
-        if (SelectedNote?.Id != note.Id)
-            return;
-        LockedPasswordHint = string.IsNullOrWhiteSpace(hint) ? Text("LockedNoHint") : hint;
+        try
+        {
+            string? hint = await Account.Session.NotePasswordHintAsync(note.Id);
+            if (SelectedNote?.Id != note.Id)
+                return;
+            LockedPasswordHint = string.IsNullOrWhiteSpace(hint) ? Text("LockedNoHint") : hint;
+        }
+        catch (Exception error) when (error is SkykeepException or InvalidOperationException or IOException)
+        {
+            if (SelectedNote?.Id != note.Id)
+                return;
+            UnlockError = TranslateUnlockError(error, out bool noteGone);
+            if (noteGone)
+                _ = RefreshLiveAsync(silent: true);
+        }
     }
 
     public async Task<bool> UnlockSelectedNoteAsync(string password)
@@ -359,13 +406,49 @@ public sealed partial class NotesWorkspaceViewModel
         }
         catch (Exception error) when (error is SkykeepException or InvalidOperationException or IOException)
         {
-            UnlockError = Text("LockedWrongPassword");
+            UnlockError = TranslateUnlockError(error, out bool noteGone);
+            if (noteGone)
+                _ = RefreshLiveAsync(silent: true);
             return false;
         }
         finally
         {
             IsUnlocking = false;
         }
+    }
+
+    private string TranslateUnlockError(Exception error, out bool noteGone)
+    {
+        noteGone = false;
+        string raw = error.Message?.Trim() ?? string.Empty;
+        if (raw.Length == 0)
+            return Text("LockedWrongPassword");
+
+        if (raw.Contains("Apple no longer has that note", StringComparison.OrdinalIgnoreCase))
+        {
+            noteGone = true;
+            return Text("LockedNoteDeleted");
+        }
+
+        if (raw.Contains("password didn’t open", StringComparison.OrdinalIgnoreCase)
+            || raw.Contains("password didn't open", StringComparison.OrdinalIgnoreCase))
+        {
+            return Text("LockedPasswordIncorrect");
+        }
+
+        if (raw.Contains("locked in a way", StringComparison.OrdinalIgnoreCase))
+        {
+            int detailStart = raw.IndexOf('(');
+            string baseMessage = Text("LockedUnsupportedScheme");
+            return detailStart >= 0
+                ? $"{baseMessage}\n{raw[detailStart..]}"
+                : baseMessage;
+        }
+
+        if (raw.Contains("too long", StringComparison.OrdinalIgnoreCase))
+            return Text("LockedNoteTooLong");
+
+        return string.Format(Text("LockedUnlockFailedDetail"), raw);
     }
 
     public void LockSelectedNote()

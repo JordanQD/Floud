@@ -29,6 +29,7 @@ public sealed partial class NotesWorkspacePage : Page
         SortByModifiedItem.Text = ViewModel.Text("SortByModifiedText");
         SortByTitleItem.Text = ViewModel.Text("SortByTitleText");
         GroupByDateItem.Text = ViewModel.Text("GroupByDateText");
+        ManageRefusedButton.Content = ViewModel.Account.Text("CloudManageButton");
         WorkspaceTitleBar.Title = ViewModel.Text("AppTitle");
         if (ViewModel.IsPreview)
             WorkspaceTitleBar.Subtitle = ViewModel.Text("PreviewLabel");
@@ -54,6 +55,12 @@ public sealed partial class NotesWorkspacePage : Page
     public static Visibility Show(bool value) => value ? Visibility.Visible : Visibility.Collapsed;
     public static Visibility Hide(bool value) => Show(!value);
     public static bool Invert(bool value) => !value;
+
+    private async void ManageSyncQueue_Click(object sender, RoutedEventArgs args)
+    {
+        if (!ViewModel.IsPreview && ViewModel.Account.ShowLibrary)
+            await SyncChangesDialog.ShowAsync(this, ViewModel.Account);
+    }
 
     private static Symbol GetFolderIcon(FolderKind kind) => kind switch
     {

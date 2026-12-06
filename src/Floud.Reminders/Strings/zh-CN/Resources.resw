@@ -244,4 +244,28 @@
   <data name="ErrorInvalidUrl" xml:space="preserve"><value>链接格式无效，请输入有效的网址（如 https://example.com）。</value></data>
   <data name="ErrorRepeatEndBeforeDue" xml:space="preserve"><value>结束重复日期不能早于提醒的截止日期。</value></data>
   <data name="ErrorReminderNotOnCloud" xml:space="preserve"><value>这条提醒尚未同步到 iCloud 或已在其他设备删除，请先同步后重试。</value></data>
+  <data name="CloudChannelLive" xml:space="preserve"><value>实时推送已连接</value></data>
+  <data name="CloudChannelPolling" xml:space="preserve"><value>自动轮询</value></data>
+  <data name="CloudRegionChina" xml:space="preserve"><value>中国区 iCloud</value></data>
+  <data name="CloudAdpOpen" xml:space="preserve"><value>数据访问已就绪</value></data>
+  <data name="CloudAdpWaiting" xml:space="preserve"><value>等待设备批准</value></data>
+  <data name="CloudAdpNeeded" xml:space="preserve"><value>需要设备批准</value></data>
+  <data name="CloudSyncClosing" xml:space="preserve"><value>正在上传更改后关闭…</value></data>
+  <data name="CloudSessionExpired" xml:space="preserve"><value>iCloud 会话已过期，请重新验证。</value></data>
+  <data name="CloudRefusedBannerTitle" xml:space="preserve"><value>有 {0} 项更改未被 iCloud 接受</value></data>
+  <data name="CloudManageQueueButton" xml:space="preserve"><value>管理同步队列（待上传 {0} · 失败 {1}）</value></data>
+  <data name="CloudManageButton" xml:space="preserve"><value>管理</value></data>
+  <data name="CloudQueueDialogTitle" xml:space="preserve"><value>待同步与失败更改</value></data>
+  <data name="CloudUploadNow" xml:space="preserve"><value>立即上传</value></data>
+  <data name="CloudQueueEmpty" xml:space="preserve"><value>所有本地更改均已同步到 iCloud。</value></data>
+  <data name="CloudRefusedSectionTitle" xml:space="preserve"><value>被 iCloud 拒绝的更改（{0}）</value></data>
+  <data name="CloudPendingSectionTitle" xml:space="preserve"><value>等待上传的更改（{0}）</value></data>
+  <data name="CloudPendingItemDetail" xml:space="preserve"><value>操作：{0} · 已尝试 {1} 次</value></data>
+  <data name="CloudQueueRetry" xml:space="preserve"><value>重试</value></data>
+  <data name="CloudQueueDiscard" xml:space="preserve"><value>放弃</value></data>
+  <data name="CloudQueueConfirmDiscard" xml:space="preserve"><value>确认放弃（保留 iCloud 版本）</value></data>
+  <data name="CloudSignOutPendingWarning" xml:space="preserve"><value>仍有 {0} 项更改尚未上传到 iCloud。建议先同步上传再退出，避免未提交更改无法发出。</value></data>
+  <data name="CloudForgetLocalCopy" xml:space="preserve"><value>同时清除本机缓存的 iCloud 资料库副本</value></data>
+  <data name="CloudUploadAndSignOut" xml:space="preserve"><value>先上传再退出</value></data>
+  <data name="CloudSignOutAnyway" xml:space="preserve"><value>仍然退出</value></data>
 </root>

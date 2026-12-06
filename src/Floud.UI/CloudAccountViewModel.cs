@@ -1,7 +1,9 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using Floud.Core;
+using Microsoft.UI.Dispatching;
 using Microsoft.Windows.ApplicationModel.Resources;
 using Skykeep.Sdk;
+using Windows.Networking.Connectivity;
 
 namespace Floud.UI;
 
@@ -12,19 +14,37 @@ public sealed record CodeDelivery(string Label, ulong? PhoneId)
     public override string ToString() => Label;
 }
 
-public sealed partial class CloudAccountViewModel(CloudLibrary library) : ObservableObject, IAsyncDisposable
+public sealed partial class CloudAccountViewModel : ObservableObject, IAsyncDisposable
 {
+    private readonly CloudLibrary library;
     private readonly ResourceLoader resources = new();
     private readonly CloudSession session = new();
-    private CancellationTokenSource? autoSyncDelay;
-    private bool isBackgroundSyncing;
+    private DispatcherQueue? dispatcher;
+    private CancellationTokenSource? autoUploadDelay;
+    private CancellationTokenSource? retryBackoffCts;
+    private CancellationTokenSource? pushLoopCts;
+    private CloudPushWatcher? pushWatcher;
+    private PushWindowPresence currentPresence = PushWindowPresence.Focused;
+    private bool isDrainingOutbox;
+    private bool isPullingRemote;
+    private bool hasDeferredPull;
+    private int consecutiveUploadFailures;
+    private bool networkSubscribed;
     private bool shuttingDown;
 
+    public CloudAccountViewModel(CloudLibrary library)
+    {
+        this.library = library;
+        dispatcher = DispatcherQueue.GetForCurrentThread();
+    }
+
+    public CloudLibrary Library => library;
     public CloudSession Session => session;
     public Func<bool>? CanAutoSync { get; set; }
     public Func<string?>? SelectedNoteIdProvider { get; set; }
     public event EventHandler? LibraryRefreshed;
     public event EventHandler? BackgroundSyncCompleted;
+    public event EventHandler? RemoteChangesArrived;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowSignIn), nameof(ShowCode),
@@ -33,8 +53,31 @@ public sealed partial class CloudAccountViewModel(CloudLibrary library) : Observ
     public partial AccountStep Step { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanAct), nameof(CanVerify), nameof(CanSend))]
+    [NotifyPropertyChangedFor(nameof(CanAct), nameof(CanVerify), nameof(CanSend), nameof(ShowSyncActivity))]
     public partial bool IsBusy { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowSyncActivity))]
+    public partial bool IsSyncing { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ChannelStatusLabel))]
+    public partial bool IsLivePushConnected { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPendingChanges))]
+    public partial uint PendingCount { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasRefusedChanges), nameof(RefusedBannerTitle), nameof(FirstRefusedSummary))]
+    public partial IReadOnlyList<RefusedChange> RefusedChanges { get; private set; } = [];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AccountDisplayName))]
+    public partial AccountInfo? AccountInfo { get; private set; }
+
+    [ObservableProperty]
+    public partial ReadAccessState DataAccessState { get; private set; } = ReadAccessState.Open;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasError), nameof(StatusLine))]
@@ -66,6 +109,9 @@ public sealed partial class CloudAccountViewModel(CloudLibrary library) : Observ
     public bool ShowLibrary => Step == AccountStep.Library;
     public bool ShowBack => ShowSignIn || ShowCode || ShowApproval;
     public bool CanAct => !IsBusy;
+    public bool ShowSyncActivity => IsBusy || IsSyncing;
+    public bool HasPendingChanges => PendingCount > 0;
+    public bool HasRefusedChanges => RefusedChanges.Count > 0;
     private bool HasDelivery => DeliveryIndex >= 0 && DeliveryIndex < Deliveries.Count;
     public bool CanVerify => CanAct && HasDelivery;
     public bool CanSend => CanVerify && !CodeRequestsLimited;
@@ -76,6 +122,25 @@ public sealed partial class CloudAccountViewModel(CloudLibrary library) : Observ
     public string Description => Text("CloudDescription" + Step);
     public string ConnectAction => Text(Step == AccountStep.ProfileBusy ? "CloudRetryConnection" : "CloudConnect");
     public string ApprovalAction => Text(Step == AccountStep.AccessWaiting ? "CloudCheckApproval" : "CloudRequestApproval");
+    public string RefusedBannerTitle => string.Format(Text("CloudRefusedBannerTitle"), RefusedChanges.Count);
+    public string FirstRefusedSummary => RefusedChanges.Count > 0
+        ? $"{RefusedChanges[0].What} — {RefusedChanges[0].Reason}"
+        : string.Empty;
+    public string ChannelStatusLabel => Text(IsLivePushConnected ? "CloudChannelLive" : "CloudChannelPolling");
+    public string AccountDisplayName
+    {
+        get
+        {
+            if (AccountInfo is null)
+                return Text("CloudSignedIn");
+            string? id = !string.IsNullOrWhiteSpace(AccountInfo.AppleId)
+                ? AccountInfo.AppleId
+                : AccountInfo.AccountEmail;
+            if (!string.IsNullOrWhiteSpace(AccountInfo.AccountName) && !string.IsNullOrWhiteSpace(id))
+                return $"{AccountInfo.AccountName} ({id})";
+            return id ?? AccountInfo.AccountName ?? Text("CloudSignedIn");
+        }
+    }
 
     public string Text(string key) => resources.GetString(key);
 
@@ -85,6 +150,7 @@ public sealed partial class CloudAccountViewModel(CloudLibrary library) : Observ
 
     private Task OpenAsync(bool showSignIn) => ActAsync("CloudOpenFailed", async () =>
     {
+        dispatcher ??= DispatcherQueue.GetForCurrentThread();
         if (!await session.OpenAsync())
         {
             Step = AccountStep.ProfileBusy;
@@ -143,12 +209,14 @@ public sealed partial class CloudAccountViewModel(CloudLibrary library) : Observ
 
     public Task SyncAsync(string? selectedNoteId = null)
     {
-        CancelAutoSync();
+        CancelAutoUpload();
+        CancelRetryBackoff();
         return ActAsync("CloudSyncFailed", async () =>
         {
             if (!ShowLibrary)
                 return;
 
+            IsSyncing = true;
             Activity = Text("CloudSyncRunning");
             try
             {
@@ -171,17 +239,23 @@ public sealed partial class CloudAccountViewModel(CloudLibrary library) : Observ
                         selectedNoteReadFailed = true;
                     }
                 }
+                consecutiveUploadFailures = 0;
+                hasDeferredPull = false;
+                await RefreshQueueStatusAsync();
                 LibraryRefreshed?.Invoke(this, EventArgs.Empty);
-                uint pending = await session.PendingAsync();
                 Activity = result.Paused || result.Refused.Count > 0 || result.Waiting > 0
                     ? Text("CloudSyncIncomplete")
                     : selectedNoteReadFailed ? Text("CloudReadFailed")
-                    : pending != 0 ? string.Format(Text("CloudSyncPending"), pending)
-                    : string.Format(Text("CloudSyncComplete"), DateTimeOffset.Now);
+                    : PendingCount != 0 ? string.Format(Text("CloudSyncPending"), PendingCount)
+                    : FormatSyncedActivity();
             }
             catch (Exception error) when (IsSdkFailure(error))
             {
                 Activity = Text("CloudSyncFailed");
+            }
+            finally
+            {
+                IsSyncing = false;
             }
         });
     }
@@ -191,14 +265,15 @@ public sealed partial class CloudAccountViewModel(CloudLibrary library) : Observ
         if (!ShowLibrary || shuttingDown)
             return false;
 
-        CancelAutoSync();
+        CancelAutoUpload();
         try
         {
             await write(session);
             Error = string.Empty;
             Activity = Text("CloudWriteQueued");
+            await RefreshQueueStatusAsync();
             if (ShowLibrary && !shuttingDown)
-                ScheduleAutoSync();
+                ScheduleAutoUpload();
             return true;
         }
         catch (Exception error) when (IsSdkFailure(error))
@@ -213,7 +288,7 @@ public sealed partial class CloudAccountViewModel(CloudLibrary library) : Observ
         if (!ShowLibrary || !CanAct || shuttingDown)
             return false;
 
-        CancelAutoSync();
+        CancelAutoUpload();
         bool saved = false;
         try
         {
@@ -223,8 +298,10 @@ public sealed partial class CloudAccountViewModel(CloudLibrary library) : Observ
                 saved = true;
                 Activity = Text(queued ? "CloudWriteQueued" : "CloudWriteComplete");
             });
+            if (saved)
+                await RefreshQueueStatusAsync();
             if (saved && queued && ShowLibrary && !shuttingDown)
-                ScheduleAutoSync();
+                ScheduleAutoUpload();
             return saved;
         }
         finally
@@ -243,15 +320,17 @@ public sealed partial class CloudAccountViewModel(CloudLibrary library) : Observ
         if (!ShowLibrary || shuttingDown)
             return (false, Text("CloudWriteFailed"));
 
-        CancelAutoSync();
+        CancelAutoUpload();
         try
         {
-            uint pending = await session.PendingAsync();
+            uint pending = await session.PendingAsync(library);
             if (pending == 0)
                 return (true, null);
 
+            IsSyncing = true;
             Activity = Text("CloudSyncRunning");
-            SyncResult result = await session.SyncAsync(library, uploadPendingChanges: true);
+            SyncResult result = await session.DrainOutboxAsync(library);
+            await RefreshQueueStatusAsync();
             if (result.Paused)
                 return (false, Text("CloudSyncIncomplete"));
             if (result.Refused.Count > 0)
@@ -264,6 +343,10 @@ public sealed partial class CloudAccountViewModel(CloudLibrary library) : Observ
             Error = message;
             return (false, message);
         }
+        finally
+        {
+            IsSyncing = false;
+        }
     }
 
     /// <summary>
@@ -275,7 +358,7 @@ public sealed partial class CloudAccountViewModel(CloudLibrary library) : Observ
         if (!ShowLibrary || shuttingDown)
             return (false, Text("CloudWriteFailed"));
 
-        CancelAutoSync();
+        CancelAutoUpload();
         try
         {
             await write(session);
@@ -291,123 +374,180 @@ public sealed partial class CloudAccountViewModel(CloudLibrary library) : Observ
         }
     }
 
-    private string FormatSdkError(Exception error)
+    public void UpdateWindowPresence(PushWindowPresence presence)
     {
-        string raw = error.Message?.Trim() ?? string.Empty;
-        if (raw.Length == 0)
-            return Text("CloudWriteFailed");
-        return raw;
+        currentPresence = presence;
+        pushWatcher?.SetPresence(presence);
+        if (presence == PushWindowPresence.Focused && ShowLibrary && !shuttingDown)
+        {
+            pushWatcher?.Wake();
+            if (PendingCount > 0)
+                _ = DrainOutboxInBackgroundAsync();
+            else if (hasDeferredPull && CanAutoSync?.Invoke() != false)
+                _ = PullIncrementalInBackgroundAsync();
+        }
+    }
+
+    public void NotifyEditingSettled()
+    {
+        if (!ShowLibrary || shuttingDown)
+            return;
+        if (hasDeferredPull && CanAutoSync?.Invoke() != false)
+            _ = PullIncrementalInBackgroundAsync();
     }
 
     public void DeferAutoSync()
     {
-        if (autoSyncDelay is not null)
-            ScheduleAutoSync();
+        if (autoUploadDelay is not null)
+            ScheduleAutoUpload();
     }
 
-    private void CancelAutoSync()
+    public async Task RefreshQueueStatusAsync()
     {
-        autoSyncDelay?.Cancel();
-        autoSyncDelay?.Dispose();
-        autoSyncDelay = null;
-    }
-
-    private void ScheduleAutoSync()
-    {
-        CancelAutoSync();
-        var cts = new CancellationTokenSource();
-        autoSyncDelay = cts;
-        _ = RunAutoSyncAsync(cts);
-    }
-
-    private async Task RunAutoSyncAsync(CancellationTokenSource cts)
-    {
-        try
-        {
-            await Task.Delay(TimeSpan.FromSeconds(5), cts.Token);
-            if (cts.IsCancellationRequested || shuttingDown || !ShowLibrary)
-                return;
-            if (IsBusy || isBackgroundSyncing || CanAutoSync?.Invoke() == false)
-            {
-                ScheduleAutoSync();
-                return;
-            }
-            await SyncInBackgroundAsync();
-        }
-        catch (OperationCanceledException)
-        {
-        }
-    }
-
-    private async Task SyncInBackgroundAsync()
-    {
-        if (IsBusy || isBackgroundSyncing || shuttingDown || !ShowLibrary)
+        if (!ShowLibrary || shuttingDown)
             return;
 
-        isBackgroundSyncing = true;
         try
         {
-            Activity = Text("CloudSyncRunning");
-            if (!await session.AppleReachableAsync())
-            {
-                Activity = Text("CloudOffline");
-                return;
-            }
-
-            SyncResult result = await session.SyncAsync(library, uploadPendingChanges: true);
-            if (shuttingDown || !ShowLibrary)
-                return;
-
-            string? selectedNoteId = CanAutoSync?.Invoke() != false ? SelectedNoteIdProvider?.Invoke() : null;
-            if (!result.Paused && library == CloudLibrary.Notes && selectedNoteId is not null)
-            {
-                try
-                {
-                    await session.RefreshSelectedNoteAsync(selectedNoteId);
-                }
-                catch (Exception error) when (IsSdkFailure(error))
-                {
-                }
-            }
-
-            uint pending = await session.PendingAsync();
-            Activity = result.Paused || result.Refused.Count > 0 || result.Waiting > 0
-                ? Text("CloudSyncIncomplete")
-                : pending != 0 ? string.Format(Text("CloudSyncPending"), pending)
-                : string.Format(Text("CloudSyncComplete"), DateTimeOffset.Now);
-
-            if (ShowLibrary && !shuttingDown)
-                BackgroundSyncCompleted?.Invoke(this, EventArgs.Empty);
+            string serviceName = library == CloudLibrary.Notes ? "notes" : "reminders";
+            uint pending = await session.PendingAsync(library);
+            var allRefused = await session.RefusedChangesAsync();
+            var serviceRefused = allRefused
+                .Where(item => string.Equals(item.Service, serviceName, StringComparison.OrdinalIgnoreCase))
+                .ToArray();
+            PendingCount = pending;
+            RefusedChanges = serviceRefused;
         }
         catch (Exception error) when (IsSdkFailure(error))
         {
-            Activity = Text("CloudSyncFailed");
-        }
-        finally
-        {
-            isBackgroundSyncing = false;
         }
     }
 
-    public Task SignOutAsync() => ActAsync("CloudSignOutFailed", async () =>
+    public Task<IReadOnlyList<PendingChange>> GetPendingChangesAsync() =>
+        ShowLibrary && !shuttingDown
+            ? session.PendingChangesAsync(library)
+            : Task.FromResult<IReadOnlyList<PendingChange>>([]);
+
+    public async Task<uint> GetTotalPendingCountAsync()
     {
-        CancelAutoSync();
-        await session.SignOutAsync();
+        if (!ShowLibrary || shuttingDown)
+            return 0;
+        try
+        {
+            return await session.PendingAsync(null);
+        }
+        catch (Exception error) when (IsSdkFailure(error))
+        {
+            return PendingCount;
+        }
+    }
+
+    public async Task ResendRefusedChangeAsync(long changeId)
+    {
+        if (!ShowLibrary || shuttingDown)
+            return;
+
+        try
+        {
+            await session.ResendRefusedChangeAsync(changeId);
+            await RefreshQueueStatusAsync();
+            await DrainOutboxInBackgroundAsync();
+        }
+        catch (Exception error) when (IsSdkFailure(error))
+        {
+            Error = FormatSdkError(error);
+        }
+    }
+
+    public async Task DiscardRefusedChangeAsync(long changeId)
+    {
+        if (!ShowLibrary || shuttingDown)
+            return;
+
+        try
+        {
+            await session.DiscardRefusedChangeAsync(changeId);
+            await RefreshQueueStatusAsync();
+            await PullIncrementalInBackgroundAsync();
+        }
+        catch (Exception error) when (IsSdkFailure(error))
+        {
+            Error = FormatSdkError(error);
+        }
+    }
+
+    public async Task UploadPendingNowAsync()
+    {
+        if (!ShowLibrary || shuttingDown)
+            return;
+        CancelAutoUpload();
+        CancelRetryBackoff();
+        await DrainOutboxInBackgroundAsync();
+    }
+
+    /// <summary>
+    /// Bounded best-effort upload of queued local edits when the window is closing.
+    /// Never throws or blocks beyond <paramref name="timeout"/>; any unsent edits remain durable in SQLite outbox.
+    /// </summary>
+    public async Task FlushBeforeCloseAsync(TimeSpan timeout)
+    {
+        CancelAutoUpload();
+        CancelRetryBackoff();
+        await StopPushWatcherAsync();
+        if (!ShowLibrary || shuttingDown)
+            return;
+
+        try
+        {
+            uint pending = await session.PendingAsync(library);
+            if (pending == 0)
+                return;
+
+            Activity = Text("CloudSyncClosing");
+            Task flushTask = Task.Run(async () =>
+            {
+                if (!await session.AppleReachableAsync().ConfigureAwait(false))
+                    return;
+                await session.DrainOutboxAsync(library).ConfigureAwait(false);
+            });
+            await Task.WhenAny(flushTask, Task.Delay(timeout));
+        }
+        catch (Exception error) when (IsSdkFailure(error))
+        {
+        }
+    }
+
+    public Task SignOutAsync(bool forgetLocalData = false) => ActAsync("CloudSignOutFailed", async () =>
+    {
+        CancelAutoUpload();
+        CancelRetryBackoff();
+        await StopPushWatcherAsync();
+        await session.SignOutAsync(forgetLocalData);
         Reset();
     });
 
     public Task BackAsync() => ActAsync("CloudOpenFailed", async () =>
     {
-        CancelAutoSync();
+        CancelAutoUpload();
+        CancelRetryBackoff();
+        await StopPushWatcherAsync();
         await session.DisconnectAsync();
         Reset();
     });
 
     private void Reset()
     {
+        UnsubscribeNetwork();
         Deliveries = [];
         DeliveryIndex = -1;
         Activity = string.Empty;
+        PendingCount = 0;
+        RefusedChanges = [];
+        AccountInfo = null;
+        IsLivePushConnected = false;
+        IsSyncing = false;
+        hasDeferredPull = false;
+        consecutiveUploadFailures = 0;
         Step = AccountStep.Welcome;
     }
 
@@ -456,7 +596,6 @@ public sealed partial class CloudAccountViewModel(CloudLibrary library) : Observ
         var deliveries = new List<CodeDelivery>();
         if (!options.SecurityKeyRequired)
         {
-            // The reported count is a delivery hint. The user may already have a device code.
             deliveries.Add(new CodeDelivery(Text("CloudTrustedDevice"), null));
             deliveries.AddRange(options.Phones.Select(phone => new CodeDelivery(
                 string.Format(Text("CloudSms"), phone.MaskedNumber), phone.Id)));
@@ -470,6 +609,7 @@ public sealed partial class CloudAccountViewModel(CloudLibrary library) : Observ
 
     private void ApplyAccess(ReadAccess access)
     {
+        DataAccessState = access.State;
         Step = access.State switch
         {
             ReadAccessState.Open => AccountStep.Library,
@@ -479,24 +619,399 @@ public sealed partial class CloudAccountViewModel(CloudLibrary library) : Observ
         if (ShowLibrary)
         {
             Activity = string.Empty;
-            _ = RefreshPendingAsync();
+            SubscribeNetwork();
+            _ = InitializeLibrarySessionAsync();
             LibraryRefreshed?.Invoke(this, EventArgs.Empty);
         }
     }
 
-    private async Task RefreshPendingAsync()
+    private async Task InitializeLibrarySessionAsync()
     {
         try
         {
-            uint pending = await session.PendingAsync();
-            if (ShowLibrary && !shuttingDown && Activity.Length == 0 && pending != 0)
-                Activity = string.Format(Text("CloudSyncPending"), pending);
+            AccountInfo = await session.AccountInfoAsync();
         }
         catch (Exception error) when (IsSdkFailure(error))
         {
-            if (ShowLibrary && !shuttingDown && Activity.Length == 0)
-                Activity = Text("CloudReadFailed");
         }
+
+        await RefreshQueueStatusAsync();
+        if (ShowLibrary && !shuttingDown && PendingCount > 0)
+        {
+            Activity = string.Format(Text("CloudSyncPending"), PendingCount);
+            _ = DrainOutboxInBackgroundAsync();
+        }
+
+        if (ShowLibrary && !shuttingDown)
+            StartPushWatcherLoop();
+    }
+
+    private void StartPushWatcherLoop()
+    {
+        _ = RunPushWatcherLifecycleAsync();
+    }
+
+    private async Task RunPushWatcherLifecycleAsync()
+    {
+        await StopPushWatcherAsync();
+        if (!ShowLibrary || shuttingDown)
+            return;
+
+        var cts = new CancellationTokenSource();
+        pushLoopCts = cts;
+        try
+        {
+            CloudPushWatcher watcher = await session.OpenPushWatcherAsync(library);
+            if (cts.IsCancellationRequested || !ShowLibrary || shuttingDown)
+            {
+                await watcher.DisposeAsync();
+                return;
+            }
+            pushWatcher = watcher;
+            watcher.SetPresence(currentPresence);
+
+            while (!cts.IsCancellationRequested && ShowLibrary && !shuttingDown)
+            {
+                PushNotification ev = await watcher.NextEventAsync(10_000, cts.Token);
+                if (cts.IsCancellationRequested || !ShowLibrary || shuttingDown)
+                    break;
+
+                switch (ev.Kind)
+                {
+                    case PushEventKind.ChannelUp:
+                        IsLivePushConnected = true;
+                        break;
+                    case PushEventKind.ChannelDown:
+                        IsLivePushConnected = false;
+                        break;
+                    case PushEventKind.Changed:
+                        await HandleRemoteChangeSignalAsync();
+                        break;
+                    case PushEventKind.ReauthRequired:
+                        IsLivePushConnected = false;
+                        bool recovered = await TryRenewSessionAsync();
+                        if (recovered && !cts.IsCancellationRequested && ShowLibrary && !shuttingDown)
+                        {
+                            StartPushWatcherLoop();
+                            return;
+                        }
+                        return;
+                    case PushEventKind.Stopped:
+                        IsLivePushConnected = false;
+                        return;
+                }
+            }
+        }
+        catch (Exception error) when (IsSdkFailure(error) || error is OperationCanceledException)
+        {
+            IsLivePushConnected = false;
+        }
+    }
+
+    private async Task HandleRemoteChangeSignalAsync()
+    {
+        if (!ShowLibrary || shuttingDown)
+            return;
+
+        if (CanAutoSync?.Invoke() == false)
+        {
+            hasDeferredPull = true;
+            return;
+        }
+
+        await PullIncrementalInBackgroundAsync();
+    }
+
+    private async Task<bool> TryRenewSessionAsync()
+    {
+        try
+        {
+            SessionHealth health = await session.EnsureSessionAsync();
+            if (health == SessionHealth.Alive)
+                return true;
+            if (health is SessionHealth.SignIn or SessionHealth.Code or SessionHealth.SignedOut)
+            {
+                Error = Text("CloudSessionExpired");
+                await RestoreOnLaunchAsync();
+            }
+        }
+        catch (Exception error) when (IsSdkFailure(error))
+        {
+        }
+        return false;
+    }
+
+    private async Task StopPushWatcherAsync()
+    {
+        pushLoopCts?.Cancel();
+        pushLoopCts?.Dispose();
+        pushLoopCts = null;
+
+        CloudPushWatcher? watcher = pushWatcher;
+        pushWatcher = null;
+        IsLivePushConnected = false;
+        if (watcher is not null)
+        {
+            try
+            {
+                await watcher.DisposeAsync();
+            }
+            catch
+            {
+            }
+        }
+    }
+
+    private void ScheduleAutoUpload()
+    {
+        CancelAutoUpload();
+        var cts = new CancellationTokenSource();
+        autoUploadDelay = cts;
+        _ = RunAutoUploadDelayAsync(cts);
+    }
+
+    private async Task RunAutoUploadDelayAsync(CancellationTokenSource cts)
+    {
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(3), cts.Token);
+            if (cts.IsCancellationRequested || shuttingDown || !ShowLibrary)
+                return;
+            if (IsBusy || isDrainingOutbox || CanAutoSync?.Invoke() == false)
+            {
+                ScheduleAutoUpload();
+                return;
+            }
+            await DrainOutboxInBackgroundAsync();
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private void ScheduleRetryBackoff()
+    {
+        CancelRetryBackoff();
+        if (!ShowLibrary || shuttingDown)
+            return;
+
+        int shift = Math.Clamp(consecutiveUploadFailures - 1, 0, 8);
+        TimeSpan delay = TimeSpan.FromSeconds(Math.Min(300, 2 * (1 << shift)));
+        var cts = new CancellationTokenSource();
+        retryBackoffCts = cts;
+        _ = RunRetryBackoffAsync(delay, cts);
+    }
+
+    private async Task RunRetryBackoffAsync(TimeSpan delay, CancellationTokenSource cts)
+    {
+        try
+        {
+            await Task.Delay(delay, cts.Token);
+            if (cts.IsCancellationRequested || shuttingDown || !ShowLibrary)
+                return;
+            if (PendingCount > 0)
+                await DrainOutboxInBackgroundAsync();
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private async Task DrainOutboxInBackgroundAsync()
+    {
+        if (IsBusy || isDrainingOutbox || shuttingDown || !ShowLibrary)
+            return;
+
+        isDrainingOutbox = true;
+        IsSyncing = true;
+        try
+        {
+            uint pending = await session.PendingAsync(library);
+            PendingCount = pending;
+            if (pending == 0)
+            {
+                consecutiveUploadFailures = 0;
+                return;
+            }
+
+            Activity = Text("CloudSyncRunning");
+            if (!await session.AppleReachableAsync())
+            {
+                Activity = Text("CloudOffline");
+                consecutiveUploadFailures++;
+                ScheduleRetryBackoff();
+                return;
+            }
+
+            SyncResult result = await session.DrainOutboxAsync(library);
+            if (shuttingDown || !ShowLibrary)
+                return;
+
+            await RefreshQueueStatusAsync();
+            if (PendingCount == 0 && !result.Paused && result.Refused.Count == 0)
+            {
+                consecutiveUploadFailures = 0;
+                CancelRetryBackoff();
+                Activity = FormatSyncedActivity();
+            }
+            else if (result.Paused || result.Refused.Count > 0)
+            {
+                Activity = Text("CloudSyncIncomplete");
+            }
+            else
+            {
+                Activity = string.Format(Text("CloudSyncPending"), PendingCount);
+                consecutiveUploadFailures++;
+                ScheduleRetryBackoff();
+            }
+
+            if (ShowLibrary && !shuttingDown)
+                BackgroundSyncCompleted?.Invoke(this, EventArgs.Empty);
+        }
+        catch (Exception error) when (IsSdkFailure(error))
+        {
+            Activity = Text("CloudSyncFailed");
+            consecutiveUploadFailures++;
+            ScheduleRetryBackoff();
+        }
+        finally
+        {
+            isDrainingOutbox = false;
+            IsSyncing = isPullingRemote;
+        }
+    }
+
+    private async Task PullIncrementalInBackgroundAsync()
+    {
+        if (IsBusy || isPullingRemote || shuttingDown || !ShowLibrary)
+            return;
+
+        isPullingRemote = true;
+        IsSyncing = true;
+        hasDeferredPull = false;
+        try
+        {
+            if (!await session.AppleReachableAsync())
+            {
+                Activity = Text("CloudOffline");
+                return;
+            }
+
+            SyncResult result = await session.PullIncrementalAsync(library);
+            if (shuttingDown || !ShowLibrary)
+                return;
+
+            string? selectedNoteId = CanAutoSync?.Invoke() != false ? SelectedNoteIdProvider?.Invoke() : null;
+            if (!result.Paused && library == CloudLibrary.Notes && selectedNoteId is not null)
+            {
+                try
+                {
+                    await session.RefreshSelectedNoteAsync(selectedNoteId);
+                }
+                catch (Exception error) when (IsSdkFailure(error))
+                {
+                }
+            }
+
+            await RefreshQueueStatusAsync();
+            if (PendingCount == 0 && !result.Paused && !HasRefusedChanges)
+                Activity = FormatSyncedActivity();
+
+            if (ShowLibrary && !shuttingDown)
+            {
+                RemoteChangesArrived?.Invoke(this, EventArgs.Empty);
+                BackgroundSyncCompleted?.Invoke(this, EventArgs.Empty);
+            }
+        }
+        catch (Exception error) when (IsSdkFailure(error))
+        {
+            // Keep quiet on transient background pull errors; push/poller retries automatically.
+        }
+        finally
+        {
+            isPullingRemote = false;
+            IsSyncing = isDrainingOutbox;
+        }
+    }
+
+    private string FormatSyncedActivity() =>
+        string.Format(Text("CloudSyncComplete"), DateTimeOffset.Now);
+
+    private void SubscribeNetwork()
+    {
+        if (networkSubscribed)
+            return;
+        try
+        {
+            NetworkInformation.NetworkStatusChanged += OnNetworkStatusChanged;
+            networkSubscribed = true;
+        }
+        catch
+        {
+        }
+    }
+
+    private void UnsubscribeNetwork()
+    {
+        if (!networkSubscribed)
+            return;
+        try
+        {
+            NetworkInformation.NetworkStatusChanged -= OnNetworkStatusChanged;
+        }
+        catch
+        {
+        }
+        networkSubscribed = false;
+    }
+
+    private void OnNetworkStatusChanged(object? sender)
+    {
+        if (shuttingDown || !ShowLibrary)
+            return;
+
+        var profile = NetworkInformation.GetInternetConnectionProfile();
+        bool online = profile is not null
+            && profile.GetNetworkConnectivityLevel() == NetworkConnectivityLevel.InternetAccess;
+        if (!online)
+            return;
+
+        void Resume()
+        {
+            if (shuttingDown || !ShowLibrary)
+                return;
+            pushWatcher?.Wake();
+            if (PendingCount > 0)
+            {
+                CancelRetryBackoff();
+                _ = DrainOutboxInBackgroundAsync();
+            }
+        }
+
+        if (dispatcher is not null)
+            dispatcher.TryEnqueue(Resume);
+        else
+            Resume();
+    }
+
+    private void CancelAutoUpload()
+    {
+        autoUploadDelay?.Cancel();
+        autoUploadDelay?.Dispose();
+        autoUploadDelay = null;
+    }
+
+    private void CancelRetryBackoff()
+    {
+        retryBackoffCts?.Cancel();
+        retryBackoffCts?.Dispose();
+        retryBackoffCts = null;
+    }
+
+    private string FormatSdkError(Exception error)
+    {
+        string raw = error.Message?.Trim() ?? string.Empty;
+        return raw.Length == 0 ? Text("CloudWriteFailed") : raw;
     }
 
     private async Task ActAsync(string failure, Func<Task> run)
@@ -527,7 +1042,10 @@ public sealed partial class CloudAccountViewModel(CloudLibrary library) : Observ
     public async ValueTask DisposeAsync()
     {
         shuttingDown = true;
-        CancelAutoSync();
+        UnsubscribeNetwork();
+        CancelAutoUpload();
+        CancelRetryBackoff();
+        await StopPushWatcherAsync();
         await session.DisposeAsync();
     }
 }

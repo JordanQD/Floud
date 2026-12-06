@@ -212,6 +212,11 @@
   <data name="LockNoteNow.Content" xml:space="preserve"><value>Lock now</value></data>
   <data name="LockedEnterPassword" xml:space="preserve"><value>Enter a password.</value></data>
   <data name="LockedWrongPassword" xml:space="preserve"><value>Incorrect password, or this lock type is not supported yet.</value></data>
+  <data name="LockedPasswordIncorrect" xml:space="preserve"><value>Incorrect password. Please try again.</value></data>
+  <data name="LockedUnsupportedScheme" xml:space="preserve"><value>This note's lock format is not supported by the current iCloud engine yet. Open it on an Apple device.</value></data>
+  <data name="LockedNoteTooLong" xml:space="preserve"><value>This locked note is too large to unlock in this version.</value></data>
+  <data name="LockedNoteDeleted" xml:space="preserve"><value>This note has been deleted from iCloud. Refreshing the list.</value></data>
+  <data name="LockedUnlockFailedDetail" xml:space="preserve"><value>Could not unlock this note: {0}</value></data>
   <data name="LockedNoHint" xml:space="preserve"><value>No password hint is set for this note.</value></data>
   <data name="PreviewPasswordHint" xml:space="preserve"><value>Sample library: enter any password to preview read-only unlock.</value></data>
   <data name="PreviewUnlockedBody" xml:space="preserve"><value>This is the read-only content of the sample locked note. Click "Lock now" above to hide it again.</value></data>
@@ -231,4 +236,28 @@
   <data name="ExportMarkdownFailed" xml:space="preserve"><value>Could not export Markdown for this note.</value></data>
   <data name="NewNotePlaceholderTitle" xml:space="preserve"><value>New note</value></data>
   <data name="NewNotePlaceholderSummary" xml:space="preserve"><value>No additional text</value></data>
+  <data name="CloudChannelLive" xml:space="preserve"><value>Live push connected</value></data>
+  <data name="CloudChannelPolling" xml:space="preserve"><value>Auto polling</value></data>
+  <data name="CloudRegionChina" xml:space="preserve"><value>China iCloud</value></data>
+  <data name="CloudAdpOpen" xml:space="preserve"><value>Data access ready</value></data>
+  <data name="CloudAdpWaiting" xml:space="preserve"><value>Waiting for device approval</value></data>
+  <data name="CloudAdpNeeded" xml:space="preserve"><value>Approval required</value></data>
+  <data name="CloudSyncClosing" xml:space="preserve"><value>Uploading changes before closing…</value></data>
+  <data name="CloudSessionExpired" xml:space="preserve"><value>Your iCloud session expired. Please verify again.</value></data>
+  <data name="CloudRefusedBannerTitle" xml:space="preserve"><value>{0} changes were refused by iCloud</value></data>
+  <data name="CloudManageQueueButton" xml:space="preserve"><value>Manage sync queue ({0} pending · {1} refused)</value></data>
+  <data name="CloudManageButton" xml:space="preserve"><value>Manage</value></data>
+  <data name="CloudQueueDialogTitle" xml:space="preserve"><value>Pending &amp; refused changes</value></data>
+  <data name="CloudUploadNow" xml:space="preserve"><value>Upload now</value></data>
+  <data name="CloudQueueEmpty" xml:space="preserve"><value>All local changes are synced with iCloud.</value></data>
+  <data name="CloudRefusedSectionTitle" xml:space="preserve"><value>Refused by iCloud ({0})</value></data>
+  <data name="CloudPendingSectionTitle" xml:space="preserve"><value>Waiting to upload ({0})</value></data>
+  <data name="CloudPendingItemDetail" xml:space="preserve"><value>Action: {0} · Attempts: {1}</value></data>
+  <data name="CloudQueueRetry" xml:space="preserve"><value>Retry</value></data>
+  <data name="CloudQueueDiscard" xml:space="preserve"><value>Discard</value></data>
+  <data name="CloudQueueConfirmDiscard" xml:space="preserve"><value>Confirm discard (keep iCloud copy)</value></data>
+  <data name="CloudSignOutPendingWarning" xml:space="preserve"><value>You still have {0} unsent changes not uploaded to iCloud. Upload them first so nothing is left behind.</value></data>
+  <data name="CloudForgetLocalCopy" xml:space="preserve"><value>Also delete the cached local iCloud library on this PC</value></data>
+  <data name="CloudUploadAndSignOut" xml:space="preserve"><value>Upload and sign out</value></data>
+  <data name="CloudSignOutAnyway" xml:space="preserve"><value>Sign out anyway</value></data>
 </root>
