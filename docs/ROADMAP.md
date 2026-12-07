@@ -387,7 +387,7 @@ Floud 基于 WinUI 3 和 Fluent Design，为 Apple iCloud 备忘录（`Floud.Not
 
 - [ ] **表格结构编辑与新建表格**：使用专用测试备忘录验证实验性增删行列（`InsertTableLineExperimentalAsync` / `RemoveTableLineExperimentalAsync`）在 iPhone 上的回读；评估从零构造 `com.apple.notes.table` CRDT 记录的可行性
 - [ ] **共享备忘录与共享提醒列表**：调研 CloudKit `shared` 数据库拉取、`CKShare` 权限模型与可编辑边界，明确只读展示与协作写入范围
-- [ ] **备忘录标签与智能文件夹**：评估基于行内 `#tag` 附件建立本地标签索引与筛选视图，调研 Apple Notes 智能文件夹记录结构
+- [ ] **备忘录标签与智能文件夹（含侧栏展示与新建）**：上游 Skykeep 至 `v0.1.60` 仅识别正文行内 `#tag` 附件（`com.apple.notes.inlinetextattachment.hashtag`），尚未建 `note_tags` 索引表，亦未解析 Apple Notes 文件夹记录上的 `SmartFolderQueryJSON`。后续在 SDK 层补齐本地 `note_tags` 索引与 `SmartFolderQueryJSON` 拉取／筛选后，在 `Floud.Notes` 侧栏补齐「标签」与「智能文件夹」展示，并在协议写入验证后支持新建与编辑智能文件夹
 - [ ] **锁定备忘录写入与长笔记编辑**：评估 `TextDataAsset`（>700KB）长笔记及密码锁定笔记写入的安全边界（若风险过高则保持只读并清晰提示）
 - [ ] **提醒事项高级写入**：评估自定义智能列表写入、提醒图片上传及位置触发器在 Windows 端的实际需求与协议可行性
 
@@ -399,11 +399,11 @@ Floud 基于 WinUI 3 和 Fluent Design，为 Apple iCloud 备忘录（`Floud.Not
 
 ### 阶段 5.1 · Floud Host（解决双应用同时运行与单一所有权）
 
-- [ ] 设计共享后台宿主进程 `Floud.Host`（由 Notes / Reminders 按需拉起，单一实例独占 `ICloudClient` 与资料库）
-- [ ] 定义基于命名管道（Named Pipes）的本地 IPC 服务接口，严格限制访问权限（ACL 仅限当前登录 Windows 用户）
-- [ ] 集中管理账户会话、Token 保活、SQLite 读写、Outbox 队列与推送事件广播（实时通知所有已打开的 Notes / Reminders 窗口刷新）
-- [ ] 解除当前 `ProfileBusy` 互斥限制，实现 `Floud.Notes` 与 `Floud.Reminders` 真正并行使用同一 iCloud 账户
-- [ ] 处理宿主进程崩溃自动恢复、窗口全部关闭后的退出／托盘驻留策略
+- [x] 设计共享后台宿主进程 `Floud.Host`（由 Notes / Reminders 按需拉起，单一实例独占 `ICloudClient` 与资料库）
+- [x] 定义基于命名管道（Named Pipes）的本地 IPC 服务接口，严格限制访问权限（ACL 仅限当前登录 Windows 用户）
+- [x] 集中管理账户会话、Token 保活、SQLite 读写、Outbox 队列与推送事件广播（实时通知所有已打开的 Notes / Reminders 窗口刷新）
+- [x] 解除当前 `ProfileBusy` 互斥限制，实现 `Floud.Notes` 与 `Floud.Reminders` 真正并行使用同一 iCloud 账户
+- [x] 处理宿主进程崩溃自动恢复、窗口全部关闭后的退出／排空策略（10 秒空闲宽限 + 退出前 4 秒限时排空待上传队列；托盘驻留随 5.2 补齐）
 
 ### 阶段 5.2 · 后台同步与电源管理
 

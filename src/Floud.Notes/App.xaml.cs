@@ -12,18 +12,12 @@ public partial class App : Application
         InitializeComponent();
     }
 
-    protected override async void OnLaunched(LaunchActivatedEventArgs args)
+    protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
         bool preview = args.Arguments.Trim().Equals("--preview", StringComparison.Ordinal)
             || Environment.GetCommandLineArgs().Skip(1).Contains("--preview", StringComparer.Ordinal);
-        FileStream? onboarding = null;
-        if (!preview && (onboarding = await CloudWindow.ClaimOnboardingAsync()) is null)
-        {
-            Exit();
-            return;
-        }
 
-        window = new MainWindow(new NotesWorkspaceViewModel(preview), onboarding);
+        window = new MainWindow(new NotesWorkspaceViewModel(preview));
         window.Activate();
     }
 }
