@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using Floud.Core;
+using Floud.Core.Host;
 using Microsoft.UI.Dispatching;
 using Microsoft.Windows.ApplicationModel.Resources;
 using Skykeep.Sdk;
@@ -23,7 +24,7 @@ public sealed partial class CloudAccountViewModel : ObservableObject, IAsyncDisp
     private CancellationTokenSource? autoUploadDelay;
     private CancellationTokenSource? retryBackoffCts;
     private CancellationTokenSource? pushLoopCts;
-    private CloudPushWatcher? pushWatcher;
+    private ICloudPushSubscription? pushWatcher;
     private PushWindowPresence currentPresence = PushWindowPresence.Focused;
     private bool isDrainingOutbox;
     private bool isPullingRemote;
@@ -37,6 +38,50 @@ public sealed partial class CloudAccountViewModel : ObservableObject, IAsyncDisp
     {
         this.library = library;
         dispatcher = DispatcherQueue.GetForCurrentThread();
+        session.AccountStateChanged += OnHostAccountStateChanged;
+        session.HostReconnected += OnHostReconnected;
+    }
+
+    private void OnHostAccountStateChanged(object? sender, HostAccountStateEvent ev)
+    {
+        void Apply()
+        {
+            if (shuttingDown)
+                return;
+
+            if (ev.Kind == CloudAccountEventKind.SignedOut && ShowLibrary)
+            {
+                CancelAutoUpload();
+                CancelRetryBackoff();
+                _ = StopPushWatcherAsync();
+                Reset();
+            }
+            else if (ev.Kind == CloudAccountEventKind.SignedIn && !ShowLibrary && !IsBusy)
+            {
+                _ = RestoreOnLaunchAsync();
+            }
+        }
+
+        if (dispatcher is not null)
+            dispatcher.TryEnqueue(Apply);
+        else
+            Apply();
+    }
+
+    private void OnHostReconnected(object? sender, EventArgs args)
+    {
+        void Apply()
+        {
+            if (shuttingDown || !ShowLibrary)
+                return;
+            _ = RefreshQueueStatusAsync();
+            StartPushWatcherLoop();
+        }
+
+        if (dispatcher is not null)
+            dispatcher.TryEnqueue(Apply);
+        else
+            Apply();
     }
 
     public CloudLibrary Library => library;
@@ -667,14 +712,13 @@ public sealed partial class CloudAccountViewModel : ObservableObject, IAsyncDisp
         pushLoopCts = cts;
         try
         {
-            CloudPushWatcher watcher = await session.OpenPushWatcherAsync(library);
+            ICloudPushSubscription watcher = await session.OpenPushWatcherAsync(library, currentPresence);
             if (cts.IsCancellationRequested || !ShowLibrary || shuttingDown)
             {
                 await watcher.DisposeAsync();
                 return;
             }
             pushWatcher = watcher;
-            watcher.SetPresence(currentPresence);
 
             while (!cts.IsCancellationRequested && ShowLibrary && !shuttingDown)
             {
@@ -753,7 +797,7 @@ public sealed partial class CloudAccountViewModel : ObservableObject, IAsyncDisp
         pushLoopCts?.Dispose();
         pushLoopCts = null;
 
-        CloudPushWatcher? watcher = pushWatcher;
+        ICloudPushSubscription? watcher = pushWatcher;
         pushWatcher = null;
         IsLivePushConnected = false;
         if (watcher is not null)

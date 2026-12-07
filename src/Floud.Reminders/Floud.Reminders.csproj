@@ -23,6 +23,18 @@
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools.WinUIAnalyzer" PrivateAssets="all" />
     <PackageReference Include="Microsoft.WindowsAppSDK" />
     <ProjectReference Include="../Floud.UI/Floud.UI.csproj" />
+    <ProjectReference Include="../Floud.Host/Floud.Host.csproj" ReferenceOutputAssembly="false" Private="false" ExcludeAssets="all" />
     <ProjectCapability Include="Msix" />
   </ItemGroup>
+  <Target Name="BundleFloudHost" AfterTargets="ResolveProjectReferences" BeforeTargets="AssignTargetPaths;GetCopyToOutputDirectoryItems">
+    <PropertyGroup>
+      <_FloudHostOutDir>..\Floud.Host\bin\$(Configuration)\$(FloudWindowsTargetFramework)\</_FloudHostOutDir>
+    </PropertyGroup>
+    <ItemGroup>
+      <ContentWithTargetPath Include="$(_FloudHostOutDir)Floud.Host.exe" TargetPath="Floud.Host.exe" CopyToOutputDirectory="PreserveNewest" />
+      <ContentWithTargetPath Include="$(_FloudHostOutDir)Floud.Host.dll" TargetPath="Floud.Host.dll" CopyToOutputDirectory="PreserveNewest" />
+      <ContentWithTargetPath Include="$(_FloudHostOutDir)Floud.Host.runtimeconfig.json" TargetPath="Floud.Host.runtimeconfig.json" CopyToOutputDirectory="PreserveNewest" />
+      <ContentWithTargetPath Include="$(_FloudHostOutDir)Floud.Host.deps.json" TargetPath="Floud.Host.deps.json" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
 </Project>

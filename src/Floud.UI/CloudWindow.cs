@@ -39,7 +39,7 @@ public static class CloudWindow
 
     public static void Configure(
         Window window, FrameworkElement workspace, UIElement workspaceTitleBar, string workspaceTitle,
-        int workspaceWidth, int workspaceHeight, CloudAccountViewModel account, FileStream? onboarding,
+        int workspaceWidth, int workspaceHeight, CloudAccountViewModel account, bool isPreview,
         Func<Task<bool>>? beforeClose = null)
     {
         workspace.RegisterPropertyChangedCallback(FrameworkElement.RequestedThemeProperty, (_, _) =>
@@ -48,12 +48,13 @@ public static class CloudWindow
                 ApplyTitleBarTheme(window, workspace);
         });
 
-        if (onboarding is null)
+        if (isPreview)
         {
             ShowWorkspace();
             return;
         }
 
+        FileStream? onboarding = null;
         CloudSettings.RestoreAppearance(workspace);
         ShowOnboarding();
         window.Activated += RestoreOnActivation;
@@ -93,6 +94,12 @@ public static class CloudWindow
         {
             window.Activated -= RestoreOnActivation;
             await account.RestoreOnLaunchAsync();
+            if (!account.ShowLibrary && onboarding is null)
+            {
+                onboarding = await ClaimOnboardingAsync();
+                if (onboarding is null)
+                    window.Close();
+            }
         }
 
         void ShowOnboarding()

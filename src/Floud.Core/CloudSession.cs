@@ -1,357 +1,469 @@
+using Floud.Core.Host;
 using Skykeep.Sdk;
 
 namespace Floud.Core;
 
 public enum CloudLibrary { Notes, Reminders }
 
+/// <summary>
+/// Unified session facade for <c>Floud.Notes</c> and <c>Floud.Reminders</c>.
+/// Connects over a user-scoped Named Pipe to the shared <c>Floud.Host</c> process when bundled,
+/// allowing both apps to run concurrently on the same iCloud profile without <c>ProfileBusy</c>
+/// contention; falls back transparently to an in-process <see cref="LocalCloudBackend"/> when
+/// <c>Floud.Host.exe</c> is not present.
+/// </summary>
 public sealed class CloudSession : IAsyncDisposable
 {
-    private readonly SemaphoreSlim lifecycle = new(1);
-    private FileStream? owner;
-    private volatile ICloudClient? client;
-    private volatile bool closing;
+    private readonly HostIpcClient? hostClient;
+    private readonly LocalCloudBackend? localBackend;
+
+    public CloudSession()
+    {
+        if (HostIpcClient.IsHostExecutableAvailable())
+        {
+            hostClient = new HostIpcClient();
+            hostClient.AccountStateChanged += (_, ev) => AccountStateChanged?.Invoke(this, ev);
+            hostClient.HostReconnected += (_, _) => HostReconnected?.Invoke(this, EventArgs.Empty);
+        }
+        else
+        {
+            localBackend = new LocalCloudBackend();
+        }
+    }
+
+    public bool IsSharedHost => hostClient is not null;
+
+    public event EventHandler<HostAccountStateEvent>? AccountStateChanged;
+    public event EventHandler? HostReconnected;
 
     public async Task<bool> OpenAsync()
     {
-        await lifecycle.WaitAsync().ConfigureAwait(false);
-        try
+        if (hostClient is not null)
         {
-            ObjectDisposedException.ThrowIf(closing, this);
-            if (client is not null)
-                return true;
-
-            owner = ProfileLease.TryAcquire(FloudProfile.StateDirectory);
-            if (owner is null)
-                return false;
-
-            try
-            {
-                var created = FloudProfile.CreateClient();
-                await created.Account.InitializeAsync().ConfigureAwait(false);
-                client = created;
-                return true;
-            }
-            catch
-            {
-                await ReleaseAsync().ConfigureAwait(false);
-                throw;
-            }
+            bool opened = await hostClient.CallAsync<bool>("Session.Open").ConfigureAwait(false);
+            hostClient.MarkSessionOpened(opened);
+            return opened;
         }
-        finally
-        {
-            lifecycle.Release();
-        }
+        return await localBackend!.OpenAsync().ConfigureAwait(false);
     }
 
-    public Task<bool> HasSessionAsync() => RunAsync(c => c.Account.HasSessionAsync());
-    public Task<SessionRoute> RestoreAsync() => RunAsync(c => c.Account.RestoreSessionAsync());
-    public Task<SessionRoute> SignInAsync(string id, string password) => RunAsync(c => c.Account.SignInAsync(id, password));
-    public Task<VerificationOptions> VerificationOptionsAsync() => RunAsync(c => c.Account.GetVerificationOptionsAsync());
-    public Task SendCodeAsync(ulong? phone) => RunAsync(async c =>
-    {
-        if (phone is ulong id)
-            await c.Account.SendSmsAsync(id).ConfigureAwait(false);
-        else
-            await c.Account.ResendToTrustedDevicesAsync().ConfigureAwait(false);
-        return true;
-    });
-    public Task<SessionRoute> VerifyAsync(string code, ulong? phone) => RunAsync(async c =>
-    {
-        if (phone is ulong id)
-            await c.Account.SubmitSmsCodeAsync(id, code).ConfigureAwait(false);
-        else
-            await c.Account.SubmitTrustedDeviceCodeAsync(code).ConfigureAwait(false);
-        return SessionRoute.Library;
-    });
+    public Task<bool> HasSessionAsync() => hostClient is not null
+        ? hostClient.CallAsync<bool>("Session.HasSession")
+        : localBackend!.HasSessionAsync();
 
-    public Task<ReadAccess> AccessAsync() => RunAsync(c => c.Account.GetReadAccessAsync());
-    public Task<ReadAccess> RequestAccessAsync() => RunAsync(c => c.Account.RequestReadAccessAsync());
-    public Task<ReadAccess> FollowAccessAsync() => RunAsync(c => c.Account.FollowReadAccessAsync());
-    public Task<AccountInfo> AccountInfoAsync() => RunAsync(c => c.Account.GetAccountInfoAsync());
-    public Task<SessionHealth> EnsureSessionAsync() => RunAsync(c => c.Account.EnsureSessionAsync());
-
-    public async Task DisconnectAsync()
+    public async Task<SessionRoute> RestoreAsync()
     {
-        await lifecycle.WaitAsync().ConfigureAwait(false);
-        try
+        if (hostClient is not null)
         {
-            ObjectDisposedException.ThrowIf(closing, this);
-            await ReleaseAsync().ConfigureAwait(false);
+            SessionRoute route = await hostClient.CallAsync<SessionRoute>("Session.Restore").ConfigureAwait(false);
+            hostClient.MarkSessionRestored(route == SessionRoute.Library);
+            return route;
         }
-        finally
-        {
-            lifecycle.Release();
-        }
+        return await localBackend!.RestoreAsync().ConfigureAwait(false);
     }
+
+    public async Task<SessionRoute> SignInAsync(string id, string password)
+    {
+        if (hostClient is not null)
+        {
+            SessionRoute route = await hostClient.CallAsync<SessionRoute>("Session.SignIn", new SignInRequest(id, password)).ConfigureAwait(false);
+            hostClient.MarkSessionRestored(route == SessionRoute.Library);
+            return route;
+        }
+        return await localBackend!.SignInAsync(id, password).ConfigureAwait(false);
+    }
+
+    public Task<VerificationOptions> VerificationOptionsAsync() => hostClient is not null
+        ? hostClient.CallAsync<VerificationOptions>("Session.VerificationOptions")
+        : localBackend!.VerificationOptionsAsync();
+
+    public Task SendCodeAsync(ulong? phone) => hostClient is not null
+        ? hostClient.CallVoidAsync("Session.SendCode", new SendCodeRequest(phone))
+        : localBackend!.SendCodeAsync(phone);
+
+    public async Task<SessionRoute> VerifyAsync(string code, ulong? phone)
+    {
+        if (hostClient is not null)
+        {
+            SessionRoute route = await hostClient.CallAsync<SessionRoute>("Session.Verify", new VerifyRequest(code, phone)).ConfigureAwait(false);
+            hostClient.MarkSessionRestored(route == SessionRoute.Library);
+            return route;
+        }
+        return await localBackend!.VerifyAsync(code, phone).ConfigureAwait(false);
+    }
+
+    public async Task<ReadAccess> AccessAsync()
+    {
+        if (hostClient is not null)
+        {
+            ReadAccess access = await hostClient.CallAsync<ReadAccess>("Session.Access").ConfigureAwait(false);
+            if (access.State == ReadAccessState.Open)
+                hostClient.MarkSessionRestored(true);
+            return access;
+        }
+        return await localBackend!.AccessAsync().ConfigureAwait(false);
+    }
+
+    public async Task<ReadAccess> RequestAccessAsync()
+    {
+        if (hostClient is not null)
+        {
+            ReadAccess access = await hostClient.CallAsync<ReadAccess>("Session.RequestAccess").ConfigureAwait(false);
+            if (access.State == ReadAccessState.Open)
+                hostClient.MarkSessionRestored(true);
+            return access;
+        }
+        return await localBackend!.RequestAccessAsync().ConfigureAwait(false);
+    }
+
+    public async Task<ReadAccess> FollowAccessAsync()
+    {
+        if (hostClient is not null)
+        {
+            ReadAccess access = await hostClient.CallAsync<ReadAccess>("Session.FollowAccess").ConfigureAwait(false);
+            if (access.State == ReadAccessState.Open)
+                hostClient.MarkSessionRestored(true);
+            return access;
+        }
+        return await localBackend!.FollowAccessAsync().ConfigureAwait(false);
+    }
+
+    public Task<AccountInfo> AccountInfoAsync() => hostClient is not null
+        ? hostClient.CallAsync<AccountInfo>("Session.AccountInfo")
+        : localBackend!.AccountInfoAsync();
+
+    public Task<SessionHealth> EnsureSessionAsync() => hostClient is not null
+        ? hostClient.CallAsync<SessionHealth>("Session.EnsureSession")
+        : localBackend!.EnsureSessionAsync();
+
+    public Task DisconnectAsync() => hostClient is not null
+        ? hostClient.CallVoidAsync("Session.Disconnect")
+        : localBackend!.DisconnectAsync();
 
     public async Task SignOutAsync(bool forgetLocalData = false)
     {
-        await lifecycle.WaitAsync().ConfigureAwait(false);
-        try
+        if (hostClient is not null)
         {
-            ObjectDisposedException.ThrowIf(closing, this);
-            var active = client ?? throw new InvalidOperationException();
-            if (forgetLocalData)
-                await active.Account.ForgetLocalAccountAsync().ConfigureAwait(false);
-            await active.Account.SignOutAsync().ConfigureAwait(false);
-            await ReleaseAsync().ConfigureAwait(false);
+            hostClient.MarkSessionRestored(false);
+            await hostClient.CallVoidAsync("Session.SignOut", new SignOutRequest(forgetLocalData)).ConfigureAwait(false);
+            return;
         }
-        finally
-        {
-            lifecycle.Release();
-        }
+        await localBackend!.SignOutAsync(forgetLocalData).ConfigureAwait(false);
     }
 
-    public Task<IReadOnlyList<NoteFolder>> NoteFoldersAsync() => RunAsync(c => c.Notes.GetFoldersAsync());
-    public Task<IReadOnlyList<NoteSummary>> NotesAsync(string? folder, string query) => RunAsync(c =>
-        query.Length == 0 ? c.Notes.GetNotesAsync(folder) : c.Notes.SearchAsync(query));
-    public Task<NoteDocument> NoteAsync(string id) => RunAsync(c => c.Notes.GetNoteAsync(id));
-    public Task<NoteAttachment> NoteAttachmentAsync(string id) => RunAsync(c => c.Notes.GetAttachmentAsync(id));
-    public Task<byte[]> NoteAttachmentBytesAsync(string id, NoteAttachmentPart part) => RunAsync(async c =>
-    {
-        DirectoryInfo directory = Directory.CreateTempSubdirectory("Floud-attachment-");
-        try
-        {
-            string file = Path.Combine(directory.FullName, "attachment");
-            await c.Notes.DownloadAttachmentAsync(id, part, file).ConfigureAwait(false);
-            return await File.ReadAllBytesAsync(file).ConfigureAwait(false);
-        }
-        finally
-        {
-            directory.Delete(recursive: true);
-        }
-    });
+    // Notes
+    public Task<IReadOnlyList<NoteFolder>> NoteFoldersAsync() => hostClient is not null
+        ? hostClient.CallAsync<IReadOnlyList<NoteFolder>>("Notes.Folders")
+        : localBackend!.NoteFoldersAsync();
 
-    public Task<NoteDocument> CheckNoteItemAsync(NoteDocument original, uint offset, bool isChecked) =>
-        RunAsync(c => c.Notes.SetChecklistItemInCloudAsync(original, offset, isChecked));
+    public Task<IReadOnlyList<NoteSummary>> NotesAsync(string? folder, string query) => hostClient is not null
+        ? hostClient.CallAsync<IReadOnlyList<NoteSummary>>("Notes.List", new NotesQueryRequest(folder, query))
+        : localBackend!.NotesAsync(folder, query);
 
-    public Task<bool> RefreshSelectedNoteAsync(string id) =>
-        RunAsync(c => c.Notes.RefreshNoteFromCloudAsync(id));
+    public Task<NoteDocument> NoteAsync(string id) => hostClient is not null
+        ? hostClient.CallAsync<NoteDocument>("Notes.Get", id)
+        : localBackend!.NoteAsync(id);
 
-    public Task<NoteTable> NoteTableAsync(string id) => RunAsync(async c =>
-        await c.Notes.GetTableAsync(id).ConfigureAwait(false) ?? new NoteTable(id, []));
-    public Task<string> CreateNoteAsync(string text, string? folder) => RunAsync(c => c.Notes.CreateNoteAsync(text, folder));
-    public Task SaveNoteAsync(NoteDocument original, string text) => RunAsync(c => c.Notes.SavePlainTextAsync(original, text));
+    public Task<NoteAttachment> NoteAttachmentAsync(string id) => hostClient is not null
+        ? hostClient.CallAsync<NoteAttachment>("Notes.Attachment", id)
+        : localBackend!.NoteAttachmentAsync(id);
+
+    public Task<byte[]> NoteAttachmentBytesAsync(string id, NoteAttachmentPart part) => hostClient is not null
+        ? hostClient.CallAsync<byte[]>("Notes.AttachmentBytes", new NoteAttachmentBytesRequest(id, part))
+        : localBackend!.NoteAttachmentBytesAsync(id, part);
+
+    public Task<NoteDocument> CheckNoteItemAsync(NoteDocument original, uint offset, bool isChecked) => hostClient is not null
+        ? hostClient.CallAsync<NoteDocument>("Notes.CheckItem", new CheckNoteItemRequest(original, offset, isChecked))
+        : localBackend!.CheckNoteItemAsync(original, offset, isChecked);
+
+    public Task<bool> RefreshSelectedNoteAsync(string id) => hostClient is not null
+        ? hostClient.CallAsync<bool>("Notes.RefreshSelected", id)
+        : localBackend!.RefreshSelectedNoteAsync(id);
+
+    public Task<NoteTable> NoteTableAsync(string id) => hostClient is not null
+        ? hostClient.CallAsync<NoteTable>("Notes.Table", id)
+        : localBackend!.NoteTableAsync(id);
+
+    public Task<string> CreateNoteAsync(string text, string? folder) => hostClient is not null
+        ? hostClient.CallAsync<string>("Notes.Create", new CreateNoteRequest(text, folder))
+        : localBackend!.CreateNoteAsync(text, folder);
+
+    public Task SaveNoteAsync(NoteDocument original, string text) => hostClient is not null
+        ? hostClient.CallVoidAsync("Notes.Save", new SaveNoteRequest(original, text))
+        : localBackend!.SaveNoteAsync(original, text);
+
     public Task<NoteDocument> StoreFormattedNoteAsync(NoteDocument? original, string text,
-        IReadOnlyList<NoteSpan> spans, string? folderId) => RunAsync(async c =>
-    {
-        if (original is null)
-        {
-            string id = await c.Notes.CreateFormattedAsync(text, spans, folderId).ConfigureAwait(false);
-            return await c.Notes.GetNoteAsync(id).ConfigureAwait(false);
-        }
+        IReadOnlyList<NoteSpan> spans, string? folderId) => hostClient is not null
+        ? hostClient.CallAsync<NoteDocument>("Notes.StoreFormatted", new StoreFormattedNoteRequest(original, text, spans, folderId))
+        : localBackend!.StoreFormattedNoteAsync(original, text, spans, folderId);
 
-        await c.Notes.SaveFormattedAsync(original, text, spans).ConfigureAwait(false);
-        return await c.Notes.GetNoteAsync(original.Id).ConfigureAwait(false);
-    });
-    public Task<NoteTable> SetNoteTableCellAsync(string id, uint row, uint column, string text) =>
-        RunAsync(c => c.Notes.SetTableCellAsync(id, row, column, text));
-    public Task PinNoteAsync(string id, bool pinned) => RunAsync(c => c.Notes.SetPinnedAsync(id, pinned));
-    public Task MoveNoteAsync(string id, string folder) => RunAsync(c => c.Notes.MoveNoteAsync(id, folder));
-    public Task TrashNoteAsync(string id) => RunAsync(c => c.Notes.MoveToTrashAsync(id));
-    public Task RestoreNoteFromTrashAsync(string id, string? folderId = null) =>
-        RunAsync(c => c.Notes.RestoreFromTrashAsync(id, folderId));
-    public Task DeleteNotePermanentlyAsync(string id) =>
-        RunAsync(c => c.Notes.DeletePermanentlyAsync(id));
-    public Task<string?> NotePasswordHintAsync(string id) =>
-        RunAsync(c => c.Notes.GetNotePasswordHintAsync(id));
-    public Task<OpenedNote> OpenLockedNoteAsync(string id, string password) =>
-        RunAsync(c => c.Notes.OpenLockedNoteAsync(id, password));
-    public Task<string> ExportNoteMarkdownAsync(string id) =>
-        RunAsync(c => c.Notes.ExportMarkdownAsync(id));
-    public Task<AddedNoteAttachment> AddNoteAttachmentAsync(NoteDocument original, string filePath, uint offsetUtf16) =>
-        RunAsync(c => c.Notes.AddAttachmentAsync(original, filePath, offsetUtf16));
-    public Task RemoveNoteAttachmentAsync(NoteDocument original, string attachmentId) =>
-        RunAsync(c => c.Notes.RemoveAttachmentAsync(original, attachmentId));
-    public Task CreateNoteFolderAsync(string name) => RunAsync(c => c.Notes.CreateFolderAsync(name));
-    public Task RenameNoteFolderAsync(string id, string name) => RunAsync(c => c.Notes.RenameFolderAsync(id, name));
-    public Task DeleteEmptyNoteFolderAsync(string id) => RunAsync(async c =>
-    {
-        var folders = await c.Notes.GetFoldersAsync();
-        if (folders.FirstOrDefault(folder => folder.Id == id) is not { Trash: false, Count: 0 }
-            || folders.Any(folder => folder.ParentId == id)
-            || (await c.Notes.GetNotesAsync(id)).Count != 0)
-            throw new InvalidOperationException("The Notes folder must be empty.");
-        await c.Notes.DeleteFolderAsync(id);
-    });
+    public Task<NoteTable> SetNoteTableCellAsync(string id, uint row, uint column, string text) => hostClient is not null
+        ? hostClient.CallAsync<NoteTable>("Notes.SetTableCell", new SetNoteTableCellRequest(id, row, column, text))
+        : localBackend!.SetNoteTableCellAsync(id, row, column, text);
 
-    public Task<IReadOnlyList<ReminderList>> ReminderListsAsync() => RunAsync(c => c.Reminders.GetListsAsync());
-    public Task<IReadOnlyList<ReminderGroup>> ReminderGroupsAsync() => RunAsync(c => c.Reminders.GetGroupsAsync());
-    public Task<IReadOnlyList<ReminderSection>> ReminderSectionsAsync(string listId) => RunAsync(c => c.Reminders.GetSectionsAsync(listId));
-    public Task<ReminderCounts> ReminderCountsAsync() => RunAsync(c => c.Reminders.GetCountsAsync());
-    public Task<IReadOnlyList<ReminderItem>> RemindersAsync(ReminderView view) => RunAsync(c => c.Reminders.GetRemindersAsync(view));
-    public Task<IReadOnlyList<ReminderItem>> ListRemindersAsync(string id, bool includeCompleted = true) =>
-        RunAsync(c => c.Reminders.GetListRemindersAsync(id, includeCompleted));
-    public Task<IReadOnlyList<ReminderItem>> SearchRemindersAsync(string query) =>
-        RunAsync(c => c.Reminders.SearchAsync(query));
-    public Task<IReadOnlyList<string>> EndingRepeatingReminderIdsAsync() =>
-        RunAsync(c => c.Reminders.GetEndingRepeatingIdsAsync());
-    public Task<ReminderDetail> ReminderDetailAsync(string id) =>
-        RunAsync(c => c.Reminders.GetDetailAsync(id));
-    public Task<ReminderMore> ReminderMoreAsync(string id, bool fetchUrgent = false) =>
-        RunAsync(c => c.Reminders.GetMoreAsync(id, fetchUrgent));
-    public Task<IReadOnlyList<ReminderMarks>> ReminderMarksAsync(IReadOnlyList<string> ids) =>
-        RunAsync(c => c.Reminders.GetMarksAsync(ids));
-    public Task<IReadOnlyList<ReminderTagCount>> ReminderTagsAsync() =>
-        RunAsync(c => c.Reminders.GetTagsAsync());
-    public Task<IReadOnlyList<ReminderItem>> RemindersByTagAsync(string tagName) =>
-        RunAsync(c => c.Reminders.GetRemindersByTagAsync(tagName));
-    public Task<ReminderExtras> ReminderExtrasAsync() =>
-        RunAsync(c => c.Reminders.GetExtrasAsync());
-    public Task<IReadOnlyList<ReminderSmartList>> ReminderSmartListsAsync() =>
-        RunAsync(c => c.Reminders.GetSmartListsAsync());
-    public Task<ReminderSmartListContents> SmartListRemindersAsync(string smartListId) =>
-        RunAsync(c => c.Reminders.GetSmartListRemindersAsync(smartListId));
-    public Task<IReadOnlyList<ReminderItem>> RemindersDueBetweenAsync(long fromUnixSeconds, long toUnixSeconds) =>
-        RunAsync(c => c.Reminders.GetRemindersDueBetweenAsync(fromUnixSeconds, toUnixSeconds));
-    public Task<byte[]?> ReminderAttachmentBytesAsync(string attachmentId) => RunAsync(async c =>
-    {
-        DirectoryInfo directory = Directory.CreateTempSubdirectory("Floud-rem-attachment-");
-        try
-        {
-            string file = Path.Combine(directory.FullName, "attachment");
-            bool downloaded = await c.Reminders.DownloadAttachmentAsync(attachmentId, file).ConfigureAwait(false);
-            return downloaded && File.Exists(file) ? await File.ReadAllBytesAsync(file).ConfigureAwait(false) : null;
-        }
-        finally
-        {
-            directory.Delete(recursive: true);
-        }
-    });
-    public Task<string> CreateReminderAsync(string list, string title, long? due, bool allDay) =>
-        RunAsync(c => c.Reminders.CreateReminderAsync(list, title, due, allDay));
-    public Task<string> CreateReminderAsync(ReminderCreateOptions options) =>
-        RunAsync(c => c.Reminders.CreateReminderAsync(options));
-    public Task UpdateReminderAsync(string id, ReminderUpdate update) => RunAsync(c => c.Reminders.UpdateReminderAsync(id, update));
-    public Task CompleteReminderAsync(string id, bool completed) => RunAsync(c => c.Reminders.SetCompletedAsync(id, completed));
-    public Task DeleteReminderAsync(string id) => RunAsync(c => c.Reminders.DeleteReminderAsync(id));
-    /// <summary>
-    /// Clears completed reminders in <paramref name="listId"/> completed at or before <paramref name="completedBefore"/>
-    /// (or all completed when null). Designed as a stable contract so upgrading to Skykeep v0.1.50+ can swap the
-    /// implementation to a single atomic SDK transaction without changing any ViewModel or UI caller.
-    /// </summary>
-    public Task<int> ClearCompletedRemindersAsync(string listId, DateTimeOffset? completedBefore = null) => RunAsync(async c =>
-    {
-        var items = await c.Reminders.GetListRemindersAsync(listId, includeCompleted: true).ConfigureAwait(false);
-        long? cutoff = completedBefore?.ToUnixTimeSeconds();
-        var targets = items
-            .Where(item => item.CompletedUnixSeconds is long doneAt && (!cutoff.HasValue || doneAt <= cutoff.Value))
-            .ToArray();
-        var targetIds = targets.Select(item => item.Id).ToHashSet(StringComparer.Ordinal);
-        int cleared = 0;
-        foreach (var item in targets)
-        {
-            if (item.ParentId is not null && targetIds.Contains(item.ParentId))
-                continue;
-            await c.Reminders.DeleteReminderAsync(item.Id).ConfigureAwait(false);
-            cleared++;
-        }
-        return targets.Length;
-    });
+    public Task PinNoteAsync(string id, bool pinned) => hostClient is not null
+        ? hostClient.CallVoidAsync("Notes.Pin", new PinNoteRequest(id, pinned))
+        : localBackend!.PinNoteAsync(id, pinned);
+
+    public Task MoveNoteAsync(string id, string folder) => hostClient is not null
+        ? hostClient.CallVoidAsync("Notes.Move", new MoveNoteRequest(id, folder))
+        : localBackend!.MoveNoteAsync(id, folder);
+
+    public Task TrashNoteAsync(string id) => hostClient is not null
+        ? hostClient.CallVoidAsync("Notes.Trash", id)
+        : localBackend!.TrashNoteAsync(id);
+
+    public Task RestoreNoteFromTrashAsync(string id, string? folderId = null) => hostClient is not null
+        ? hostClient.CallVoidAsync("Notes.RestoreFromTrash", new RestoreNoteRequest(id, folderId))
+        : localBackend!.RestoreNoteFromTrashAsync(id, folderId);
+
+    public Task DeleteNotePermanentlyAsync(string id) => hostClient is not null
+        ? hostClient.CallVoidAsync("Notes.DeletePermanently", id)
+        : localBackend!.DeleteNotePermanentlyAsync(id);
+
+    public Task<string?> NotePasswordHintAsync(string id) => hostClient is not null
+        ? hostClient.CallAsync<string?>("Notes.PasswordHint", id)
+        : localBackend!.NotePasswordHintAsync(id);
+
+    public Task<OpenedNote> OpenLockedNoteAsync(string id, string password) => hostClient is not null
+        ? hostClient.CallAsync<OpenedNote>("Notes.OpenLocked", new OpenLockedNoteRequest(id, password))
+        : localBackend!.OpenLockedNoteAsync(id, password);
+
+    public Task<string> ExportNoteMarkdownAsync(string id) => hostClient is not null
+        ? hostClient.CallAsync<string>("Notes.ExportMarkdown", id)
+        : localBackend!.ExportNoteMarkdownAsync(id);
+
+    public Task<AddedNoteAttachment> AddNoteAttachmentAsync(NoteDocument original, string filePath, uint offsetUtf16) => hostClient is not null
+        ? hostClient.CallAsync<AddedNoteAttachment>("Notes.AddAttachment", new AddNoteAttachmentRequest(original, filePath, offsetUtf16))
+        : localBackend!.AddNoteAttachmentAsync(original, filePath, offsetUtf16);
+
+    public Task RemoveNoteAttachmentAsync(NoteDocument original, string attachmentId) => hostClient is not null
+        ? hostClient.CallVoidAsync("Notes.RemoveAttachment", new RemoveNoteAttachmentRequest(original, attachmentId))
+        : localBackend!.RemoveNoteAttachmentAsync(original, attachmentId);
+
+    public Task CreateNoteFolderAsync(string name) => hostClient is not null
+        ? hostClient.CallVoidAsync("Notes.CreateFolder", name)
+        : localBackend!.CreateNoteFolderAsync(name);
+
+    public Task RenameNoteFolderAsync(string id, string name) => hostClient is not null
+        ? hostClient.CallVoidAsync("Notes.RenameFolder", new RenameItemRequest(id, name))
+        : localBackend!.RenameNoteFolderAsync(id, name);
+
+    public Task DeleteEmptyNoteFolderAsync(string id) => hostClient is not null
+        ? hostClient.CallVoidAsync("Notes.DeleteEmptyFolder", id)
+        : localBackend!.DeleteEmptyNoteFolderAsync(id);
+
+    // Reminders
+    public Task<IReadOnlyList<ReminderList>> ReminderListsAsync() => hostClient is not null
+        ? hostClient.CallAsync<IReadOnlyList<ReminderList>>("Reminders.Lists")
+        : localBackend!.ReminderListsAsync();
+
+    public Task<IReadOnlyList<ReminderGroup>> ReminderGroupsAsync() => hostClient is not null
+        ? hostClient.CallAsync<IReadOnlyList<ReminderGroup>>("Reminders.Groups")
+        : localBackend!.ReminderGroupsAsync();
+
+    public Task<IReadOnlyList<ReminderSection>> ReminderSectionsAsync(string listId) => hostClient is not null
+        ? hostClient.CallAsync<IReadOnlyList<ReminderSection>>("Reminders.Sections", listId)
+        : localBackend!.ReminderSectionsAsync(listId);
+
+    public Task<ReminderCounts> ReminderCountsAsync() => hostClient is not null
+        ? hostClient.CallAsync<ReminderCounts>("Reminders.Counts")
+        : localBackend!.ReminderCountsAsync();
+
+    public Task<IReadOnlyList<ReminderItem>> RemindersAsync(ReminderView view) => hostClient is not null
+        ? hostClient.CallAsync<IReadOnlyList<ReminderItem>>("Reminders.ByView", view)
+        : localBackend!.RemindersAsync(view);
+
+    public Task<IReadOnlyList<ReminderItem>> ListRemindersAsync(string id, bool includeCompleted = true) => hostClient is not null
+        ? hostClient.CallAsync<IReadOnlyList<ReminderItem>>("Reminders.ByList", new ListRemindersRequest(id, includeCompleted))
+        : localBackend!.ListRemindersAsync(id, includeCompleted);
+
+    public Task<IReadOnlyList<ReminderItem>> SearchRemindersAsync(string query) => hostClient is not null
+        ? hostClient.CallAsync<IReadOnlyList<ReminderItem>>("Reminders.Search", query)
+        : localBackend!.SearchRemindersAsync(query);
+
+    public Task<IReadOnlyList<string>> EndingRepeatingReminderIdsAsync() => hostClient is not null
+        ? hostClient.CallAsync<IReadOnlyList<string>>("Reminders.EndingRepeatingIds")
+        : localBackend!.EndingRepeatingReminderIdsAsync();
+
+    public Task<ReminderDetail> ReminderDetailAsync(string id) => hostClient is not null
+        ? hostClient.CallAsync<ReminderDetail>("Reminders.Detail", id)
+        : localBackend!.ReminderDetailAsync(id);
+
+    public Task<ReminderMore> ReminderMoreAsync(string id, bool fetchUrgent = false) => hostClient is not null
+        ? hostClient.CallAsync<ReminderMore>("Reminders.More", new ReminderMoreRequest(id, fetchUrgent))
+        : localBackend!.ReminderMoreAsync(id, fetchUrgent);
+
+    public Task<IReadOnlyList<ReminderMarks>> ReminderMarksAsync(IReadOnlyList<string> ids) => hostClient is not null
+        ? hostClient.CallAsync<IReadOnlyList<ReminderMarks>>("Reminders.Marks", ids)
+        : localBackend!.ReminderMarksAsync(ids);
+
+    public Task<IReadOnlyList<ReminderTagCount>> ReminderTagsAsync() => hostClient is not null
+        ? hostClient.CallAsync<IReadOnlyList<ReminderTagCount>>("Reminders.Tags")
+        : localBackend!.ReminderTagsAsync();
+
+    public Task<IReadOnlyList<ReminderItem>> RemindersByTagAsync(string tagName) => hostClient is not null
+        ? hostClient.CallAsync<IReadOnlyList<ReminderItem>>("Reminders.ByTag", tagName)
+        : localBackend!.RemindersByTagAsync(tagName);
+
+    public Task<ReminderExtras> ReminderExtrasAsync() => hostClient is not null
+        ? hostClient.CallAsync<ReminderExtras>("Reminders.Extras")
+        : localBackend!.ReminderExtrasAsync();
+
+    public Task<IReadOnlyList<ReminderSmartList>> ReminderSmartListsAsync() => hostClient is not null
+        ? hostClient.CallAsync<IReadOnlyList<ReminderSmartList>>("Reminders.SmartLists")
+        : localBackend!.ReminderSmartListsAsync();
+
+    public Task<ReminderSmartListContents> SmartListRemindersAsync(string smartListId) => hostClient is not null
+        ? hostClient.CallAsync<ReminderSmartListContents>("Reminders.SmartListReminders", smartListId)
+        : localBackend!.SmartListRemindersAsync(smartListId);
+
+    public Task<IReadOnlyList<ReminderItem>> RemindersDueBetweenAsync(long fromUnixSeconds, long toUnixSeconds) => hostClient is not null
+        ? hostClient.CallAsync<IReadOnlyList<ReminderItem>>("Reminders.DueBetween", new RemindersDueBetweenRequest(fromUnixSeconds, toUnixSeconds))
+        : localBackend!.RemindersDueBetweenAsync(fromUnixSeconds, toUnixSeconds);
+
+    public Task<byte[]?> ReminderAttachmentBytesAsync(string attachmentId) => hostClient is not null
+        ? hostClient.CallAsync<byte[]?>("Reminders.AttachmentBytes", attachmentId)
+        : localBackend!.ReminderAttachmentBytesAsync(attachmentId);
+
+    public Task<string> CreateReminderAsync(string list, string title, long? due, bool allDay) => hostClient is not null
+        ? hostClient.CallAsync<string>("Reminders.CreateSimple", new CreateReminderSimpleRequest(list, title, due, allDay))
+        : localBackend!.CreateReminderAsync(list, title, due, allDay);
+
+    public Task<string> CreateReminderAsync(ReminderCreateOptions options) => hostClient is not null
+        ? hostClient.CallAsync<string>("Reminders.CreateOptions", options)
+        : localBackend!.CreateReminderAsync(options);
+
+    public Task UpdateReminderAsync(string id, ReminderUpdate update) => hostClient is not null
+        ? hostClient.CallVoidAsync("Reminders.Update", new UpdateReminderRequest(id, update))
+        : localBackend!.UpdateReminderAsync(id, update);
+
+    public Task CompleteReminderAsync(string id, bool completed) => hostClient is not null
+        ? hostClient.CallVoidAsync("Reminders.Complete", new CompleteReminderRequest(id, completed))
+        : localBackend!.CompleteReminderAsync(id, completed);
+
+    public Task DeleteReminderAsync(string id) => hostClient is not null
+        ? hostClient.CallVoidAsync("Reminders.Delete", id)
+        : localBackend!.DeleteReminderAsync(id);
+
+    public Task<int> ClearCompletedRemindersAsync(string listId, DateTimeOffset? completedBefore = null) => hostClient is not null
+        ? hostClient.CallAsync<int>("Reminders.ClearCompleted", new ClearCompletedRequest(listId, completedBefore?.ToUnixTimeSeconds()))
+        : localBackend!.ClearCompletedRemindersAsync(listId, completedBefore);
+
     public Task SetReminderRepeatAsync(string id, long? frequency, long? interval = null,
-        long? endAtUnixSeconds = null, IReadOnlyList<long>? daysOfWeek = null) =>
-        RunAsync(c => c.Reminders.SetRepeatAsync(id, frequency, interval, endAtUnixSeconds, daysOfWeek));
-    public Task ReorderReminderAsync(string listId, string id, string? beforeReminderId = null) =>
-        RunAsync(c => c.Reminders.ReorderReminderAsync(listId, id, beforeReminderId));
-    public Task AddReminderTagAsync(string id, string tagName) => RunAsync(c => c.Reminders.AddTagAsync(id, tagName));
-    public Task RemoveReminderTagAsync(string id, string tagName) => RunAsync(c => c.Reminders.RemoveTagAsync(id, tagName));
-    public Task SetReminderUrlAsync(string id, string? url) => RunAsync(c => c.Reminders.SetUrlAsync(id, url));
-    public Task SetReminderEarlyAlertAsync(string id, long? count, long? unit = null) =>
-        RunAsync(c => c.Reminders.SetEarlyAlertAsync(id, count, unit));
-    public Task<ReminderSection> CreateReminderSectionAsync(string listId, string title) =>
-        RunAsync(c => c.Reminders.CreateSectionAsync(listId, title));
-    public Task RenameReminderSectionAsync(string sectionId, string title) =>
-        RunAsync(c => c.Reminders.RenameSectionAsync(sectionId, title));
-    public Task MoveReminderToSectionAsync(string listId, string id, string? sectionId) =>
-        RunAsync(c => c.Reminders.MoveToSectionAsync(listId, id, sectionId));
-    public Task CreateReminderListAsync(string name) => RunAsync(c => c.Reminders.CreateListAsync(name));
-    public Task<ReminderList?> CreateReminderListAsync(string name, string? colourName) => RunAsync(async c =>
-    {
-        var before = (await c.Reminders.GetListsAsync().ConfigureAwait(false))
-            .Select(list => list.Id).ToHashSet(StringComparer.Ordinal);
-        await c.Reminders.CreateListAsync(name).ConfigureAwait(false);
-        var after = await c.Reminders.GetListsAsync().ConfigureAwait(false);
-        var created = after.FirstOrDefault(list => !before.Contains(list.Id))
-            ?? after.LastOrDefault(list => string.Equals(list.Title, name, StringComparison.Ordinal));
-        if (created is not null && !string.IsNullOrWhiteSpace(colourName))
-        {
-            await c.Reminders.SetListColourAsync(created.Id, colourName).ConfigureAwait(false);
-            after = await c.Reminders.GetListsAsync().ConfigureAwait(false);
-            created = after.FirstOrDefault(list => list.Id == created.Id) ?? created;
-        }
-        return created;
-    });
-    public Task RenameReminderListAsync(string id, string name) => RunAsync(c => c.Reminders.RenameListAsync(id, name));
-    public Task ColourReminderListAsync(string id, string colour) => RunAsync(c => c.Reminders.SetListColourAsync(id, colour));
-    public Task DeleteReminderListAsync(string id) => RunAsync(c => c.Reminders.DeleteListAsync(id));
-    public Task DeleteEmptyReminderListAsync(string id) => RunAsync(async c =>
-    {
-        if ((await c.Reminders.GetListRemindersAsync(id, includeCompleted: true)).Count != 0)
-            throw new InvalidOperationException("The Reminders list must be empty.");
-        await c.Reminders.DeleteListAsync(id);
-    });
+        long? endAtUnixSeconds = null, IReadOnlyList<long>? daysOfWeek = null) => hostClient is not null
+        ? hostClient.CallVoidAsync("Reminders.SetRepeat", new SetReminderRepeatRequest(id, frequency, interval, endAtUnixSeconds, daysOfWeek))
+        : localBackend!.SetReminderRepeatAsync(id, frequency, interval, endAtUnixSeconds, daysOfWeek);
 
-    public Task<IReadOnlyList<RefusedChange>> RefusedChangesAsync() => RunAsync(c => c.Sync.GetRefusedChangesAsync());
-    public Task<string?> ResendRefusedChangeAsync(long changeId) => RunAsync(c => c.Sync.ResendRefusedChangeAsync(changeId));
-    public Task DiscardRefusedChangeAsync(long changeId) => RunAsync(c => c.Sync.DiscardRefusedChangeAsync(changeId));
+    public Task ReorderReminderAsync(string listId, string id, string? beforeId = null) => hostClient is not null
+        ? hostClient.CallVoidAsync("Reminders.Reorder", new ReorderReminderRequest(listId, id, beforeId))
+        : localBackend!.ReorderReminderAsync(listId, id, beforeId);
 
-    public Task<uint> PendingAsync(CloudLibrary? library = null) => RunAsync(c => c.Sync.GetPendingCountAsync(ServiceName(library)));
-    public Task<IReadOnlyList<PendingChange>> PendingChangesAsync(CloudLibrary? library = null) =>
-        RunAsync(c => c.Sync.GetPendingChangesAsync(ServiceName(library)));
-    public Task<bool> AppleReachableAsync() => RunAsync(c => c.Account.CheckAppleReachabilityAsync());
-    public Task<CloudPushWatcher> OpenPushWatcherAsync(CloudLibrary library) => RunAsync(c =>
-        c.Push.OpenWatcherAsync(new[] { library == CloudLibrary.Notes ? "com.apple.notes" : "com.apple.reminders" }));
-    public Task<SyncResult> DrainOutboxAsync(CloudLibrary library) => RunAsync(c => library == CloudLibrary.Notes
-        ? c.Sync.DrainNotesOutboxAsync()
-        : c.Sync.DrainRemindersOutboxAsync());
-    public Task<SyncResult> PullIncrementalAsync(CloudLibrary library) => RunAsync(c => library == CloudLibrary.Notes
-        ? c.Sync.PullNotesIncrementalAsync()
-        : c.Sync.PullRemindersIncrementalAsync());
-    public Task<SyncResult> SyncAsync(CloudLibrary library, bool uploadPendingChanges) => RunAsync(c => library == CloudLibrary.Notes
-        ? c.Sync.ReconcileNotesAsync(uploadPendingChanges)
-        : c.Sync.SyncRemindersAsync(uploadPendingChanges));
+    public Task AddReminderTagAsync(string id, string tagName) => hostClient is not null
+        ? hostClient.CallVoidAsync("Reminders.AddTag", new ReminderTagRequest(id, tagName))
+        : localBackend!.AddReminderTagAsync(id, tagName);
 
-    private static string? ServiceName(CloudLibrary? library) => library switch
+    public Task RemoveReminderTagAsync(string id, string tagName) => hostClient is not null
+        ? hostClient.CallVoidAsync("Reminders.RemoveTag", new ReminderTagRequest(id, tagName))
+        : localBackend!.RemoveReminderTagAsync(id, tagName);
+
+    public Task SetReminderUrlAsync(string id, string? url) => hostClient is not null
+        ? hostClient.CallVoidAsync("Reminders.SetUrl", new SetReminderUrlRequest(id, url))
+        : localBackend!.SetReminderUrlAsync(id, url);
+
+    public Task SetReminderEarlyAlertAsync(string id, long? count, long? unit = null) => hostClient is not null
+        ? hostClient.CallVoidAsync("Reminders.SetEarlyAlert", new SetReminderEarlyAlertRequest(id, count, unit))
+        : localBackend!.SetReminderEarlyAlertAsync(id, count, unit);
+
+    public Task<ReminderSection> CreateReminderSectionAsync(string listId, string title) => hostClient is not null
+        ? hostClient.CallAsync<ReminderSection>("Reminders.CreateSection", new CreateSectionRequest(listId, title))
+        : localBackend!.CreateReminderSectionAsync(listId, title);
+
+    public Task RenameReminderSectionAsync(string sectionId, string title) => hostClient is not null
+        ? hostClient.CallVoidAsync("Reminders.RenameSection", new RenameItemRequest(sectionId, title))
+        : localBackend!.RenameReminderSectionAsync(sectionId, title);
+
+    public Task MoveReminderToSectionAsync(string listId, string id, string? sectionId) => hostClient is not null
+        ? hostClient.CallVoidAsync("Reminders.MoveToSection", new MoveToSectionRequest(listId, id, sectionId))
+        : localBackend!.MoveReminderToSectionAsync(listId, id, sectionId);
+
+    public Task CreateReminderListAsync(string name) => hostClient is not null
+        ? hostClient.CallVoidAsync("Reminders.CreateList", name)
+        : localBackend!.CreateReminderListAsync(name);
+
+    public Task<ReminderList?> CreateReminderListAsync(string name, string? colourName) => hostClient is not null
+        ? hostClient.CallAsync<ReminderList?>("Reminders.CreateListWithColour", new CreateReminderListRequest(name, colourName))
+        : localBackend!.CreateReminderListAsync(name, colourName);
+
+    public Task RenameReminderListAsync(string id, string name) => hostClient is not null
+        ? hostClient.CallVoidAsync("Reminders.RenameList", new RenameItemRequest(id, name))
+        : localBackend!.RenameReminderListAsync(id, name);
+
+    public Task ColourReminderListAsync(string id, string colour) => hostClient is not null
+        ? hostClient.CallVoidAsync("Reminders.ColourList", new ColourReminderListRequest(id, colour))
+        : localBackend!.ColourReminderListAsync(id, colour);
+
+    public Task DeleteReminderListAsync(string id) => hostClient is not null
+        ? hostClient.CallVoidAsync("Reminders.DeleteList", id)
+        : localBackend!.DeleteReminderListAsync(id);
+
+    public Task DeleteEmptyReminderListAsync(string id) => hostClient is not null
+        ? hostClient.CallVoidAsync("Reminders.DeleteEmptyList", id)
+        : localBackend!.DeleteEmptyReminderListAsync(id);
+
+    // Sync & Outbox
+    public Task<IReadOnlyList<RefusedChange>> RefusedChangesAsync() => hostClient is not null
+        ? hostClient.CallAsync<IReadOnlyList<RefusedChange>>("Sync.RefusedChanges")
+        : localBackend!.RefusedChangesAsync();
+
+    public Task<string?> ResendRefusedChangeAsync(long changeId) => hostClient is not null
+        ? hostClient.CallAsync<string?>("Sync.ResendRefused", changeId)
+        : localBackend!.ResendRefusedChangeAsync(changeId);
+
+    public Task DiscardRefusedChangeAsync(long changeId) => hostClient is not null
+        ? hostClient.CallVoidAsync("Sync.DiscardRefused", changeId)
+        : localBackend!.DiscardRefusedChangeAsync(changeId);
+
+    public Task<uint> PendingAsync(CloudLibrary? library = null) => hostClient is not null
+        ? hostClient.CallAsync<uint>("Sync.PendingCount", new PendingCountRequest(library))
+        : localBackend!.PendingAsync(library);
+
+    public Task<IReadOnlyList<PendingChange>> PendingChangesAsync(CloudLibrary? library = null) => hostClient is not null
+        ? hostClient.CallAsync<IReadOnlyList<PendingChange>>("Sync.PendingChanges", new PendingCountRequest(library))
+        : localBackend!.PendingChangesAsync(library);
+
+    public Task<bool> AppleReachableAsync() => hostClient is not null
+        ? hostClient.CallAsync<bool>("Sync.AppleReachable")
+        : localBackend!.AppleReachableAsync();
+
+    public async Task<ICloudPushSubscription> OpenPushWatcherAsync(CloudLibrary library, PushWindowPresence initialPresence = PushWindowPresence.Focused)
     {
-        CloudLibrary.Notes => "notes",
-        CloudLibrary.Reminders => "reminders",
-        _ => null,
-    };
+        if (hostClient is not null)
+            return await hostClient.SubscribePushAsync(library, initialPresence).ConfigureAwait(false);
 
-    private Task RunAsync(Func<ICloudClient, Task> action) => RunAsync(async c =>
-    {
-        await action(c).ConfigureAwait(false);
-        return true;
-    });
-
-    private Task<T> RunAsync<T>(Func<ICloudClient, Task<T>> action)
-    {
-        ObjectDisposedException.ThrowIf(closing, this);
-        var active = client ?? throw new InvalidOperationException();
-        return action(active);
+        string container = library == CloudLibrary.Notes ? "com.apple.notes" : "com.apple.reminders";
+        CloudPushWatcher watcher = await localBackend!.OpenRawPushWatcherAsync([container]).ConfigureAwait(false);
+        watcher.SetPresence(initialPresence);
+        return new LocalPushSubscription(watcher);
     }
 
-    private async Task ReleaseAsync()
-    {
-        var active = client;
-        client = null;
-        if (active is not null)
-            await active.DisposeAsync().ConfigureAwait(false);
-        owner?.Dispose();
-        owner = null;
-    }
+    public Task<SyncResult> DrainOutboxAsync(CloudLibrary library) => hostClient is not null
+        ? hostClient.CallAsync<SyncResult>("Sync.DrainOutbox", library)
+        : localBackend!.DrainOutboxAsync(library);
+
+    public Task<SyncResult> PullIncrementalAsync(CloudLibrary library) => hostClient is not null
+        ? hostClient.CallAsync<SyncResult>("Sync.PullIncremental", library)
+        : localBackend!.PullIncrementalAsync(library);
+
+    public Task<SyncResult> SyncAsync(CloudLibrary library, bool uploadPendingChanges) => hostClient is not null
+        ? hostClient.CallAsync<SyncResult>("Sync.Full", new SyncRequest(library, uploadPendingChanges))
+        : localBackend!.SyncAsync(library, uploadPendingChanges);
 
     public async ValueTask DisposeAsync()
     {
-        await lifecycle.WaitAsync().ConfigureAwait(false);
-        try
-        {
-            closing = true;
-            await ReleaseAsync().ConfigureAwait(false);
-        }
-        finally
-        {
-            lifecycle.Release();
-        }
+        if (hostClient is not null)
+            await hostClient.DisposeAsync().ConfigureAwait(false);
+        if (localBackend is not null)
+            await localBackend.DisposeAsync().ConfigureAwait(false);
     }
 }

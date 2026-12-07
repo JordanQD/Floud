@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>$(FloudWindowsTargetFramework)</TargetFramework>
+    <TargetPlatformMinVersion>$(FloudWindowsMinVersion)</TargetPlatformMinVersion>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
+    <UseWinUI>false</UseWinUI>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Floud.Core/Floud.Core.csproj" />
+  </ItemGroup>
+</Project>
