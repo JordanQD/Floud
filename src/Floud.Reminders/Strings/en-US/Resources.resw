@@ -8,6 +8,7 @@
   <data name="scheduled" xml:space="preserve"><value>Scheduled</value></data>
   <data name="all" xml:space="preserve"><value>All</value></data>
   <data name="flagged" xml:space="preserve"><value>Flagged</value></data>
+  <data name="urgent" xml:space="preserve"><value>Urgent</value></data>
   <data name="completed" xml:space="preserve"><value>Completed</value></data>
   <data name="MyLists" xml:space="preserve"><value>My lists</value></data>
   <data name="ListNavigation.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Reminder lists</value></data>

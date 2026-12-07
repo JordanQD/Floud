@@ -46,6 +46,7 @@ public sealed partial class RemindersWorkspaceViewModel(bool isPreview) : Observ
     internal const string Scheduled = "scheduled";
     internal const string All = "all";
     internal const string Flagged = "flagged";
+    internal const string Urgent = "urgent";
     internal const string Completed = "completed";
     internal const string SmartPrefix = "smart:";
     internal const string TagPrefix = "tag:";
@@ -56,6 +57,7 @@ public sealed partial class RemindersWorkspaceViewModel(bool isPreview) : Observ
     private readonly List<PreviewList> lists = [];
     private readonly List<ReminderSectionInfo> sections = [];
     private readonly List<PreviewSmartList> smartLists = [];
+    private readonly Dictionary<string, bool> builtInSmartPinned = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<ReminderEntry> reminders = [];
     private readonly Dictionary<string, List<string>> tagsByReminder = new(StringComparer.Ordinal);
     private readonly Dictionary<string, uint> customSmartCounts = new(StringComparer.Ordinal);
@@ -162,15 +164,15 @@ public sealed partial class RemindersWorkspaceViewModel(bool isPreview) : Observ
     public partial bool ShowCompletedInList { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasSmartFilterNotice))]
+    [NotifyPropertyChangedFor(nameof(HasSmartFilterNotice), nameof(HasAnyBanner))]
     public partial string SmartFilterNotice { get; private set; } = string.Empty;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasRefusedChanges), nameof(RefusedBannerTitle), nameof(FirstRefusedSummary))]
+    [NotifyPropertyChangedFor(nameof(HasRefusedChanges), nameof(RefusedBannerTitle), nameof(FirstRefusedSummary), nameof(HasAnyBanner))]
     public partial IReadOnlyList<RefusedReminderChange> RefusedChanges { get; private set; } = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasTransientNotice))]
+    [NotifyPropertyChangedFor(nameof(HasTransientNotice), nameof(HasAnyBanner))]
     public partial string TransientNotice { get; private set; } = string.Empty;
 
     public bool ShowInitialLoading => !IsReady && IsLoading;
@@ -195,11 +197,20 @@ public sealed partial class RemindersWorkspaceViewModel(bool isPreview) : Observ
         ? (string.IsNullOrWhiteSpace(Heading) ? Text("PreviewLabel") : $"{Text("PreviewLabel")} · {Heading}")
         : Heading;
     public bool HasSyncAttention => Account.PendingCount > 0 || Account.HasRefusedChanges;
-    public string SyncTooltip => Account.IsSyncing
-        ? Text("CloudSyncRunning")
-        : string.IsNullOrWhiteSpace(Account.ChannelStatusLabel)
-            ? Text("CloudSyncTooltip")
-            : $"{Text("CloudSyncTooltip")} · {Account.ChannelStatusLabel}";
+    public string SyncTooltip
+    {
+        get
+        {
+            if (Account.IsSyncing)
+                return Text("CloudSyncRunning");
+            var parts = new List<string>(3) { Text("CloudSyncTooltip") };
+            if (!string.IsNullOrWhiteSpace(Account.ChannelStatusLabel))
+                parts.Add(Account.ChannelStatusLabel);
+            if (!string.IsNullOrWhiteSpace(Account.StatusLine))
+                parts.Add(Account.StatusLine);
+            return string.Join(" · ", parts);
+        }
+    }
     public bool IsGroupedView => GroupedRows.Count > 0;
     public bool IsFlatView => !IsGroupedView;
     public int TotalVisibleCount => IsGroupedView ? GroupedRows.Sum(g => g.Count) : Rows.Count;
@@ -207,13 +218,14 @@ public sealed partial class RemindersWorkspaceViewModel(bool isPreview) : Observ
     public bool HasSmartFilterNotice => SmartFilterNotice.Length > 0;
     public bool HasRefusedChanges => RefusedChanges.Count > 0;
     public bool HasTransientNotice => TransientNotice.Length > 0;
+    public bool HasAnyBanner => HasRefusedChanges || HasSmartFilterNotice || HasTransientNotice;
     public string RefusedBannerTitle => Format("RefusedBannerTitle", RefusedChanges.Count);
     public string FirstRefusedSummary => RefusedChanges.Count > 0
         ? $"{RefusedChanges[0].What} — {RefusedChanges[0].Reason}"
         : string.Empty;
 
     public bool CanManageList => IsReady && !IsSearching && ActiveList is not null;
-    public bool CanQuickAdd => IsReady && !IsSearching && SelectedId != Completed
+    public bool CanQuickAdd => IsReady && !IsSearching && SelectedId is not (Completed or Urgent)
         && !SelectedId.StartsWith(SmartPrefix, StringComparison.Ordinal)
         && QuickAddList is not null;
     public bool ShowTargetListPicker => CanQuickAdd && ActiveList is null && lists.Count > 1;
@@ -880,11 +892,14 @@ public sealed partial class RemindersWorkspaceViewModel(bool isPreview) : Observ
             scheduledCount: reminders.Count(item => Matches(item, Scheduled, today)),
             allCount: reminders.Count(item => Matches(item, All, today)),
             flaggedCount: reminders.Count(item => Matches(item, Flagged, today)),
+            urgentCount: reminders.Count(item => Matches(item, Urgent, today)),
             completedCount: reminders.Count(item => Matches(item, Completed, today)),
             openByList: lists.ToDictionary(l => l.Id, l => reminders.Count(r => r.ListId == l.Id && !r.IsCompleted), StringComparer.Ordinal));
 
         if (FindDestination(SelectedId) is null)
-            SelectedId = All;
+            SelectedId = FindDestination(All)?.Id
+                ?? Destinations.FirstOrDefault(d => d.Kind != ReminderDestinationKind.ListGroup)?.Id
+                ?? All;
         Heading = IsSearching
             ? Format("SearchResultsHeading", committedQuery)
             : FindDestination(SelectedId)?.Name ?? Text(All);
@@ -893,48 +908,68 @@ public sealed partial class RemindersWorkspaceViewModel(bool isPreview) : Observ
         RefreshRows();
     }
 
+    private bool IsBuiltInSmartPinned(string kind)
+    {
+        if (IsPreview)
+            return true;
+        if (builtInSmartPinned.TryGetValue(kind, out bool pinned))
+            return pinned;
+        // Apple Reminders pins Today and Scheduled by default unless explicitly unpinned in CloudKit.
+        if (kind is Today or Scheduled)
+            return true;
+        return builtInSmartPinned.Count == 0 && kind != Urgent;
+    }
+
     private void BuildDestinations(
-        int todayCount, int scheduledCount, int allCount, int flaggedCount, int completedCount,
+        int todayCount, int scheduledCount, int allCount, int flaggedCount, int urgentCount, int completedCount,
         IReadOnlyDictionary<string, int> openByList)
     {
-        var result = new List<ReminderDestination>
-        {
-            new(Today, Text(Today), todayCount, Kind: ReminderDestinationKind.Smart),
-            new(Scheduled, Text(Scheduled), scheduledCount, Kind: ReminderDestinationKind.Smart),
-            new(All, Text(All), allCount, Kind: ReminderDestinationKind.Smart),
-            new(Flagged, Text(Flagged), flaggedCount, Kind: ReminderDestinationKind.Smart),
-            new(Completed, Text(Completed), completedCount, Kind: ReminderDestinationKind.Smart),
-        };
+        var result = new List<ReminderDestination>();
 
-        // Pinned lists
-        foreach (var pinned in lists.Where(l => l.Pinned).OrderBy(l => l.PinnedAt ?? long.MaxValue))
+        // 1. Top pinned area (no header): pinned built-in views, pinned custom smart lists, pinned ordinary lists.
+        (string Id, int Count)[] builtIns =
+        [
+            (Today, todayCount),
+            (Scheduled, scheduledCount),
+            (All, allCount),
+            (Flagged, flaggedCount),
+            (Urgent, urgentCount),
+            (Completed, completedCount),
+        ];
+        foreach (var (id, count) in builtIns)
         {
-            result.Add(new ReminderDestination(
-                PinnedPrefix + pinned.Id, pinned.Name, openByList.GetValueOrDefault(pinned.Id),
-                pinned.ColorIndex, pinned.CloudColor, ReminderDestinationKind.PinnedList,
-                pinned.Emblem, pinned.GroupId, true, pinned.PinnedAt, pinned.Sorting));
+            if (IsBuiltInSmartPinned(id))
+                result.Add(new ReminderDestination(id, Text(id), count, Kind: ReminderDestinationKind.Smart, Pinned: true));
         }
 
-        // Custom smart lists
-        foreach (var sl in smartLists)
+        foreach (var sl in smartLists.Where(s => s.Pinned))
         {
             int count = (int)customSmartCounts.GetValueOrDefault(sl.Id);
             result.Add(new ReminderDestination(
                 SmartPrefix + sl.Id, sl.Title, count,
                 ReminderAppearance.FindColorIndex(sl.Colour), sl.Colour,
-                ReminderDestinationKind.CustomSmartList, sl.Emblem));
+                ReminderDestinationKind.CustomSmartList, sl.Emblem, Pinned: true));
         }
 
-        // Groups and ungrouped lists
+        foreach (var pinned in lists.Where(l => l.Pinned).OrderBy(l => l.PinnedAt ?? long.MaxValue))
+        {
+            result.Add(new ReminderDestination(
+                pinned.Id, pinned.Name, openByList.GetValueOrDefault(pinned.Id),
+                pinned.ColorIndex, pinned.CloudColor, ReminderDestinationKind.List,
+                pinned.Emblem, pinned.GroupId, true, pinned.PinnedAt, pinned.Sorting));
+        }
+
+        // 2. My Lists (single section combining unpinned ordinary lists/groups and unpinned custom smart lists;
+        //    pinned items are omitted here so nothing appears twice).
         var knownGroupIds = groups.Select(g => g.Id).ToHashSet(StringComparer.Ordinal);
         foreach (var grp in groups.OrderBy(g => g.SortOrder))
         {
             var children = lists
-                .Where(l => l.GroupId == grp.Id)
+                .Where(l => l.GroupId == grp.Id && !l.Pinned)
                 .Select(l => new ReminderDestination(
                     l.Id, l.Name, openByList.GetValueOrDefault(l.Id),
                     l.ColorIndex, l.CloudColor, ReminderDestinationKind.List,
-                    l.Emblem, l.GroupId, l.Pinned, l.PinnedAt, l.Sorting))
+                    l.Emblem, l.GroupId, false, l.PinnedAt, l.Sorting))
                 .ToArray();
             if (children.Length == 0)
                 continue;
@@ -943,15 +978,24 @@ public sealed partial class RemindersWorkspaceViewModel(bool isPreview) : Observ
                 Kind: ReminderDestinationKind.ListGroup, Children: children));
         }
 
-        foreach (var list in lists.Where(l => l.GroupId is null || !knownGroupIds.Contains(l.GroupId)))
+        foreach (var list in lists.Where(l => !l.Pinned && (l.GroupId is null || !knownGroupIds.Contains(l.GroupId))))
         {
             result.Add(new ReminderDestination(
                 list.Id, list.Name, openByList.GetValueOrDefault(list.Id),
                 list.ColorIndex, list.CloudColor, ReminderDestinationKind.List,
-                list.Emblem, list.GroupId, list.Pinned, list.PinnedAt, list.Sorting));
+                list.Emblem, list.GroupId, false, list.PinnedAt, list.Sorting));
         }
 
-        // Tags
+        foreach (var sl in smartLists.Where(s => !s.Pinned))
+        {
+            int count = (int)customSmartCounts.GetValueOrDefault(sl.Id);
+            result.Add(new ReminderDestination(
+                SmartPrefix + sl.Id, sl.Title, count,
+                ReminderAppearance.FindColorIndex(sl.Colour), sl.Colour,
+                ReminderDestinationKind.CustomSmartList, sl.Emblem, Pinned: false));
+        }
+
+        // 3. Tags
         foreach (var (tagName, tagCount) in allTags)
         {
             result.Add(new ReminderDestination(
@@ -1334,12 +1378,13 @@ public sealed partial class RemindersWorkspaceViewModel(bool isPreview) : Observ
 
     private string Format(string key, object value) => string.Format(CultureInfo.CurrentCulture, Text(key), value);
 
-    private static bool Matches(ReminderEntry item, string id, DateOnly today) => id switch
+    private bool Matches(ReminderEntry item, string id, DateOnly today) => id switch
     {
         Today => !item.IsCompleted && item.Date <= today,
         Scheduled => !item.IsCompleted && item.Date.HasValue,
         All => !item.IsCompleted,
         Flagged => !item.IsCompleted && item.IsFlagged,
+        Urgent => !item.IsCompleted && rowMeta.TryGetValue(item.Id, out var meta) && meta.Urgent,
         Completed => item.IsCompleted,
         _ => item.ListId == id,
     };

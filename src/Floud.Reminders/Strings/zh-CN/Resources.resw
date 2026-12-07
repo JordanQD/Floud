@@ -8,6 +8,7 @@
   <data name="scheduled" xml:space="preserve"><value>计划</value></data>
   <data name="all" xml:space="preserve"><value>全部</value></data>
   <data name="flagged" xml:space="preserve"><value>旗标</value></data>
+  <data name="urgent" xml:space="preserve"><value>紧急</value></data>
   <data name="completed" xml:space="preserve"><value>已完成</value></data>
   <data name="MyLists" xml:space="preserve"><value>我的列表</value></data>
   <data name="ListNavigation.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>提醒事项列表导航</value></data>

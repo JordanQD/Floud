@@ -195,36 +195,71 @@
         </DataTemplate>
     </Page.Resources>
 
-    <Grid RowDefinitions="Auto,*,Auto">
+    <Grid RowDefinitions="Auto,*">
         <TitleBar
             x:Name="WorkspaceTitleBar"
             AutomationProperties.AutomationId="RemindersTitleBar"
-            Subtitle="{x:Bind ViewModel.TitleBarSubtitle, Mode=OneWay}"
+            HorizontalContentAlignment="Stretch"
+            VerticalContentAlignment="Stretch"
             IsPaneToggleButtonVisible="{x:Bind ViewModel.IsReady, Mode=OneWay}"
             PaneToggleRequested="TitleBar_PaneToggleRequested">
             <TitleBar.Resources>
                 <HorizontalAlignment x:Key="TitleBarContentHorizontalAlignment">Stretch</HorizontalAlignment>
+                <VerticalAlignment x:Key="TitleBarContentVerticalAlignment">Stretch</VerticalAlignment>
             </TitleBar.Resources>
-            <TitleBar.IconSource>
-                <ImageIconSource ImageSource="ms-appx:///Assets/AppIcon.ico" />
-            </TitleBar.IconSource>
             <TitleBar.LeftHeader>
-                <ui:TitleBarSyncButton
-                    x:Name="TitleBarSyncButton"
-                    AutomationProperties.AutomationId="CloudSync"
-                    Visibility="{x:Bind local:RemindersWorkspacePage.Show(ViewModel.Account.ShowLibrary), Mode=OneWay}"
-                    IsSyncing="{x:Bind ViewModel.Account.IsSyncing, Mode=OneWay, FallbackValue=False}"
-                    CanSync="{x:Bind ViewModel.Account.CanAct, Mode=OneWay, FallbackValue=False}"
-                    HasAttention="{x:Bind ViewModel.HasSyncAttention, Mode=OneWay}"
-                    TooltipText="{x:Bind ViewModel.SyncTooltip, Mode=OneWay}"
-                    Click="TitleBarSync_Click" />
+                <Grid VerticalAlignment="Center">
+                    <StackPanel
+                        x:Name="ShellTitleHost"
+                        Margin="50,0,0,0"
+                        VerticalAlignment="Center"
+                        Orientation="Horizontal"
+                        Spacing="8">
+                        <Image
+                            Width="16"
+                            Height="16"
+                            VerticalAlignment="Center"
+                            Source="ms-appx:///Assets/AppIcon.ico" />
+                        <TextBlock
+                            x:Name="ShellTitleText"
+                            HorizontalAlignment="Left"
+                            VerticalAlignment="Center"
+                            Style="{StaticResource CaptionTextBlockStyle}"
+                            TextTrimming="CharacterEllipsis"
+                            TextWrapping="NoWrap" />
+                        <TextBlock
+                            x:Name="ShellSubtitleText"
+                            HorizontalAlignment="Left"
+                            VerticalAlignment="Center"
+                            Foreground="{ThemeResource TitleBarSubtitleForegroundBrush}"
+                            Style="{StaticResource CaptionTextBlockStyle}"
+                            Text="{x:Bind ViewModel.TitleBarSubtitle, Mode=OneWay}"
+                            TextTrimming="CharacterEllipsis"
+                            TextWrapping="NoWrap" />
+                    </StackPanel>
+                    <ui:TitleBarSyncButton
+                        x:Name="TitleBarSyncButton"
+                        Margin="2,0,0,0"
+                        HorizontalAlignment="Left"
+                        Canvas.ZIndex="1"
+                        TitleBar.IsDragRegion="False"
+                        AutomationProperties.AutomationId="CloudSync"
+                        Visibility="{x:Bind local:RemindersWorkspacePage.Show(ViewModel.Account.ShowLibrary), Mode=OneWay}"
+                        IsSyncing="{x:Bind ViewModel.Account.IsSyncing, Mode=OneWay, FallbackValue=False}"
+                        CanSync="{x:Bind ViewModel.Account.CanAct, Mode=OneWay, FallbackValue=False}"
+                        HasAttention="{x:Bind ViewModel.HasSyncAttention, Mode=OneWay}"
+                        TooltipText="{x:Bind ViewModel.SyncTooltip, Mode=OneWay}"
+                        Click="TitleBarSync_Click" />
+                </Grid>
             </TitleBar.LeftHeader>
             <TitleBar.Content>
                 <ui:TitleBarSearchBox
                     x:Name="SearchBox"
-                    MaxWidth="520"
+                    MaxWidth="390"
+                    Margin="12,0,16,0"
                     HorizontalAlignment="Stretch"
                     VerticalAlignment="Center"
+                    TitleBar.IsDragRegion="False"
                     AutomationProperties.AutomationId="ReminderSearch"
                     Visibility="{x:Bind local:RemindersWorkspacePage.Show(ViewModel.IsReady), Mode=OneWay}"
                     IsEnabled="{x:Bind ViewModel.IsReady, Mode=OneWay}"
@@ -387,38 +422,36 @@
                     <ColumnDefinition x:Name="DetailsHostColumn" Width="0" />
                 </Grid.ColumnDefinitions>
 
-                <Grid Grid.Column="0" RowDefinitions="Auto,Auto,*,Auto" Padding="22,16,18,16" RowSpacing="10">
+                <Grid Grid.Column="0" RowDefinitions="Auto,Auto,*,Auto" Padding="22,12,18,14" RowSpacing="4">
                     <!-- Header bar -->
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                        <StackPanel Spacing="3">
-                            <TextBlock
-                                AutomationProperties.AutomationId="ReminderHeading"
-                                AutomationProperties.HeadingLevel="Level1"
-                                Style="{StaticResource FloudPageTitleStyle}"
-                                Text="{x:Bind ViewModel.Heading, Mode=OneWay}" />
-                            <TextBlock
-                                Style="{StaticResource FloudSecondaryTextStyle}"
-                                Text="{x:Bind ViewModel.CountLabel, Mode=OneWay}" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Top">
+                        <TextBlock
+                            AutomationProperties.AutomationId="ReminderHeading"
+                            AutomationProperties.HeadingLevel="Level1"
+                            VerticalAlignment="Center"
+                            Style="{StaticResource FloudPageTitleStyle}"
+                            Text="{x:Bind ViewModel.Heading, Mode=OneWay}" />
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                             <ToggleButton
                                 x:Name="DetailsToggleButton"
                                 AutomationProperties.AutomationId="ToggleDetailsPane"
-                                Width="34"
-                                Height="34"
+                                Width="32"
+                                Height="32"
                                 Padding="0"
-                                IsChecked="{x:Bind ViewModel.IsInspectorOpen, Mode=OneWay}"
+                                IsChecked="{x:Bind ViewModel.IsDetailsToggleChecked, Mode=OneWay}"
                                 Click="DetailsToggleButton_Click">
-                                <FontIcon FontSize="14" Glyph="&#xE8A0;" />
+                                <FontIcon FontSize="14" Glyph="&#xE946;" />
                             </ToggleButton>
                             <Button
                                 x:Name="ListActions"
                                 x:Uid="ListActions"
                                 AutomationProperties.AutomationId="ListActions"
-                                Height="34"
+                                Width="32"
+                                Height="32"
+                                Padding="0"
                                 IsEnabled="{x:Bind ViewModel.Account.CanAct, Mode=OneWay, FallbackValue=False}"
                                 Visibility="{x:Bind local:RemindersWorkspacePage.Show(ViewModel.CanManageList), Mode=OneWay}">
-                                <SymbolIcon Symbol="More" />
+                                <FontIcon FontSize="14" Glyph="&#xE712;" />
                                 <Button.Flyout>
                                     <MenuFlyout Opening="ListActions_Opening">
                                         <MenuFlyoutItem
@@ -453,7 +486,11 @@
                     </Grid>
 
                     <!-- Non-blocking InfoBars -->
-                    <StackPanel Grid.Row="1" Spacing="6">
+                    <StackPanel
+                        Grid.Row="1"
+                        Margin="0,4,0,4"
+                        Spacing="6"
+                        Visibility="{x:Bind local:RemindersWorkspacePage.Show(ViewModel.HasAnyBanner), Mode=OneWay}">
                         <InfoBar
                             x:Name="RefusedInfoBar"
                             Severity="Warning"
@@ -517,9 +554,17 @@
                         ContextRequested="ReminderList_ContextRequested">
                         <ListView.GroupStyle>
                             <GroupStyle HidesIfEmpty="False">
+                                <GroupStyle.HeaderContainerStyle>
+                                    <Style TargetType="ListViewHeaderItem">
+                                        <Setter Property="MinHeight" Value="30" />
+                                        <Setter Property="Margin" Value="0,4,0,0" />
+                                        <Setter Property="Padding" Value="4,2,4,2" />
+                                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                    </Style>
+                                </GroupStyle.HeaderContainerStyle>
                                 <GroupStyle.HeaderTemplate>
                                     <DataTemplate x:DataType="library:ReminderRowGroup">
-                                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" Padding="4,10,4,4">
+                                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" Padding="0,2,0,2">
                                             <Ellipse
                                                 Width="10"
                                                 Height="10"
@@ -583,6 +628,7 @@
                     <!-- Quick-Add Bar with natural-language live preview -->
                     <StackPanel
                         Grid.Row="3"
+                        Margin="0,6,0,0"
                         Spacing="6"
                         Visibility="{x:Bind local:RemindersWorkspacePage.Show(ViewModel.CanQuickAdd), Mode=OneWay}">
                         <Border
@@ -617,8 +663,10 @@
                         <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
                             <ComboBox
                                 x:Name="TargetListCombo"
+                                Height="32"
                                 MinWidth="116"
                                 MaxWidth="168"
+                                VerticalAlignment="Center"
                                 AutomationProperties.AutomationId="QuickAddTargetList"
                                 Visibility="{x:Bind local:RemindersWorkspacePage.Show(ViewModel.ShowTargetListPicker), Mode=OneWay}"
                                 SelectionChanged="TargetListCombo_SelectionChanged" />
@@ -626,12 +674,19 @@
                                 x:Name="QuickTitle"
                                 x:Uid="QuickTitle"
                                 Grid.Column="1"
+                                Height="32"
+                                MinHeight="32"
+                                VerticalAlignment="Center"
                                 AutomationProperties.AutomationId="QuickTitle"
                                 Text="{x:Bind ViewModel.DraftTitle, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                 KeyDown="QuickTitle_KeyDown" />
                             <Button
                                 x:Name="QuickAddDetailsButton"
                                 Grid.Column="2"
+                                Width="32"
+                                Height="32"
+                                Padding="0"
+                                VerticalAlignment="Center"
                                 AutomationProperties.AutomationId="QuickAddWithDetails"
                                 IsEnabled="{x:Bind ViewModel.Account.CanAct, Mode=OneWay, FallbackValue=False}"
                                 Click="QuickAddDetails_Click">
@@ -640,10 +695,14 @@
                             <Button
                                 x:Uid="QuickAdd"
                                 Grid.Column="3"
+                                Width="32"
+                                Height="32"
+                                Padding="0"
+                                VerticalAlignment="Center"
                                 AutomationProperties.AutomationId="QuickAdd"
                                 Style="{StaticResource AccentButtonStyle}"
                                 Command="{x:Bind ViewModel.QuickAddCommand, Mode=OneTime}">
-                                <SymbolIcon Symbol="Add" />
+                                <FontIcon FontSize="14" Glyph="&#xE710;" />
                             </Button>
                         </Grid>
                     </StackPanel>
@@ -657,32 +716,6 @@
                     Visibility="Collapsed" />
             </Grid>
         </NavigationView>
-
-        <Grid
-            Grid.Row="2"
-            Margin="16,4,16,8"
-            ColumnDefinitions="Auto,*,Auto"
-            ColumnSpacing="8"
-            Visibility="{x:Bind local:RemindersWorkspacePage.Show(ViewModel.Account.ShowLibrary), Mode=OneWay}">
-            <ProgressRing
-                Width="16"
-                Height="16"
-                IsActive="{x:Bind ViewModel.Account.ShowSyncActivity, Mode=OneWay, FallbackValue=False}"
-                Visibility="{x:Bind local:RemindersWorkspacePage.Show(ViewModel.Account.ShowSyncActivity), Mode=OneWay}" />
-            <TextBlock
-                Grid.Column="1"
-                VerticalAlignment="Center"
-                AutomationProperties.AutomationId="CloudActivity"
-                AutomationProperties.LiveSetting="Polite"
-                Text="{x:Bind ViewModel.Account.StatusLine, Mode=OneWay, FallbackValue=''}"
-                Style="{StaticResource FloudSecondaryTextStyle}" />
-            <HyperlinkButton
-                Grid.Column="2"
-                Padding="6,2"
-                FontSize="12"
-                Content="{x:Bind ViewModel.Account.ChannelStatusLabel, Mode=OneWay, FallbackValue=''}"
-                Click="ManageSyncQueue_Click" />
-        </Grid>
 
         <StackPanel
             Grid.Row="1"

@@ -70,11 +70,11 @@ public sealed partial class NotesWorkspaceViewModel : ObservableObject
     private NotesFolder TrashFolder { get; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanBrowse), nameof(CanCreate), nameof(CanCreateFolder), nameof(CanToggleChecklist))]
+    [NotifyPropertyChangedFor(nameof(CanBrowse), nameof(CanCreate), nameof(CanCreateFolder), nameof(CanToggleChecklist), nameof(ShowInitialLoading))]
     public partial bool IsReady { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowEmptyList))]
+    [NotifyPropertyChangedFor(nameof(ShowEmptyList), nameof(ShowInitialLoading))]
     public partial bool IsLoading { get; private set; }
 
     [ObservableProperty]
@@ -146,11 +146,21 @@ public sealed partial class NotesWorkspaceViewModel : ObservableObject
     public string ListHeaderTitle => SelectedFolder.Name;
     public string ListHeaderCountLabel => Groups.Sum(group => group.Count).ToString(CultureInfo.CurrentCulture);
     public bool HasSyncAttention => Account.PendingCount > 0 || Account.HasRefusedChanges;
-    public string SyncTooltip => Account.IsSyncing
-        ? Text("CloudSyncRunning")
-        : string.IsNullOrWhiteSpace(Account.ChannelStatusLabel)
-            ? Text("CloudSyncTooltip")
-            : $"{Text("CloudSyncTooltip")} · {Account.ChannelStatusLabel}";
+    public string SyncTooltip
+    {
+        get
+        {
+            if (Account.IsSyncing)
+                return Text("CloudSyncRunning");
+            var parts = new List<string>(3) { Text("CloudSyncTooltip") };
+            if (!string.IsNullOrWhiteSpace(Account.ChannelStatusLabel))
+                parts.Add(Account.ChannelStatusLabel);
+            if (!string.IsNullOrWhiteSpace(Account.StatusLine))
+                parts.Add(Account.StatusLine);
+            return string.Join(" · ", parts);
+        }
+    }
+    public bool ShowInitialLoading => !IsReady && IsLoading;
     public bool HasReader => SelectedNote is not null || IsComposing;
     public bool SelectionIsLocked => SelectedNote?.IsLocked == true;
     public bool SelectionIsTrashed => SelectedNote?.IsTrashed == true;

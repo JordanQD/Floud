@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Data;
+using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
@@ -17,9 +18,12 @@ namespace Floud.Notes;
 public sealed partial class NotesWorkspacePage : Page
 {
     private const double SideBySideWidth = 720;
+    private const double ShellTitleSyncButtonInset = 50;
+    private const double ShellTitleNoSyncInset = 10;
     private bool showCompactDetail;
     private bool syncingListSelection;
     private bool syncingFilterControls;
+    private float? shellTitleOpacity;
 
     public NotesWorkspacePage(NotesWorkspaceViewModel viewModel, nint windowHandle)
     {
@@ -31,7 +35,10 @@ public sealed partial class NotesWorkspacePage : Page
         SortByTitleItem.Text = ViewModel.Text("SortByTitleText");
         GroupByDateItem.Text = ViewModel.Text("GroupByDateText");
         ManageRefusedButton.Content = ViewModel.Account.Text("CloudManageButton");
-        WorkspaceTitleBar.Title = ViewModel.Text("AppTitle");
+        ShellTitleText.Text = ViewModel.Text("AppTitle");
+        TitleBarSyncButton.Description = ViewModel.Text("CloudSyncRunning");
+        UpdateTitleHostSyncInset();
+        SetShellTitleFaded(ViewModel.Account.IsSyncing);
         ConfigureSearchChrome();
         ViewModel.IsDarkTheme = ActualTheme == ElementTheme.Dark;
         ActualThemeChanged += (_, _) =>
@@ -47,7 +54,46 @@ public sealed partial class NotesWorkspacePage : Page
         };
         ViewModel.Groups.CollectionChanged += (_, _) => SyncNotesListSelection();
         ViewModel.PropertyChanged += ViewModel_PropertyChanged;
+        ViewModel.Account.PropertyChanged += Account_PropertyChanged;
         Loaded += Workspace_Loaded;
+    }
+
+    private void Account_PropertyChanged(object? sender, PropertyChangedEventArgs args)
+    {
+        if (args.PropertyName == nameof(CloudAccountViewModel.IsSyncing))
+            SetShellTitleFaded(ViewModel.Account.IsSyncing);
+        else if (args.PropertyName == nameof(CloudAccountViewModel.ShowLibrary))
+            UpdateTitleHostSyncInset();
+    }
+
+    private void UpdateTitleHostSyncInset()
+    {
+        var margin = new Thickness(ViewModel.Account.ShowLibrary ? ShellTitleSyncButtonInset : ShellTitleNoSyncInset, 0, 0, 0);
+        if (ShellTitleHost.Margin == margin)
+            return;
+        ShellTitleHost.Margin = margin;
+        WorkspaceTitleBar.RecomputeDragRegions();
+    }
+
+    // Fades title and subtitle via Composition Opacity while the overhanging sync pill expands,
+    // keeping layout columns fixed so the centered search box never shifts (Wino ShellWindow pattern).
+    private void SetShellTitleFaded(bool isFaded)
+    {
+        float targetOpacity = isFaded ? 0f : 1f;
+        if (shellTitleOpacity is not null && Math.Abs(shellTitleOpacity.Value - targetOpacity) < 0.001f)
+            return;
+
+        shellTitleOpacity = targetOpacity;
+        var visual = ElementCompositionPreview.GetElementVisual(ShellTitleHost);
+        var compositor = visual.Compositor;
+
+        var animation = compositor.CreateScalarKeyFrameAnimation();
+        animation.InsertKeyFrame(1f, targetOpacity);
+        animation.Duration = TimeSpan.FromMilliseconds(isFaded ? 140 : 220);
+        if (!isFaded)
+            animation.DelayTime = TimeSpan.FromMilliseconds(90);
+
+        visual.StartAnimation("Opacity", animation);
     }
 
     public NotesWorkspaceViewModel ViewModel { get; }
@@ -206,6 +252,8 @@ public sealed partial class NotesWorkspacePage : Page
         DetailColumn.Width = showDetail ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
         ListPane.BorderThickness = new Thickness(0, 0, sideBySide ? 1 : 0, 0);
         WorkspaceTitleBar.IsBackButtonVisible = !sideBySide && showDetail && !ViewModel.IsComposing;
+        ShellSubtitleText.Visibility = Show(ActualWidth <= 0 || ActualWidth >= 640);
+        ShellTitleHost.Visibility = Show(ActualWidth <= 0 || ActualWidth >= 480);
     }
 
     private async void TitleBar_BackRequested(TitleBar sender, object args)

@@ -23,7 +23,7 @@ public sealed record PreviewGroup(string Id, string Name, long SortOrder = 0);
 
 public sealed record PreviewSection(string Id, string ListId, string Title);
 
-public sealed record PreviewSmartList(string Id, string Title, string? Colour = null, string? Emblem = null, string? TagFilter = null);
+public sealed record PreviewSmartList(string Id, string Title, string? Colour = null, string? Emblem = null, string? TagFilter = null, bool Pinned = false);
 
 public sealed record PreviewList(
     string Id,

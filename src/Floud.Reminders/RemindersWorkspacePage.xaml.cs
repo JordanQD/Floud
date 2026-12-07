@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Windows.System;
@@ -15,15 +16,21 @@ namespace Floud.Reminders;
 public sealed partial class RemindersWorkspacePage : Page
 {
     private const double InspectorInlineMinWidth = 960;
+    private const double ShellTitleSyncButtonInset = 50;
+    private const double ShellTitleNoSyncInset = 10;
     private bool syncingTargetList;
     private bool syncingFilterControls;
+    private float? shellTitleOpacity;
 
     public RemindersWorkspacePage(RemindersWorkspaceViewModel viewModel)
     {
         ViewModel = viewModel;
         viewModel.AttachAccount();
         InitializeComponent();
-        WorkspaceTitleBar.Title = ViewModel.Text("AppTitle");
+        ShellTitleText.Text = ViewModel.Text("AppTitle");
+        TitleBarSyncButton.Description = ViewModel.Text("CloudSyncRunning");
+        UpdateTitleHostSyncInset();
+        SetShellTitleFaded(ViewModel.Account.IsSyncing);
 
         ApplyLocalizedMenuChrome();
         ConfigureSearchChrome();
@@ -32,7 +39,49 @@ public sealed partial class RemindersWorkspacePage : Page
         DetailPane.DeleteRequested += async (_, entry) => await ConfirmAndDeleteReminderAsync(entry);
 
         ViewModel.PropertyChanged += ViewModel_PropertyChanged;
+        ViewModel.Account.PropertyChanged += Account_PropertyChanged;
+        ActualThemeChanged += (_, _) =>
+        {
+            if (ViewModel.IsReady)
+                RefreshNavigation();
+        };
         Loaded += Workspace_Loaded;
+    }
+
+    private void Account_PropertyChanged(object? sender, PropertyChangedEventArgs args)
+    {
+        if (args.PropertyName == nameof(CloudAccountViewModel.IsSyncing))
+            SetShellTitleFaded(ViewModel.Account.IsSyncing);
+        else if (args.PropertyName == nameof(CloudAccountViewModel.ShowLibrary))
+            UpdateTitleHostSyncInset();
+    }
+
+    private void UpdateTitleHostSyncInset()
+    {
+        var margin = new Thickness(ViewModel.Account.ShowLibrary ? ShellTitleSyncButtonInset : ShellTitleNoSyncInset, 0, 0, 0);
+        if (ShellTitleHost.Margin == margin)
+            return;
+        ShellTitleHost.Margin = margin;
+        WorkspaceTitleBar.RecomputeDragRegions();
+    }
+
+    private void SetShellTitleFaded(bool isFaded)
+    {
+        float targetOpacity = isFaded ? 0f : 1f;
+        if (shellTitleOpacity is not null && Math.Abs(shellTitleOpacity.Value - targetOpacity) < 0.001f)
+            return;
+
+        shellTitleOpacity = targetOpacity;
+        var visual = ElementCompositionPreview.GetElementVisual(ShellTitleHost);
+        var compositor = visual.Compositor;
+
+        var animation = compositor.CreateScalarKeyFrameAnimation();
+        animation.InsertKeyFrame(1f, targetOpacity);
+        animation.Duration = TimeSpan.FromMilliseconds(isFaded ? 140 : 220);
+        if (!isFaded)
+            animation.DelayTime = TimeSpan.FromMilliseconds(90);
+
+        visual.StartAnimation("Opacity", animation);
     }
 
     public RemindersWorkspaceViewModel ViewModel { get; }
@@ -229,6 +278,8 @@ public sealed partial class RemindersWorkspacePage : Page
         bool showInline = ViewModel.IsInspectorOpen && wide;
         DetailsHostColumn.Width = showInline ? new GridLength(348) : new GridLength(0);
         DetailPane.Visibility = showInline ? Visibility.Visible : Visibility.Collapsed;
+        ShellSubtitleText.Visibility = Show(ActualWidth <= 0 || ActualWidth >= 640);
+        ShellTitleHost.Visibility = Show(ActualWidth <= 0 || ActualWidth >= 480);
     }
 
     private void RefreshTargetListCombo()
@@ -255,31 +306,26 @@ public sealed partial class RemindersWorkspacePage : Page
     {
         ListNavigation.MenuItems.Clear();
 
-        bool pinnedHeader = false;
-        bool smartHeader = false;
         bool listsHeader = false;
         bool tagsHeader = false;
 
         foreach (ReminderDestination destination in ViewModel.Destinations)
         {
-            switch (destination.Kind)
+            if (destination.Kind == ReminderDestinationKind.Tag)
             {
-                case ReminderDestinationKind.PinnedList when !pinnedHeader:
-                    ListNavigation.MenuItems.Add(new NavigationViewItemHeader { Content = ViewModel.Text("PinnedLists") });
-                    pinnedHeader = true;
-                    break;
-                case ReminderDestinationKind.CustomSmartList when !smartHeader:
-                    ListNavigation.MenuItems.Add(new NavigationViewItemHeader { Content = ViewModel.Text("SmartListsHeader") });
-                    smartHeader = true;
-                    break;
-                case ReminderDestinationKind.ListGroup or ReminderDestinationKind.List when !listsHeader:
-                    ListNavigation.MenuItems.Add(new NavigationViewItemHeader { Content = ViewModel.Text("MyLists") });
-                    listsHeader = true;
-                    break;
-                case ReminderDestinationKind.Tag when !tagsHeader:
+                if (!tagsHeader)
+                {
                     ListNavigation.MenuItems.Add(new NavigationViewItemHeader { Content = ViewModel.Text("TagsHeader") });
                     tagsHeader = true;
-                    break;
+                }
+            }
+            else if (!destination.Pinned)
+            {
+                if (!listsHeader)
+                {
+                    ListNavigation.MenuItems.Add(new NavigationViewItemHeader { Content = ViewModel.Text("MyLists") });
+                    listsHeader = true;
+                }
             }
 
             ListNavigation.MenuItems.Add(CreateDestinationItem(destination));
@@ -293,19 +339,70 @@ public sealed partial class RemindersWorkspacePage : Page
         IconElement icon = destination.Kind switch
         {
             ReminderDestinationKind.Smart => CreateSmartIcon(destination.Id),
-            ReminderDestinationKind.ListGroup => new FontIcon { Glyph = "\uE8B7" },
-            ReminderDestinationKind.Tag => new FontIcon { Glyph = "\uE8EC" },
+            ReminderDestinationKind.ListGroup => new FontIcon { Glyph = "\uE8B7", FontSize = 16 },
+            ReminderDestinationKind.Tag => new FontIcon { Glyph = "\uE8EC", FontSize = 16 },
             _ => ReminderAppearance.CreateEmblemIcon(destination.Emblem, destination.CloudColor, destination.ColorIndex),
         };
 
+        // Keep icon + label alignment consistent across all sidebar rows and overlay a subtle
+        // Settings gear badge at the bottom-right of custom smart list icons.
+        var iconHost = new Grid
+        {
+            Width = 22,
+            Height = 22,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        icon.HorizontalAlignment = HorizontalAlignment.Center;
+        icon.VerticalAlignment = VerticalAlignment.Center;
+        iconHost.Children.Add(icon);
+
+        if (destination.Kind == ReminderDestinationKind.CustomSmartList)
+        {
+            var badgeBg = new Border
+            {
+                Width = 11,
+                Height = 11,
+                CornerRadius = new CornerRadius(5.5),
+                HorizontalAlignment = HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Bottom,
+                Margin = new Thickness(0, 0, -1, -1),
+                Background = (Brush)Application.Current.Resources["SolidBackgroundFillColorBaseBrush"],
+                Child = new FontIcon
+                {
+                    Glyph = "\uE713",
+                    FontSize = 8,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
+                },
+            };
+            iconHost.Children.Add(badgeBg);
+        }
+
+        var row = new Grid { ColumnSpacing = 12 };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+        var label = new TextBlock
+        {
+            Text = destination.Name,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        Grid.SetColumn(iconHost, 0);
+        Grid.SetColumn(label, 1);
+        row.Children.Add(iconHost);
+        row.Children.Add(label);
+
         var item = new NavigationViewItem
         {
-            Content = destination.Name,
-            Icon = icon,
+            Content = row,
             Tag = destination.Id,
             InfoBadge = destination.Count > 0 ? new InfoBadge { Value = destination.Count } : null,
             SelectsOnInvoked = destination.Kind != ReminderDestinationKind.ListGroup,
         };
+        AutomationProperties.SetName(item, destination.Name);
         AutomationProperties.SetAutomationId(item, "Destination-" + destination.Id);
 
         if (destination.Kind == ReminderDestinationKind.ListGroup && destination.Children is { Count: > 0 } children)
@@ -320,12 +417,13 @@ public sealed partial class RemindersWorkspacePage : Page
 
     private static FontIcon CreateSmartIcon(string id) => id switch
     {
-        RemindersWorkspaceViewModel.Today => new FontIcon { Glyph = "\uE787", Foreground = ReminderAppearance.CreateBrush("#2A82E0", null) },
-        RemindersWorkspaceViewModel.Scheduled => new FontIcon { Glyph = "\uE8BF", Foreground = ReminderAppearance.CreateBrush("#D84A3F", null) },
-        RemindersWorkspaceViewModel.All => new FontIcon { Glyph = "\uE8FD", Foreground = ReminderAppearance.CreateBrush("#7A8796", null) },
-        RemindersWorkspaceViewModel.Flagged => new FontIcon { Glyph = "\uE7C1", Foreground = ReminderAppearance.CreateBrush("#FF9500", null) },
-        RemindersWorkspaceViewModel.Completed => new FontIcon { Glyph = "\uE73E", Foreground = ReminderAppearance.CreateBrush("#778392", null) },
-        _ => new FontIcon { Glyph = "\uE8FD" },
+        RemindersWorkspaceViewModel.Today => new FontIcon { Glyph = "\uE787", FontSize = 16, Foreground = ReminderAppearance.CreateBrush("#2A82E0", null) },
+        RemindersWorkspaceViewModel.Scheduled => new FontIcon { Glyph = "\uE8BF", FontSize = 16, Foreground = ReminderAppearance.CreateBrush("#D84A3F", null) },
+        RemindersWorkspaceViewModel.All => new FontIcon { Glyph = "\uE8FD", FontSize = 16, Foreground = ReminderAppearance.CreateBrush("#7A8796", null) },
+        RemindersWorkspaceViewModel.Flagged => new FontIcon { Glyph = "\uE7C1", FontSize = 16, Foreground = ReminderAppearance.CreateBrush("#FF9500", null) },
+        RemindersWorkspaceViewModel.Urgent => new FontIcon { Glyph = "\uEA8F", FontSize = 16, Foreground = ReminderAppearance.CreateBrush("#FF3B30", null) },
+        RemindersWorkspaceViewModel.Completed => new FontIcon { Glyph = "\uE73E", FontSize = 16, Foreground = ReminderAppearance.CreateBrush("#778392", null) },
+        _ => new FontIcon { Glyph = "\uE8FD", FontSize = 16 },
     };
 
     private void SelectCurrentDestination()
@@ -413,10 +511,20 @@ public sealed partial class RemindersWorkspacePage : Page
 
     private void DetailsToggleButton_Click(object sender, RoutedEventArgs e)
     {
-        if (ViewModel.IsInspectorOpen)
+        if (ViewModel.IsInspectorOpen && !ViewModel.IsCreatingDraft)
+        {
             ViewModel.CloseDetails();
-        else
+        }
+        else if (ViewModel.IsCreatingDraft)
+        {
+            ViewModel.CloseDetails();
             ViewModel.IsInspectorOpen = true;
+        }
+        else
+        {
+            ViewModel.IsInspectorOpen = true;
+        }
+        DetailsToggleButton.IsChecked = ViewModel.IsDetailsToggleChecked;
     }
 
     private void ToggleCompleted_Click(object sender, RoutedEventArgs e) => ViewModel.ToggleShowCompleted();

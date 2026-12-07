@@ -15,7 +15,8 @@ public sealed partial class RemindersWorkspaceViewModel
         IReadOnlyList<ReminderSmartList> SmartLists,
         IReadOnlyList<ReminderTagCount> Tags,
         ReminderExtras Extras,
-        IReadOnlyList<RefusedChange> Refused);
+        IReadOnlyList<RefusedChange> Refused,
+        int UrgentCount);
 
     private sealed record LiveViewPayload(
         IReadOnlyList<ReminderItem> Items,
@@ -49,7 +50,9 @@ public sealed partial class RemindersWorkspaceViewModel
             or nameof(CloudAccountViewModel.PendingCount)
             or nameof(CloudAccountViewModel.HasRefusedChanges)
             or nameof(CloudAccountViewModel.ChannelStatusLabel)
-            or nameof(CloudAccountViewModel.Activity))
+            or nameof(CloudAccountViewModel.Activity)
+            or nameof(CloudAccountViewModel.Error)
+            or nameof(CloudAccountViewModel.StatusLine))
         {
             OnPropertyChanged(nameof(HasSyncAttention));
             OnPropertyChanged(nameof(SyncTooltip));
@@ -71,6 +74,7 @@ public sealed partial class RemindersWorkspaceViewModel
             groups.Clear();
             sections.Clear();
             smartLists.Clear();
+            builtInSmartPinned.Clear();
             tagsByReminder.Clear();
             customSmartCounts.Clear();
             rowMeta.Clear();
@@ -89,7 +93,7 @@ public sealed partial class RemindersWorkspaceViewModel
         }
     }
 
-    private async void Account_LibraryRefreshed(object? sender, EventArgs args) => await RefreshLiveAsync(silent: false);
+    private async void Account_LibraryRefreshed(object? sender, EventArgs args) => await RefreshLiveAsync(silent: IsReady);
 
     private async void Account_BackgroundSyncCompleted(object? sender, EventArgs args) => await RefreshLiveAsync(silent: true);
 
@@ -116,7 +120,14 @@ public sealed partial class RemindersWorkspaceViewModel
             var localTags = await session.ReminderTagsAsync();
             var extras = await session.ReminderExtrasAsync();
             var refused = await session.RefusedChangesAsync();
-            return new LiveLibrary(localLists, localGroups, counts, localSmartLists, localTags, extras, refused);
+            var allOpen = await session.RemindersAsync(ReminderView.All);
+            int urgentCount = 0;
+            if (allOpen.Count > 0)
+            {
+                var openMarks = await session.ReminderMarksAsync(allOpen.Select(r => r.Id).ToArray());
+                urgentCount = openMarks.Count(m => m.Urgent);
+            }
+            return new LiveLibrary(localLists, localGroups, counts, localSmartLists, localTags, extras, refused, urgentCount);
         });
         if (request != liveRequest || !Account.ShowLibrary)
             return;
@@ -139,10 +150,22 @@ public sealed partial class RemindersWorkspaceViewModel
             list.Id, list.Title, ReminderAppearance.FindColorIndex(list.Colour),
             list.Colour, list.Emblem, list.GroupId, list.Pinned, list.PinnedAtUnixMilliseconds, list.Sorting)));
 
+        builtInSmartPinned.Clear();
+        foreach (var s in data.SmartLists)
+        {
+            if (!string.Equals(s.Kind, "custom", StringComparison.OrdinalIgnoreCase))
+                builtInSmartPinned[s.Kind] = s.Pinned;
+        }
+
         smartLists.Clear();
         smartLists.AddRange(data.SmartLists
             .Where(s => string.Equals(s.Kind, "custom", StringComparison.OrdinalIgnoreCase))
-            .Select(s => new PreviewSmartList(s.Id, string.IsNullOrWhiteSpace(s.Title) ? s.Kind : s.Title, s.Colour, s.Emblem)));
+            .Select(s => new PreviewSmartList(
+                s.Id,
+                string.IsNullOrWhiteSpace(s.Title) ? s.Kind : s.Title,
+                s.Colour,
+                s.Emblem,
+                Pinned: s.Pinned)));
 
         allTags.Clear();
         allTags.AddRange(data.Tags.Select(t => (t.Name, (int)t.Open)));
@@ -168,10 +191,15 @@ public sealed partial class RemindersWorkspaceViewModel
             (int)data.Counts.Scheduled,
             (int)data.Counts.All,
             (int)data.Counts.Flagged,
+            data.UrgentCount,
             (int)data.Counts.Completed,
             openByList);
 
-        string targetId = FindDestination(SelectedId) is not null ? SelectedId : All;
+        string targetId = FindDestination(SelectedId) is not null
+            ? SelectedId
+            : FindDestination(All)?.Id
+                ?? Destinations.FirstOrDefault(d => d.Kind != ReminderDestinationKind.ListGroup)?.Id
+                ?? All;
         IsReady = true;
         OnPropertyChanged(nameof(AvailableTagNames));
         OnPropertyChanged(nameof(CanQuickAdd));
@@ -217,6 +245,16 @@ public sealed partial class RemindersWorkspaceViewModel
                 string tag = id[TagPrefix.Length..];
                 var tagged = await session.RemindersByTagAsync(tag);
                 return new LiveViewPayload(tagged, [], []);
+            }
+
+            if (id == Urgent)
+            {
+                var allOpen = await session.RemindersAsync(ReminderView.All);
+                if (allOpen.Count == 0)
+                    return new LiveViewPayload([], [], []);
+                var openMarks = await session.ReminderMarksAsync(allOpen.Select(r => r.Id).ToArray());
+                var urgentIds = openMarks.Where(m => m.Urgent).Select(m => m.Id).ToHashSet(StringComparer.Ordinal);
+                return new LiveViewPayload(allOpen.Where(r => urgentIds.Contains(r.Id)).ToArray(), [], []);
             }
 
             ReminderView? view = id switch

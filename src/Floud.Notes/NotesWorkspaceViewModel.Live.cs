@@ -61,7 +61,9 @@ public sealed partial class NotesWorkspaceViewModel
             or nameof(CloudAccountViewModel.PendingCount)
             or nameof(CloudAccountViewModel.HasRefusedChanges)
             or nameof(CloudAccountViewModel.ChannelStatusLabel)
-            or nameof(CloudAccountViewModel.Activity))
+            or nameof(CloudAccountViewModel.Activity)
+            or nameof(CloudAccountViewModel.Error)
+            or nameof(CloudAccountViewModel.StatusLine))
         {
             OnPropertyChanged(nameof(HasSyncAttention));
             OnPropertyChanged(nameof(SyncTooltip));
@@ -100,7 +102,7 @@ public sealed partial class NotesWorkspaceViewModel
         }
     }
 
-    private async void Account_LibraryRefreshed(object? sender, EventArgs args) => await RefreshLiveAsync(silent: false);
+    private async void Account_LibraryRefreshed(object? sender, EventArgs args) => await RefreshLiveAsync(silent: IsReady);
 
     private async void Account_RemoteChangesArrived(object? sender, EventArgs args)
     {
@@ -267,7 +269,7 @@ public sealed partial class NotesWorkspaceViewModel
             }
             else
             {
-                while (IsDetailLoading || HasPendingBody || Account.IsBusy)
+                while (IsDetailLoading || HasPendingBody || Account.IsBusy || Account.IsSyncing)
                 {
                     await Task.Delay(300);
                     if (request != thumbnailRequest || !Account.ShowLibrary)

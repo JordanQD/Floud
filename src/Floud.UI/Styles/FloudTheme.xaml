@@ -1,6 +1,63 @@
 <ResourceDictionary
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+            <SolidColorBrush
+                x:Key="FloudSyncButtonActiveBackgroundBrush"
+                Opacity="0.10"
+                Color="{ThemeResource SystemAccentColor}" />
+            <StaticResource x:Key="FloudSyncButtonActiveForegroundBrush" ResourceKey="AccentTextFillColorPrimaryBrush" />
+
+            <Thickness x:Key="FloudSearchBarFieldBorderThickness">1</Thickness>
+            <StaticResource x:Key="FloudSearchBarFieldBackgroundBrush" ResourceKey="TextControlBackground" />
+            <StaticResource x:Key="FloudSearchBarFieldPointerOverBackgroundBrush" ResourceKey="TextControlBackgroundPointerOver" />
+            <StaticResource x:Key="FloudSearchBarFieldFocusedBackgroundBrush" ResourceKey="TextControlBackgroundFocused" />
+            <StaticResource x:Key="FloudSearchBarFieldDisabledBackgroundBrush" ResourceKey="TextControlBackgroundDisabled" />
+            <StaticResource x:Key="FloudSearchBarFieldBorderBrush" ResourceKey="TextControlBorderBrush" />
+            <StaticResource x:Key="FloudSearchBarFieldPointerOverBorderBrush" ResourceKey="TextControlBorderBrushPointerOver" />
+            <StaticResource x:Key="FloudSearchBarFieldFocusedBorderBrush" ResourceKey="TextControlBorderBrushFocused" />
+            <StaticResource x:Key="FloudSearchBarFieldDisabledBorderBrush" ResourceKey="TextControlBorderBrushDisabled" />
+            <StaticResource x:Key="FloudSearchBarElevationBrush" ResourceKey="TextControlElevationBorderBrush" />
+            <StaticResource x:Key="FloudSearchBarFocusUnderlineBrush" ResourceKey="AccentFillColorDefaultBrush" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+            <SolidColorBrush
+                x:Key="FloudSyncButtonActiveBackgroundBrush"
+                Opacity="0.18"
+                Color="{ThemeResource SystemAccentColor}" />
+            <StaticResource x:Key="FloudSyncButtonActiveForegroundBrush" ResourceKey="AccentTextFillColorPrimaryBrush" />
+
+            <Thickness x:Key="FloudSearchBarFieldBorderThickness">1</Thickness>
+            <StaticResource x:Key="FloudSearchBarFieldBackgroundBrush" ResourceKey="TextControlBackground" />
+            <StaticResource x:Key="FloudSearchBarFieldPointerOverBackgroundBrush" ResourceKey="TextControlBackgroundPointerOver" />
+            <StaticResource x:Key="FloudSearchBarFieldFocusedBackgroundBrush" ResourceKey="TextControlBackgroundFocused" />
+            <StaticResource x:Key="FloudSearchBarFieldDisabledBackgroundBrush" ResourceKey="TextControlBackgroundDisabled" />
+            <StaticResource x:Key="FloudSearchBarFieldBorderBrush" ResourceKey="TextControlBorderBrush" />
+            <StaticResource x:Key="FloudSearchBarFieldPointerOverBorderBrush" ResourceKey="TextControlBorderBrushPointerOver" />
+            <StaticResource x:Key="FloudSearchBarFieldFocusedBorderBrush" ResourceKey="TextControlBorderBrushFocused" />
+            <StaticResource x:Key="FloudSearchBarFieldDisabledBorderBrush" ResourceKey="TextControlBorderBrushDisabled" />
+            <StaticResource x:Key="FloudSearchBarElevationBrush" ResourceKey="TextControlElevationBorderBrush" />
+            <StaticResource x:Key="FloudSearchBarFocusUnderlineBrush" ResourceKey="AccentFillColorDefaultBrush" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="HighContrast">
+            <StaticResource x:Key="FloudSyncButtonActiveBackgroundBrush" ResourceKey="SystemColorHighlightColorBrush" />
+            <StaticResource x:Key="FloudSyncButtonActiveForegroundBrush" ResourceKey="SystemColorHighlightTextColorBrush" />
+
+            <Thickness x:Key="FloudSearchBarFieldBorderThickness">1</Thickness>
+            <StaticResource x:Key="FloudSearchBarFieldBackgroundBrush" ResourceKey="SystemColorWindowColorBrush" />
+            <StaticResource x:Key="FloudSearchBarFieldPointerOverBackgroundBrush" ResourceKey="SystemColorWindowColorBrush" />
+            <StaticResource x:Key="FloudSearchBarFieldFocusedBackgroundBrush" ResourceKey="SystemColorWindowColorBrush" />
+            <StaticResource x:Key="FloudSearchBarFieldDisabledBackgroundBrush" ResourceKey="SystemColorWindowColorBrush" />
+            <StaticResource x:Key="FloudSearchBarFieldBorderBrush" ResourceKey="SystemColorWindowTextColorBrush" />
+            <StaticResource x:Key="FloudSearchBarFieldPointerOverBorderBrush" ResourceKey="SystemColorHighlightColorBrush" />
+            <StaticResource x:Key="FloudSearchBarFieldFocusedBorderBrush" ResourceKey="SystemColorHighlightColorBrush" />
+            <StaticResource x:Key="FloudSearchBarFieldDisabledBorderBrush" ResourceKey="SystemColorGrayTextColorBrush" />
+            <StaticResource x:Key="FloudSearchBarElevationBrush" ResourceKey="SystemColorWindowTextColorBrush" />
+            <StaticResource x:Key="FloudSearchBarFocusUnderlineBrush" ResourceKey="SystemColorHighlightColorBrush" />
+        </ResourceDictionary>
+    </ResourceDictionary.ThemeDictionaries>
+
     <Thickness x:Key="FloudPagePadding">24</Thickness>
     <Style x:Key="FloudPageTitleStyle" TargetType="TextBlock" BasedOn="{StaticResource TitleTextBlockStyle}">
         <Setter Property="TextWrapping" Value="Wrap" />
@@ -8,5 +65,151 @@
     <Style x:Key="FloudSecondaryTextStyle" TargetType="TextBlock" BasedOn="{StaticResource BodyTextBlockStyle}">
         <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
         <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+
+    <!--
+        Chrome-less TextBox template modeled after WinoSearchBarFieldTextBoxStyle.
+        Drops the stock border and DeleteButton so TitleBarSearchBox owns the single clear button
+        and overlays its leading/trailing controls without duplicate chrome.
+    -->
+    <Style x:Key="FloudSearchBarFieldTextBoxStyle" TargetType="TextBox">
+        <Setter Property="Foreground" Value="{ThemeResource TextControlForeground}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="FontFamily" Value="{ThemeResource ContentControlThemeFontFamily}" />
+        <Setter Property="FontSize" Value="{ThemeResource ControlContentThemeFontSize}" />
+        <Setter Property="SelectionHighlightColor" Value="{ThemeResource TextControlSelectionHighlightColor}" />
+        <Setter Property="VerticalAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="ScrollViewer.HorizontalScrollMode" Value="Auto" />
+        <Setter Property="ScrollViewer.VerticalScrollMode" Value="Auto" />
+        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Hidden" />
+        <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Hidden" />
+        <Setter Property="ScrollViewer.IsDeferredScrollingEnabled" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TextBox">
+                    <Grid Background="{TemplateBinding Background}">
+                        <ContentPresenter
+                            x:Name="PlaceholderTextContentPresenter"
+                            Padding="{TemplateBinding Padding}"
+                            VerticalAlignment="Center"
+                            Content="{TemplateBinding PlaceholderText}"
+                            Foreground="{ThemeResource TextControlPlaceholderForeground}"
+                            IsHitTestVisible="False"
+                            TextWrapping="NoWrap" />
+                        <ScrollViewer
+                            x:Name="ContentElement"
+                            Padding="{TemplateBinding Padding}"
+                            VerticalAlignment="Center"
+                            AutomationProperties.AccessibilityView="Raw"
+                            HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
+                            HorizontalScrollMode="{TemplateBinding ScrollViewer.HorizontalScrollMode}"
+                            IsDeferredScrollingEnabled="{TemplateBinding ScrollViewer.IsDeferredScrollingEnabled}"
+                            IsTabStop="False"
+                            VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}"
+                            VerticalScrollMode="{TemplateBinding ScrollViewer.VerticalScrollMode}"
+                            ZoomMode="Disabled" />
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="PointerOver" />
+                                <VisualState x:Name="Focused" />
+                                <VisualState x:Name="Disabled">
+                                    <VisualState.Setters>
+                                        <Setter Target="ContentElement.Foreground" Value="{ThemeResource TextControlForegroundDisabled}" />
+                                        <Setter Target="PlaceholderTextContentPresenter.Foreground" Value="{ThemeResource TextControlPlaceholderForegroundDisabled}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!--
+        Subtle inline buttons inside TitleBarSearchBox (modeled after WinoSearchBarSubtleButtonStyle):
+        hover and press only lay a subtle overlay over the button's background, avoiding raised stock button borders.
+    -->
+    <Style x:Key="FloudSearchBarSubtleButtonStyle" TargetType="Button">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="FontFamily" Value="{ThemeResource ContentControlThemeFontFamily}" />
+        <Setter Property="FontSize" Value="{ThemeResource ControlContentThemeFontSize}" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="UseSystemFocusVisuals" Value="True" />
+        <Setter Property="FocusVisualMargin" Value="-2" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid>
+                        <Border Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}" />
+                        <Border
+                            x:Name="StateOverlay"
+                            Background="Transparent"
+                            CornerRadius="{TemplateBinding CornerRadius}" />
+                        <ContentPresenter
+                            x:Name="ContentPresenter"
+                            Padding="{TemplateBinding Padding}"
+                            HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                            VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                            AutomationProperties.AccessibilityView="Raw"
+                            Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}"
+                            Foreground="{TemplateBinding Foreground}" />
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="PointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="StateOverlay.Background" Value="{ThemeResource SubtleFillColorSecondaryBrush}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="StateOverlay.Background" Value="{ThemeResource SubtleFillColorTertiaryBrush}" />
+                                        <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Disabled">
+                                    <VisualState.Setters>
+                                        <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource TextFillColorDisabledBrush}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style
+        x:Key="FloudSearchBarChipButtonStyle"
+        BasedOn="{StaticResource FloudSearchBarSubtleButtonStyle}"
+        TargetType="Button">
+        <Setter Property="Height" Value="24" />
+        <Setter Property="MinHeight" Value="24" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="Padding" Value="8,0,6,0" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Background" Value="{ThemeResource SubtleFillColorSecondaryBrush}" />
+    </Style>
+
+    <Style
+        x:Key="FloudSearchBarInlineIconButtonStyle"
+        BasedOn="{StaticResource FloudSearchBarSubtleButtonStyle}"
+        TargetType="Button">
+        <Setter Property="MinWidth" Value="26" />
+        <Setter Property="Height" Value="26" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="CornerRadius" Value="4" />
     </Style>
 </ResourceDictionary>

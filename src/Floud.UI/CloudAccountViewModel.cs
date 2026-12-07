@@ -27,6 +27,7 @@ public sealed partial class CloudAccountViewModel : ObservableObject, IAsyncDisp
     private PushWindowPresence currentPresence = PushWindowPresence.Focused;
     private bool isDrainingOutbox;
     private bool isPullingRemote;
+    private bool isManualSyncing;
     private bool hasDeferredPull;
     private int consecutiveUploadFailures;
     private bool networkSubscribed;
@@ -207,57 +208,61 @@ public sealed partial class CloudAccountViewModel : ObservableObject, IAsyncDisp
         ApplyAccess(access);
     });
 
-    public Task SyncAsync(string? selectedNoteId = null)
+    public async Task SyncAsync(string? selectedNoteId = null)
     {
+        if (!ShowLibrary || IsBusy || isManualSyncing || shuttingDown)
+            return;
+
         CancelAutoUpload();
         CancelRetryBackoff();
-        return ActAsync("CloudSyncFailed", async () =>
+        isManualSyncing = true;
+        IsSyncing = true;
+        Error = string.Empty;
+        Activity = Text("CloudSyncRunning");
+        try
         {
-            if (!ShowLibrary)
+            if (!await session.AppleReachableAsync())
+            {
+                Activity = Text("CloudOffline");
+                return;
+            }
+
+            SyncResult result = await session.SyncAsync(library, uploadPendingChanges: true);
+            if (shuttingDown || !ShowLibrary)
                 return;
 
-            IsSyncing = true;
-            Activity = Text("CloudSyncRunning");
-            try
+            bool selectedNoteReadFailed = false;
+            if (!result.Paused && library == CloudLibrary.Notes && selectedNoteId is not null)
             {
-                if (!await session.AppleReachableAsync())
+                try
                 {
-                    Activity = Text("CloudOffline");
-                    return;
+                    await session.RefreshSelectedNoteAsync(selectedNoteId);
                 }
-
-                SyncResult result = await session.SyncAsync(library, uploadPendingChanges: true);
-                bool selectedNoteReadFailed = false;
-                if (!result.Paused && library == CloudLibrary.Notes && selectedNoteId is not null)
+                catch (Exception error) when (IsSdkFailure(error))
                 {
-                    try
-                    {
-                        await session.RefreshSelectedNoteAsync(selectedNoteId);
-                    }
-                    catch (Exception error) when (IsSdkFailure(error))
-                    {
-                        selectedNoteReadFailed = true;
-                    }
+                    selectedNoteReadFailed = true;
                 }
-                consecutiveUploadFailures = 0;
-                hasDeferredPull = false;
-                await RefreshQueueStatusAsync();
+            }
+            consecutiveUploadFailures = 0;
+            hasDeferredPull = false;
+            await RefreshQueueStatusAsync();
+            if (ShowLibrary && !shuttingDown)
                 LibraryRefreshed?.Invoke(this, EventArgs.Empty);
-                Activity = result.Paused || result.Refused.Count > 0 || result.Waiting > 0
-                    ? Text("CloudSyncIncomplete")
-                    : selectedNoteReadFailed ? Text("CloudReadFailed")
-                    : PendingCount != 0 ? string.Format(Text("CloudSyncPending"), PendingCount)
-                    : FormatSyncedActivity();
-            }
-            catch (Exception error) when (IsSdkFailure(error))
-            {
-                Activity = Text("CloudSyncFailed");
-            }
-            finally
-            {
-                IsSyncing = false;
-            }
-        });
+            Activity = result.Paused || result.Refused.Count > 0 || result.Waiting > 0
+                ? Text("CloudSyncIncomplete")
+                : selectedNoteReadFailed ? Text("CloudReadFailed")
+                : PendingCount != 0 ? string.Format(Text("CloudSyncPending"), PendingCount)
+                : FormatSyncedActivity();
+        }
+        catch (Exception error) when (IsSdkFailure(error))
+        {
+            Activity = Text("CloudSyncFailed");
+        }
+        finally
+        {
+            isManualSyncing = false;
+            IsSyncing = isDrainingOutbox || isPullingRemote;
+        }
     }
 
     public async Task<bool> SaveQueuedAsync(Func<CloudSession, Task> write)
@@ -545,6 +550,7 @@ public sealed partial class CloudAccountViewModel : ObservableObject, IAsyncDisp
         RefusedChanges = [];
         AccountInfo = null;
         IsLivePushConnected = false;
+        isManualSyncing = false;
         IsSyncing = false;
         hasDeferredPull = false;
         consecutiveUploadFailures = 0;
@@ -777,7 +783,7 @@ public sealed partial class CloudAccountViewModel : ObservableObject, IAsyncDisp
             await Task.Delay(TimeSpan.FromSeconds(3), cts.Token);
             if (cts.IsCancellationRequested || shuttingDown || !ShowLibrary)
                 return;
-            if (IsBusy || isDrainingOutbox || CanAutoSync?.Invoke() == false)
+            if (IsBusy || isManualSyncing || isDrainingOutbox || CanAutoSync?.Invoke() == false)
             {
                 ScheduleAutoUpload();
                 return;
@@ -819,7 +825,7 @@ public sealed partial class CloudAccountViewModel : ObservableObject, IAsyncDisp
 
     private async Task DrainOutboxInBackgroundAsync()
     {
-        if (IsBusy || isDrainingOutbox || shuttingDown || !ShowLibrary)
+        if (IsBusy || isManualSyncing || isDrainingOutbox || shuttingDown || !ShowLibrary)
             return;
 
         isDrainingOutbox = true;
@@ -877,13 +883,13 @@ public sealed partial class CloudAccountViewModel : ObservableObject, IAsyncDisp
         finally
         {
             isDrainingOutbox = false;
-            IsSyncing = isPullingRemote;
+            IsSyncing = isManualSyncing || isPullingRemote;
         }
     }
 
     private async Task PullIncrementalInBackgroundAsync()
     {
-        if (IsBusy || isPullingRemote || shuttingDown || !ShowLibrary)
+        if (IsBusy || isManualSyncing || isPullingRemote || shuttingDown || !ShowLibrary)
             return;
 
         isPullingRemote = true;
@@ -930,7 +936,7 @@ public sealed partial class CloudAccountViewModel : ObservableObject, IAsyncDisp
         finally
         {
             isPullingRemote = false;
-            IsSyncing = isDrainingOutbox;
+            IsSyncing = isManualSyncing || isDrainingOutbox;
         }
     }
 

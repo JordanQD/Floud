@@ -4,12 +4,15 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using Windows.System;
 
 namespace Floud.UI;
 
 public sealed partial class TitleBarSearchBox : UserControl
 {
+    private const double MinOutwardGrowthWidth = 260;
+
     public static readonly DependencyProperty TextProperty = DependencyProperty.Register(
         nameof(Text), typeof(string), typeof(TitleBarSearchBox),
         new PropertyMetadata(string.Empty, OnTextPropertyChanged));
@@ -24,15 +27,15 @@ public sealed partial class TitleBarSearchBox : UserControl
 
     public static readonly DependencyProperty ScopeFlyoutProperty = DependencyProperty.Register(
         nameof(ScopeFlyout), typeof(FlyoutBase), typeof(TitleBarSearchBox),
-        new PropertyMetadata(null, OnScopeChanged));
+        new PropertyMetadata(null, OnScopeFlyoutChanged));
 
     public static readonly DependencyProperty FilterFlyoutProperty = DependencyProperty.Register(
         nameof(FilterFlyout), typeof(FlyoutBase), typeof(TitleBarSearchBox),
-        new PropertyMetadata(null, OnFilterChanged));
+        new PropertyMetadata(null, OnFilterFlyoutChanged));
 
     public static readonly DependencyProperty ActiveFilterCountProperty = DependencyProperty.Register(
         nameof(ActiveFilterCount), typeof(int), typeof(TitleBarSearchBox),
-        new PropertyMetadata(0, OnFilterChanged));
+        new PropertyMetadata(0, OnActiveFilterCountChanged));
 
     public static readonly DependencyProperty ScopeTooltipProperty = DependencyProperty.Register(
         nameof(ScopeTooltip), typeof(string), typeof(TitleBarSearchBox),
@@ -47,8 +50,9 @@ public sealed partial class TitleBarSearchBox : UserControl
         new PropertyMetadata(string.Empty, OnTooltipChanged));
 
     private bool isPointerOver;
-    private bool isInputFocused;
+    private bool hasFocus;
     private bool syncingText;
+    private bool isUnloaded;
 
     public TitleBarSearchBox()
     {
@@ -58,15 +62,17 @@ public sealed partial class TitleBarSearchBox : UserControl
             InputBox.IsEnabled = IsEnabled;
             ScopeButton.IsEnabled = IsEnabled;
             FilterButton.IsEnabled = IsEnabled;
-            UnfocusedClearButton.IsEnabled = IsEnabled;
-            UpdateChromeState();
+            ClearButton.IsEnabled = IsEnabled;
+            RefreshVisuals(useTransitions: false);
         };
         Loaded += (_, _) =>
         {
-            UpdateChromeState();
-            UpdateFilterVisual();
-            UpdateClearButton();
+            isUnloaded = false;
+            RefreshVisuals(useTransitions: false);
+            UpdateTextInset();
         };
+        Unloaded += (_, _) => isUnloaded = true;
+        SizeChanged += (_, _) => UpdateTextInset();
     }
 
     public event EventHandler<string>? QuerySubmitted;
@@ -150,7 +156,7 @@ public sealed partial class TitleBarSearchBox : UserControl
                 box.syncingText = false;
             }
         }
-        box.UpdateClearButton();
+        box.RefreshVisuals();
     }
 
     private static void OnPlaceholderChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
@@ -168,29 +174,65 @@ public sealed partial class TitleBarSearchBox : UserControl
     {
         if (d is not TitleBarSearchBox box)
             return;
-        bool visible = !string.IsNullOrWhiteSpace(box.ScopeLabel) && box.ScopeFlyout is not null;
         box.ScopeLabelText.Text = box.ScopeLabel ?? string.Empty;
-        box.ScopeButton.Flyout = box.ScopeFlyout;
-        box.ScopeButton.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
-        box.ScopeDivider.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+        box.RefreshVisuals();
     }
 
-    private static void OnFilterChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    private static void OnScopeFlyoutChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
         if (d is not TitleBarSearchBox box)
             return;
-        box.FilterButton.Flyout = box.FilterFlyout;
-        box.FilterButton.Visibility = box.FilterFlyout is not null ? Visibility.Visible : Visibility.Collapsed;
-        box.UpdateFilterVisual();
+
+        if (e.OldValue is FlyoutBase oldFlyout)
+        {
+            oldFlyout.Opened -= box.OnFlyoutOpenedOrClosed;
+            oldFlyout.Closed -= box.OnFlyoutOpenedOrClosed;
+            oldFlyout.Hide();
+        }
+
+        if (e.NewValue is FlyoutBase newFlyout)
+        {
+            newFlyout.Opened += box.OnFlyoutOpenedOrClosed;
+            newFlyout.Closed += box.OnFlyoutOpenedOrClosed;
+        }
+
+        box.RefreshVisuals();
+    }
+
+    private static void OnFilterFlyoutChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (d is not TitleBarSearchBox box)
+            return;
+
+        if (e.OldValue is FlyoutBase oldFlyout)
+        {
+            oldFlyout.Opened -= box.OnFlyoutOpenedOrClosed;
+            oldFlyout.Closed -= box.OnFlyoutOpenedOrClosed;
+            oldFlyout.Hide();
+        }
+
+        if (e.NewValue is FlyoutBase newFlyout)
+        {
+            newFlyout.Opened += box.OnFlyoutOpenedOrClosed;
+            newFlyout.Closed += box.OnFlyoutOpenedOrClosed;
+        }
+
+        box.RefreshVisuals();
+    }
+
+    private static void OnActiveFilterCountChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (d is TitleBarSearchBox box)
+            box.UpdateFilterVisual();
     }
 
     private static void OnTooltipChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
         if (d is not TitleBarSearchBox box)
             return;
-        ApplyTooltip(box.ScopeButton, box.ScopeTooltip);
+        ApplyTooltip(box.ScopeButton, string.IsNullOrWhiteSpace(box.ScopeTooltip) ? box.ScopeLabel : box.ScopeTooltip);
         ApplyTooltip(box.FilterButton, box.FilterTooltip);
-        ApplyTooltip(box.UnfocusedClearButton, box.ClearTooltip);
+        ApplyTooltip(box.ClearButton, box.ClearTooltip);
     }
 
     private static void ApplyTooltip(FrameworkElement target, string? text)
@@ -200,29 +242,133 @@ public sealed partial class TitleBarSearchBox : UserControl
             AutomationProperties.SetName(target, text);
     }
 
+    private void OnFlyoutOpenedOrClosed(object? sender, object e) =>
+        DispatcherQueue.TryEnqueue(UpdateFocusState);
+
+    private void OuterChrome_GotFocus(object sender, RoutedEventArgs e)
+    {
+        if (hasFocus)
+            return;
+        hasFocus = true;
+        RefreshVisuals();
+    }
+
+    // Focus moving between inner parts raises LostFocus before the next GotFocus, and opening
+    // either flyout moves focus outside the field while the field should stay expanded.
+    private void OuterChrome_LostFocus(object sender, RoutedEventArgs e) =>
+        DispatcherQueue.TryEnqueue(UpdateFocusState);
+
+    private void UpdateFocusState()
+    {
+        if (isUnloaded || XamlRoot is null)
+            return;
+
+        bool focused = IsWithin(FocusManager.GetFocusedElement(XamlRoot) as DependencyObject, OuterChrome)
+            || ScopeFlyout?.IsOpen == true
+            || FilterFlyout?.IsOpen == true;
+
+        if (focused == hasFocus)
+            return;
+
+        hasFocus = focused;
+        RefreshVisuals();
+    }
+
+    // Focus-only buttons are collapsed until focused, so Shift+Tab into the field would skip them.
+    // Reveal them first and direct Shift+Tab to the rightmost visible button, matching WinoSearchBar.
+    private void OuterChrome_GettingFocus(UIElement sender, GettingFocusEventArgs args)
+    {
+        if (hasFocus
+            || args.Direction != FocusNavigationDirection.Previous
+            || args.InputDevice != FocusInputDeviceKind.Keyboard
+            || IsWithin(args.OldFocusedElement, OuterChrome))
+            return;
+
+        hasFocus = true;
+        RefreshVisuals();
+
+        Control? last = FilterButton.Visibility == Visibility.Visible ? FilterButton
+            : ClearButton.Visibility == Visibility.Visible ? ClearButton
+            : ScopeHost.Visibility == Visibility.Visible ? ScopeButton
+            : null;
+
+        if (last is null || args.TrySetNewFocusedElement(last))
+            return;
+
+        DispatcherQueue.TryEnqueue(() => last.Focus(FocusState.Keyboard));
+    }
+
+    private void OuterChrome_PointerEntered(object sender, PointerRoutedEventArgs e)
+    {
+        isPointerOver = true;
+        UpdateChromeState();
+    }
+
+    private void OuterChrome_PointerExited(object sender, PointerRoutedEventArgs e)
+    {
+        isPointerOver = false;
+        UpdateChromeState();
+    }
+
+    private void OuterChrome_PointerPressed(object sender, PointerRoutedEventArgs e)
+    {
+        if (e.OriginalSource is DependencyObject source
+            && !IsWithin(source, ScopeButton)
+            && !IsWithin(source, ClearButton)
+            && !IsWithin(source, FilterButton)
+            && !IsWithin(source, InputBox))
+        {
+            InputBox.Focus(FocusState.Pointer);
+        }
+    }
+
+    private void EdgeHost_SizeChanged(object sender, SizeChangedEventArgs e) => UpdateTextInset();
+
+    // Keeps the query text clear of leading/trailing overlay hosts and grows OuterChrome outward
+    // by the focus-only Scope/Filter buttons so the text itself never shifts horizontally on focus.
+    private void UpdateTextInset()
+    {
+        bool allowOutwardGrowth = ActualWidth >= MinOutwardGrowthWidth;
+        double growLeft = allowOutwardGrowth ? VisibleWidth(ScopeHost) : 0;
+        double growRight = allowOutwardGrowth ? VisibleWidth(FilterButton) : 0;
+        var nextMargin = new Thickness(-growLeft, 0, -growRight, 0);
+        if (OuterChrome.Margin != nextMargin)
+        {
+            OuterChrome.Margin = nextMargin;
+            DispatcherQueue.TryEnqueue(() => FindAncestorTitleBar()?.RecomputeDragRegions());
+        }
+
+        double left = LeadingHost.Margin.Left + LeadingHost.ActualWidth;
+        double right = TrailingHost.Margin.Right + TrailingHost.ActualWidth;
+        InputBox.Padding = new Thickness(left, 0, Math.Max(12, right + 4), 0);
+    }
+
+    private TitleBar? FindAncestorTitleBar()
+    {
+        DependencyObject? current = this;
+        while (current is not null)
+        {
+            if (current is TitleBar titleBar)
+                return titleBar;
+            current = VisualTreeHelper.GetParent(current);
+        }
+        return null;
+    }
+
+    private static double VisibleWidth(FrameworkElement element) =>
+        element.Visibility == Visibility.Visible
+            ? element.ActualWidth + element.Margin.Left + element.Margin.Right
+            : 0;
+
     private void InputBox_TextChanged(object sender, TextChangedEventArgs e)
     {
         if (syncingText)
             return;
         bool wasNonEmpty = !string.IsNullOrEmpty(Text);
         Text = InputBox.Text;
-        UpdateClearButton();
+        RefreshVisuals();
         if (wasNonEmpty && string.IsNullOrEmpty(Text))
             QueryCleared?.Invoke(this, EventArgs.Empty);
-    }
-
-    private void InputBox_GotFocus(object sender, RoutedEventArgs e)
-    {
-        isInputFocused = true;
-        UpdateChromeState();
-        UpdateClearButton();
-    }
-
-    private void InputBox_LostFocus(object sender, RoutedEventArgs e)
-    {
-        isInputFocused = false;
-        UpdateChromeState();
-        UpdateClearButton();
     }
 
     private void InputBox_KeyDown(object sender, KeyRoutedEventArgs e)
@@ -251,43 +397,64 @@ public sealed partial class TitleBarSearchBox : UserControl
         InputBox.Focus(FocusState.Programmatic);
     }
 
-    private void ChromeHost_PointerEntered(object sender, PointerRoutedEventArgs e)
+    private void ScopeButton_Click(object sender, RoutedEventArgs e)
     {
-        isPointerOver = true;
-        UpdateChromeState();
+        ScopeFlyout?.ShowAt(ScopeButton, new FlyoutShowOptions
+        {
+            Placement = FlyoutPlacementMode.BottomEdgeAlignedLeft,
+        });
     }
 
-    private void ChromeHost_PointerExited(object sender, PointerRoutedEventArgs e)
+    private void FilterButton_Click(object sender, RoutedEventArgs e)
     {
-        isPointerOver = false;
-        UpdateChromeState();
+        FilterFlyout?.ShowAt(FilterButton, new FlyoutShowOptions
+        {
+            Placement = FlyoutPlacementMode.BottomEdgeAlignedRight,
+        });
     }
 
-    private void UpdateClearButton()
+    private void RefreshVisuals(bool useTransitions = true)
     {
-        // When focused, TextBox natively renders its own Fluent clear (✕) button.
-        // When unfocused with active text, render our clear button so there is always exactly one.
-        UnfocusedClearButton.Visibility = !isInputFocused && !string.IsNullOrEmpty(Text)
-            ? Visibility.Visible
-            : Visibility.Collapsed;
+        bool showScope = hasFocus && ScopeFlyout is not null && !string.IsNullOrWhiteSpace(ScopeLabel);
+        ScopeHost.Visibility = showScope ? Visibility.Visible : Visibility.Collapsed;
+
+        ClearButton.Visibility = string.IsNullOrEmpty(Text) ? Visibility.Collapsed : Visibility.Visible;
+
+        bool showFilter = hasFocus && FilterFlyout is not null;
+        FilterButton.Visibility = showFilter ? Visibility.Visible : Visibility.Collapsed;
+
+        UpdateFilterVisual(useTransitions);
+        UpdateChromeState(useTransitions);
+        UpdateTextInset();
     }
 
-    private void UpdateChromeState()
+    private void UpdateChromeState(bool useTransitions = false)
     {
         string state = !IsEnabled
             ? "Disabled"
-            : isInputFocused
+            : hasFocus
                 ? "Focused"
                 : isPointerOver
                     ? "PointerOver"
                     : "Normal";
-        VisualStateManager.GoToState(this, state, useTransitions: false);
+        VisualStateManager.GoToState(this, state, useTransitions);
     }
 
-    private void UpdateFilterVisual()
+    private void UpdateFilterVisual(bool useTransitions = false)
     {
         bool active = ActiveFilterCount > 0;
         FilterCountText.Text = active ? ActiveFilterCount.ToString(CultureInfo.InvariantCulture) : string.Empty;
-        VisualStateManager.GoToState(this, active ? "FilterActive" : "FilterInactive", useTransitions: false);
+        VisualStateManager.GoToState(this, active ? "FilterActive" : "FilterInactive", useTransitions);
+    }
+
+    private static bool IsWithin(DependencyObject? child, DependencyObject ancestor)
+    {
+        while (child is not null)
+        {
+            if (ReferenceEquals(child, ancestor))
+                return true;
+            child = VisualTreeHelper.GetParent(child);
+        }
+        return false;
     }
 }

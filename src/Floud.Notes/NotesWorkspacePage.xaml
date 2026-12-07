@@ -42,37 +42,78 @@
         </Style>
     </Page.Resources>
 
-    <Grid RowDefinitions="Auto,*,Auto">
+    <Grid RowDefinitions="Auto,*">
         <TitleBar
             x:Name="WorkspaceTitleBar"
             AutomationProperties.AutomationId="NotesTitleBar"
-            Subtitle="{x:Bind ViewModel.TitleBarSubtitle, Mode=OneWay}"
+            HorizontalContentAlignment="Stretch"
+            VerticalContentAlignment="Stretch"
             IsPaneToggleButtonVisible="{x:Bind ViewModel.IsReady, Mode=OneWay}"
             PaneToggleRequested="TitleBar_PaneToggleRequested"
             BackRequested="TitleBar_BackRequested">
             <TitleBar.Resources>
                 <HorizontalAlignment x:Key="TitleBarContentHorizontalAlignment">Stretch</HorizontalAlignment>
+                <VerticalAlignment x:Key="TitleBarContentVerticalAlignment">Stretch</VerticalAlignment>
             </TitleBar.Resources>
-            <TitleBar.IconSource>
-                <ImageIconSource ImageSource="ms-appx:///Assets/AppIcon.ico" />
-            </TitleBar.IconSource>
+            <!--
+                Modeled after Wino ShellWindow: TitleBar's own Icon/Title/Subtitle stay unset and
+                live inside LeftHeader beside TitleBarSyncButton, eliminating TitleBar's default
+                30px icon gap and letting a running sync pill overhang smoothly while ShellTitleHost
+                fades out without shifting the centered search bar.
+            -->
             <TitleBar.LeftHeader>
-                <ui:TitleBarSyncButton
-                    x:Name="TitleBarSyncButton"
-                    AutomationProperties.AutomationId="CloudSync"
-                    Visibility="{x:Bind local:NotesWorkspacePage.Show(ViewModel.Account.ShowLibrary), Mode=OneWay}"
-                    IsSyncing="{x:Bind ViewModel.Account.IsSyncing, Mode=OneWay, FallbackValue=False}"
-                    CanSync="{x:Bind ViewModel.Account.CanAct, Mode=OneWay, FallbackValue=False}"
-                    HasAttention="{x:Bind ViewModel.HasSyncAttention, Mode=OneWay}"
-                    TooltipText="{x:Bind ViewModel.SyncTooltip, Mode=OneWay}"
-                    Click="TitleBarSync_Click" />
+                <Grid VerticalAlignment="Center">
+                    <StackPanel
+                        x:Name="ShellTitleHost"
+                        Margin="50,0,0,0"
+                        VerticalAlignment="Center"
+                        Orientation="Horizontal"
+                        Spacing="8">
+                        <Image
+                            Width="16"
+                            Height="16"
+                            VerticalAlignment="Center"
+                            Source="ms-appx:///Assets/AppIcon.ico" />
+                        <TextBlock
+                            x:Name="ShellTitleText"
+                            HorizontalAlignment="Left"
+                            VerticalAlignment="Center"
+                            Style="{StaticResource CaptionTextBlockStyle}"
+                            TextTrimming="CharacterEllipsis"
+                            TextWrapping="NoWrap" />
+                        <TextBlock
+                            x:Name="ShellSubtitleText"
+                            HorizontalAlignment="Left"
+                            VerticalAlignment="Center"
+                            Foreground="{ThemeResource TitleBarSubtitleForegroundBrush}"
+                            Style="{StaticResource CaptionTextBlockStyle}"
+                            Text="{x:Bind ViewModel.TitleBarSubtitle, Mode=OneWay}"
+                            TextTrimming="CharacterEllipsis"
+                            TextWrapping="NoWrap" />
+                    </StackPanel>
+                    <ui:TitleBarSyncButton
+                        x:Name="TitleBarSyncButton"
+                        Margin="2,0,0,0"
+                        HorizontalAlignment="Left"
+                        Canvas.ZIndex="1"
+                        TitleBar.IsDragRegion="False"
+                        AutomationProperties.AutomationId="CloudSync"
+                        Visibility="{x:Bind local:NotesWorkspacePage.Show(ViewModel.Account.ShowLibrary), Mode=OneWay}"
+                        IsSyncing="{x:Bind ViewModel.Account.IsSyncing, Mode=OneWay, FallbackValue=False}"
+                        CanSync="{x:Bind ViewModel.Account.CanAct, Mode=OneWay, FallbackValue=False}"
+                        HasAttention="{x:Bind ViewModel.HasSyncAttention, Mode=OneWay}"
+                        TooltipText="{x:Bind ViewModel.SyncTooltip, Mode=OneWay}"
+                        Click="TitleBarSync_Click" />
+                </Grid>
             </TitleBar.LeftHeader>
             <TitleBar.Content>
                 <ui:TitleBarSearchBox
                     x:Name="SearchBox"
-                    MaxWidth="520"
+                    MaxWidth="390"
+                    Margin="12,0,16,0"
                     HorizontalAlignment="Stretch"
                     VerticalAlignment="Center"
+                    TitleBar.IsDragRegion="False"
                     AutomationProperties.AutomationId="NotesSearch"
                     Visibility="{x:Bind local:NotesWorkspacePage.Show(ViewModel.IsReady), Mode=OneWay}"
                     IsEnabled="{x:Bind ViewModel.CanBrowse, Mode=OneWay}"
@@ -562,22 +603,11 @@
             </Grid>
         </NavigationView>
 
-        <Grid Grid.Row="2" Margin="16,4,16,8" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8"
-            Visibility="{x:Bind local:NotesWorkspacePage.Show(ViewModel.Account.ShowLibrary), Mode=OneWay}">
-            <ProgressRing Width="16" Height="16" IsActive="{x:Bind ViewModel.Account.ShowSyncActivity, Mode=OneWay, FallbackValue=False}"
-                Visibility="{x:Bind local:NotesWorkspacePage.Show(ViewModel.Account.ShowSyncActivity), Mode=OneWay}" />
-            <TextBlock Grid.Column="1" VerticalAlignment="Center" AutomationProperties.AutomationId="CloudActivity" AutomationProperties.LiveSetting="Polite"
-                Text="{x:Bind ViewModel.Account.StatusLine, Mode=OneWay, FallbackValue=''}"
-                Style="{StaticResource FloudSecondaryTextStyle}" />
-            <HyperlinkButton Grid.Column="2" Padding="6,2" FontSize="12"
-                Content="{x:Bind ViewModel.Account.ChannelStatusLabel, Mode=OneWay, FallbackValue=''}"
-                Click="ManageSyncQueue_Click" />
-        </Grid>
-
         <StackPanel Grid.Row="1"
             Margin="24" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12"
-            Visibility="{x:Bind local:NotesWorkspacePage.Show(ViewModel.IsLoading), Mode=OneWay}">
-            <ProgressRing IsActive="{x:Bind ViewModel.IsLoading, Mode=OneWay}" />
+            IsHitTestVisible="False"
+            Visibility="{x:Bind local:NotesWorkspacePage.Show(ViewModel.ShowInitialLoading), Mode=OneWay}">
+            <ProgressRing IsActive="{x:Bind ViewModel.ShowInitialLoading, Mode=OneWay}" />
             <TextBlock x:Uid="PreviewLoading" Style="{StaticResource FloudSecondaryTextStyle}" />
         </StackPanel>
 
