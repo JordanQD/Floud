@@ -204,6 +204,10 @@ public sealed class LocalCloudBackend : IAsyncDisposable
         query.Length == 0 ? c.Notes.GetNotesAsync(folder) : c.Notes.SearchAsync(query));
     public Task<NoteDocument> NoteAsync(string id) => RunAsync(c => c.Notes.GetNoteAsync(id));
     public Task<NoteAttachment> NoteAttachmentAsync(string id) => RunAsync(c => c.Notes.GetAttachmentAsync(id));
+    public Task<IReadOnlyDictionary<string, string>> NoteFirstPicturesAsync() =>
+        RunAsync(c => c.Notes.GetFirstPicturesAsync());
+    public Task RenderDrawingInkAsync(string sourcePath, string destinationPath, bool darkMode) =>
+        RunAsync(c => c.Notes.RenderDrawingInkAsync(sourcePath, destinationPath, darkMode));
     public Task<byte[]> NoteAttachmentBytesAsync(string id, NoteAttachmentPart part) => RunAsync(async c =>
     {
         DirectoryInfo directory = Directory.CreateTempSubdirectory("Floud-attachment-");
@@ -320,22 +324,22 @@ public sealed class LocalCloudBackend : IAsyncDisposable
     public Task UpdateReminderAsync(string id, ReminderUpdate update) => RunAsync(c => c.Reminders.UpdateReminderAsync(id, update));
     public Task CompleteReminderAsync(string id, bool completed) => RunAsync(c => c.Reminders.SetCompletedAsync(id, completed));
     public Task DeleteReminderAsync(string id) => RunAsync(c => c.Reminders.DeleteReminderAsync(id));
+    public Task<string> DeleteReminderWithUndoAsync(string id) => RunAsync(c => c.Reminders.DeleteReminderWithUndoAsync(id));
+    public Task RestoreDeletedReminderAsync(string undoToken) => RunAsync(c => c.Reminders.RestoreDeletedReminderAsync(undoToken));
+    public Task<int> CountCompletedRemindersAsync(string listId, DateTimeOffset? completedBefore = null) => RunAsync(async c =>
+        (int)await c.Reminders.CountCompletedAsync(listId, completedBefore?.ToUnixTimeSeconds()).ConfigureAwait(false));
     public Task<int> ClearCompletedRemindersAsync(string listId, DateTimeOffset? completedBefore = null) => RunAsync(async c =>
-    {
-        var items = await c.Reminders.GetListRemindersAsync(listId, includeCompleted: true).ConfigureAwait(false);
-        long? cutoff = completedBefore?.ToUnixTimeSeconds();
-        var targets = items
-            .Where(item => item.CompletedUnixSeconds is long doneAt && (!cutoff.HasValue || doneAt <= cutoff.Value))
-            .ToArray();
-        var targetIds = targets.Select(item => item.Id).ToHashSet(StringComparer.Ordinal);
-        foreach (var item in targets)
-        {
-            if (item.ParentId is not null && targetIds.Contains(item.ParentId))
-                continue;
-            await c.Reminders.DeleteReminderAsync(item.Id).ConfigureAwait(false);
-        }
-        return targets.Length;
-    });
+        (int)await c.Reminders.ClearCompletedAsync(listId, completedBefore?.ToUnixTimeSeconds()).ConfigureAwait(false));
+    public Task SetReminderListSortingAsync(string listId, string sorting) =>
+        RunAsync(c => c.Reminders.SetListSortingAsync(listId, sorting));
+    public Task<IReadOnlyList<ReminderDueAlarm>> ReminderDueAlarmsAsync(long nowUnixSeconds) =>
+        RunAsync(c => c.Reminders.GetDueAlarmsAsync(nowUnixSeconds));
+    public Task<long?> NextReminderAlarmAfterAsync(long nowUnixSeconds) =>
+        RunAsync(c => c.Reminders.GetNextAlarmAfterAsync(nowUnixSeconds));
+    public Task MarkReminderAlarmFiredAsync(string key, long firesAtUnixSeconds, long nowUnixSeconds) =>
+        RunAsync(c => c.Reminders.MarkAlarmFiredAsync(key, firesAtUnixSeconds, nowUnixSeconds));
+    public Task SnoozeReminderAsync(string id, long untilUnixSeconds) =>
+        RunAsync(c => c.Reminders.SnoozeReminderAsync(id, untilUnixSeconds));
     public Task SetReminderRepeatAsync(string id, long? frequency, long? interval = null,
         long? endAtUnixSeconds = null, IReadOnlyList<long>? daysOfWeek = null) =>
         RunAsync(c => c.Reminders.SetRepeatAsync(id, frequency, interval, endAtUnixSeconds, daysOfWeek));

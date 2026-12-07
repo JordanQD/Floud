@@ -261,7 +261,7 @@ Floud 基于 WinUI 3 和 Fluent Design，为 Apple iCloud 备忘录（`Floud.Not
 目标：将上游 Skykeep 引擎从 `v0.1.46` 升级至 `v0.1.50+`，并把 Skykeep 引擎中**已经实现但尚未导出到 Windows SDK** 的备忘录、提醒事项、实时推送与 Outbox 队列能力一次性补齐并打包（例如 `Skykeep.Windows.SDK 0.1.50-win.1`），同时修复在真实账户实测中发现的协议解析与并发锁瓶颈。
 
 #### 4.0.1 上游基线升级、同步引擎与并发基础设施
-- [ ] **升级上游基线至 Skykeep `v0.1.50+`**：合入三方合并修复、表格原始负载存储、`note_first_pictures` 缩略图索引、提醒事项排序／撤销／清理／夏令时修复、锁定账户识别
+- [x] **升级上游基线至 Skykeep `v0.1.60`（`0.1.60-win.1`）**：合入三方合并修复、表格原始 base64 负载缓存、`note_first_pictures` 局部索引、提醒事项排序／撤销／清理／夏令时修复、锁定账户识别、网页链接卡片、Windows 读锁优化与共享备忘录只读拉取（`shared_by`）
 - [x] **网络与本地读写解耦**：拆分生命周期锁与 Notes/Reminders 同步锁，本机 SQLite 列表读取与详情秒开不再被网络同步阻塞（`0.1.46-write.7`）
 - [x] **封装完整 `Outbox` 队列接口**：
   - 暴露 `outbox_pending_count(service)` / `outbox_pending_items(service)`（按 Notes / Reminders 查询待上传条目详情）
@@ -274,20 +274,20 @@ Floud 基于 WinUI 3 和 Fluent Design，为 Apple iCloud 备忘录（`Floud.Not
 
 #### 4.0.2 备忘录 SDK 补齐与真实账户缺陷修复
 - [x] **修复锁定备忘录在列表中缺失与删除残留（`0.1.46-write.7` / `0.1.46-write.8`）**：补充同步 `PasswordProtectedNote` 记录，修复 `MarkedForDeletion`、布尔 `Deleted`、`PasswordProtectedNote_UserSpecific` 引用及前缀 Tombstone 删除同步，并支持手动同步全量对账清理历史残留
-- [ ] **修复自定义密码锁定备忘录解密（上游 `notes_locked.rs` 未实测缺陷）**：上游 Skykeep 至 `v0.1.60` 仍未在真实账户实测锁定备忘录解密。`0.1.46-write.8` 实测诊断已确认 Apple `PasswordProtectedNote` 记录确实包含全部字段（`CryptoInitializationVector`、`CryptoIterationCount`、`CryptoSalt`、`CryptoTag`、`CryptoWrappedKey`、`PasswordHint`、`TextDataEncrypted`、`TitleEncrypted`），但 `notes_locked.rs::number_of` 按原始 JSON `i64` 解析 `CryptoIterationCount` 失败（报 `missing CryptoIterationCount`），后续需排查 `CryptoIterationCount` 的实际 CloudKit JSON 字段编码类型以及 IV 长度（12 vs 16 字节）并验证真实解密往返
-- [ ] **导出 `note_first_pictures()` 与附件尺寸**：一次 SQL 返回各备忘录首张图片／绘图／PDF 预览图附件 ID（替代当前应用层逐条 `GetNoteAsync` 懒加载，大幅降低列表渲染开销），并在 `NAttachment` 补齐 `width` / `height`
-- [ ] **补齐 `created_at` 字段**：在 `NItem` / `NDoc` 暴露创建时间，支持按创建时间排序与日期分组
-- [ ] **优化 `note_add_file`**：参照 Skykeep `lay_attached()` 立即本地更新正文与 `runs`，避免阻塞等待整库 `notes_reread()`
-- [ ] **深色模式绘图墨迹适配**：导出绘图深色模式墨迹渲染或提供绘图反色辅助（对齐 Skykeep `drawing-dark`）
+- [ ] **修复自定义密码锁定备忘录解密（等待上游 Skykeep 修复）**：`0.1.60-win.1` 脱敏诊断已实测确认 Apple 返回的 `PasswordProtectedNote` 记录中 `CryptoIterationCount` 为 `0`（`type=INT64, value=number(0)`），尽管该备忘录可在 `icloud.com` 网页端用自定义密码正常打开；等待上游 Skykeep 适配该新版自定义密码派生协议后再跟进
+- [x] **导出 `note_first_pictures()` 与附件尺寸**：已导出 `GetFirstPicturesAsync()`（一次 SQL 走 `notes_attached` 索引返回各备忘录首张图片／绘图／PDF 预览图附件 ID），并在 `NoteAttachment` 补齐 `Width` / `Height` / `Url`（已透传至 `Floud.Host`）
+- [x] **补齐 `created_at` 与 `shared_by` 字段**：已在 `NoteSummary` / `NoteDocument` 暴露 `CreatedUnixSeconds` 与 `SharedBy`、`NoteFolder` 暴露 `SharedBy`
+- [x] **优化 `note_add_file`**：已参照 Skykeep `lay_attached()` 立即在本地事务更新正文、`title`/`snippet`、`runs` 并 replay outbox，不再阻塞等待整库 `notes_reread()`
+- [x] **深色模式绘图墨迹适配**：已基于 `quince_media::drawing_ink` 导出 `RenderDrawingInkAsync(sourcePath, destinationPath, darkMode)` 并透传至 `Floud.Host`（UI 接入延后）
 
 #### 4.0.3 提醒事项 SDK 补齐（对齐 Skykeep 桌面端）
-- [ ] `ReminderItem` 与 `ReminderUpdate` 补齐：`ParentId` 写入（子任务创建／缩进／取消缩进）、`SectionGuid`、`Timezone`、`RecurFrequency`、`RecurInterval`、`CreatedAt`
-- [ ] `ReminderList` 补齐：`Emblem`、`GroupGuid`、`Pinned`、`PinnedAt`、`Sorting`；导出 `GetGroupsAsync()`（列表组文件夹）
-- [ ] 导出完整重复规则读写：`GetReminderMoreAsync`（`RepeatRule`、`DaysOfWeek`、`EndAt`、`TimeZone`、`Location`、`Messaging`、`Urgent`）、`SetReminderRepeatAsync`、`GetEndingRepeatingRemindersAsync`
-- [ ] 导出提醒事项详情与扩展读写：`GetReminderDetailAsync`、`GetReminderMarksAsync`、`GetReminderExtrasAsync`、标签 CRUD（`GetTagsAsync` / `GetRemindersByTagAsync` / `AddTagAsync` / `RemoveTagAsync`）、URL 读写（`SetUrlAsync`）、提前提醒读写（`SetEarlyAlertAsync`）、提醒图片读取（`GetReminderAttachmentFileAsync`）
-- [ ] 导出分区与自定义智能列表：`GetSectionsAsync`、`CreateSectionAsync`、`RenameSectionAsync`、`MoveToSectionAsync`、`GetSmartListsAsync`、`GetSmartListRemindersAsync`
-- [ ] 导出列表体验与数据操作：全库 FTS5 搜索（`SearchRemindersAsync`）、手动重排（`ReorderReminderAsync`）、按列表排序写回（`SetListSortAsync`）、清理已完成项（`CountCompletedAsync` / `ClearCompletedAsync`）、删除撤销（`DeleteReminderWithUndoAsync` / `RestoreDeletedReminderAsync`）
-- [ ] 导出本地闹钟调度接口：封装 `RemindersDueBetweenAsync`、`quince_core::alarms` 到期查询与 Snooze 写回
+- [x] `ReminderItem` 与 `ReminderUpdate` 补齐：`ParentId` 写入（子任务创建／缩进／取消缩进）、`SectionId`、`TimeZone`、`RecurFrequency`、`RecurInterval`（底层 SQLite Migration #60 `created_ms` 自动加速创建时间排序）
+- [x] `ReminderList` 补齐：`Emblem`、`GroupId`、`Pinned`、`PinnedAtUnixMilliseconds`、`Sorting`；导出 `GetGroupsAsync()`（列表组文件夹）
+- [x] 导出完整重复规则读写：`GetMoreAsync`（`RepeatRule`、`DaysOfWeek`、`EndAt`、`TimeZone`、`Location`、`Messaging`、`Urgent`）、`SetRepeatAsync`、`GetEndingRepeatingIdsAsync`
+- [x] 导出提醒事项详情与扩展读写：`GetDetailAsync`、`GetMarksAsync`、`GetExtrasAsync`、标签 CRUD（`GetTagsAsync` / `GetRemindersByTagAsync` / `AddTagAsync` / `RemoveTagAsync`）、URL 读写（`SetUrlAsync`）、提前提醒读写（`SetEarlyAlertAsync`）、提醒图片读取（`DownloadAttachmentAsync`）
+- [x] 导出分区与自定义智能列表：`GetSectionsAsync`、`CreateSectionAsync`、`RenameSectionAsync`、`MoveToSectionAsync`、`GetSmartListsAsync`、`GetSmartListRemindersAsync`
+- [x] 导出列表体验与数据操作：全库 FTS5 搜索（`SearchAsync`）、手动重排（`ReorderReminderAsync`）、按列表排序写回（`SetListSortingAsync`）、无上限单事务清理已完成项（`CountCompletedAsync` / `ClearCompletedAsync`）、删除撤销（`DeleteReminderWithUndoAsync` / `RestoreDeletedReminderAsync`），全部透传至 `Floud.Host`
+- [x] 导出本地闹钟调度接口：封装 `GetRemindersDueBetweenAsync` 及 `quince_core::alarms` 到期查询、单定时器唤醒、去重标记与 Snooze 写回（`GetDueAlarmsAsync` / `GetNextAlarmAfterAsync` / `MarkAlarmFiredAsync` / `SnoozeReminderAsync`），全部透传至 `Floud.Host`
 
 ---
 

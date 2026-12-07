@@ -138,6 +138,14 @@ internal sealed class HostRpcDispatcher
                 return HostJson.ToElement(await backend.NoteAsync(HostJson.Deserialize<string>(payload)).ConfigureAwait(false));
             case "Notes.Attachment":
                 return HostJson.ToElement(await backend.NoteAttachmentAsync(HostJson.Deserialize<string>(payload)).ConfigureAwait(false));
+            case "Notes.FirstPictures":
+                return HostJson.ToElement(await backend.NoteFirstPicturesAsync().ConfigureAwait(false));
+            case "Notes.RenderDrawingInk":
+            {
+                var req = HostJson.Deserialize<RenderDrawingInkRequest>(payload);
+                await backend.RenderDrawingInkAsync(req.SourcePath, req.DestinationPath, req.DarkMode).ConfigureAwait(false);
+                return null;
+            }
             case "Notes.AttachmentBytes":
             {
                 var req = HostJson.Deserialize<NoteAttachmentBytesRequest>(payload);
@@ -298,6 +306,19 @@ internal sealed class HostRpcDispatcher
             case "Reminders.Delete":
                 await backend.DeleteReminderAsync(HostJson.Deserialize<string>(payload)).ConfigureAwait(false);
                 return null;
+            case "Reminders.DeleteWithUndo":
+                return HostJson.ToElement(await backend.DeleteReminderWithUndoAsync(HostJson.Deserialize<string>(payload)).ConfigureAwait(false));
+            case "Reminders.RestoreDeleted":
+                await backend.RestoreDeletedReminderAsync(HostJson.Deserialize<string>(payload)).ConfigureAwait(false);
+                return null;
+            case "Reminders.CountCompleted":
+            {
+                var req = HostJson.Deserialize<ClearCompletedRequest>(payload);
+                DateTimeOffset? before = req.CompletedBeforeUnixSeconds is long ts
+                    ? DateTimeOffset.FromUnixTimeSeconds(ts)
+                    : null;
+                return HostJson.ToElement(await backend.CountCompletedRemindersAsync(req.ListId, before).ConfigureAwait(false));
+            }
             case "Reminders.ClearCompleted":
             {
                 var req = HostJson.Deserialize<ClearCompletedRequest>(payload);
@@ -305,6 +326,28 @@ internal sealed class HostRpcDispatcher
                     ? DateTimeOffset.FromUnixTimeSeconds(ts)
                     : null;
                 return HostJson.ToElement(await backend.ClearCompletedRemindersAsync(req.ListId, before).ConfigureAwait(false));
+            }
+            case "Reminders.SetListSorting":
+            {
+                var req = HostJson.Deserialize<SetReminderListSortingRequest>(payload);
+                await backend.SetReminderListSortingAsync(req.ListId, req.Sorting).ConfigureAwait(false);
+                return null;
+            }
+            case "Reminders.DueAlarms":
+                return HostJson.ToElement(await backend.ReminderDueAlarmsAsync(HostJson.Deserialize<long>(payload)).ConfigureAwait(false));
+            case "Reminders.NextAlarmAfter":
+                return HostJson.ToElement(await backend.NextReminderAlarmAfterAsync(HostJson.Deserialize<long>(payload)).ConfigureAwait(false));
+            case "Reminders.MarkAlarmFired":
+            {
+                var req = HostJson.Deserialize<MarkAlarmFiredRequest>(payload);
+                await backend.MarkReminderAlarmFiredAsync(req.Key, req.FiresAtUnixSeconds, req.NowUnixSeconds).ConfigureAwait(false);
+                return null;
+            }
+            case "Reminders.Snooze":
+            {
+                var req = HostJson.Deserialize<SnoozeReminderRequest>(payload);
+                await backend.SnoozeReminderAsync(req.Id, req.UntilUnixSeconds).ConfigureAwait(false);
+                return null;
             }
             case "Reminders.SetRepeat":
             {

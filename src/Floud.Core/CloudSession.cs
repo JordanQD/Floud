@@ -168,6 +168,14 @@ public sealed class CloudSession : IAsyncDisposable
         ? hostClient.CallAsync<NoteAttachment>("Notes.Attachment", id)
         : localBackend!.NoteAttachmentAsync(id);
 
+    public Task<IReadOnlyDictionary<string, string>> NoteFirstPicturesAsync() => hostClient is not null
+        ? hostClient.CallAsync<IReadOnlyDictionary<string, string>>("Notes.FirstPictures")
+        : localBackend!.NoteFirstPicturesAsync();
+
+    public Task RenderDrawingInkAsync(string sourcePath, string destinationPath, bool darkMode) => hostClient is not null
+        ? hostClient.CallVoidAsync("Notes.RenderDrawingInk", new RenderDrawingInkRequest(sourcePath, destinationPath, darkMode))
+        : localBackend!.RenderDrawingInkAsync(sourcePath, destinationPath, darkMode);
+
     public Task<byte[]> NoteAttachmentBytesAsync(string id, NoteAttachmentPart part) => hostClient is not null
         ? hostClient.CallAsync<byte[]>("Notes.AttachmentBytes", new NoteAttachmentBytesRequest(id, part))
         : localBackend!.NoteAttachmentBytesAsync(id, part);
@@ -346,9 +354,41 @@ public sealed class CloudSession : IAsyncDisposable
         ? hostClient.CallVoidAsync("Reminders.Delete", id)
         : localBackend!.DeleteReminderAsync(id);
 
+    public Task<string> DeleteReminderWithUndoAsync(string id) => hostClient is not null
+        ? hostClient.CallAsync<string>("Reminders.DeleteWithUndo", id)
+        : localBackend!.DeleteReminderWithUndoAsync(id);
+
+    public Task RestoreDeletedReminderAsync(string undoToken) => hostClient is not null
+        ? hostClient.CallVoidAsync("Reminders.RestoreDeleted", undoToken)
+        : localBackend!.RestoreDeletedReminderAsync(undoToken);
+
+    public Task<int> CountCompletedRemindersAsync(string listId, DateTimeOffset? completedBefore = null) => hostClient is not null
+        ? hostClient.CallAsync<int>("Reminders.CountCompleted", new ClearCompletedRequest(listId, completedBefore?.ToUnixTimeSeconds()))
+        : localBackend!.CountCompletedRemindersAsync(listId, completedBefore);
+
     public Task<int> ClearCompletedRemindersAsync(string listId, DateTimeOffset? completedBefore = null) => hostClient is not null
         ? hostClient.CallAsync<int>("Reminders.ClearCompleted", new ClearCompletedRequest(listId, completedBefore?.ToUnixTimeSeconds()))
         : localBackend!.ClearCompletedRemindersAsync(listId, completedBefore);
+
+    public Task SetReminderListSortingAsync(string listId, string sorting) => hostClient is not null
+        ? hostClient.CallVoidAsync("Reminders.SetListSorting", new SetReminderListSortingRequest(listId, sorting))
+        : localBackend!.SetReminderListSortingAsync(listId, sorting);
+
+    public Task<IReadOnlyList<ReminderDueAlarm>> ReminderDueAlarmsAsync(long nowUnixSeconds) => hostClient is not null
+        ? hostClient.CallAsync<IReadOnlyList<ReminderDueAlarm>>("Reminders.DueAlarms", nowUnixSeconds)
+        : localBackend!.ReminderDueAlarmsAsync(nowUnixSeconds);
+
+    public Task<long?> NextReminderAlarmAfterAsync(long nowUnixSeconds) => hostClient is not null
+        ? hostClient.CallAsync<long?>("Reminders.NextAlarmAfter", nowUnixSeconds)
+        : localBackend!.NextReminderAlarmAfterAsync(nowUnixSeconds);
+
+    public Task MarkReminderAlarmFiredAsync(string key, long firesAtUnixSeconds, long nowUnixSeconds) => hostClient is not null
+        ? hostClient.CallVoidAsync("Reminders.MarkAlarmFired", new MarkAlarmFiredRequest(key, firesAtUnixSeconds, nowUnixSeconds))
+        : localBackend!.MarkReminderAlarmFiredAsync(key, firesAtUnixSeconds, nowUnixSeconds);
+
+    public Task SnoozeReminderAsync(string id, long untilUnixSeconds) => hostClient is not null
+        ? hostClient.CallVoidAsync("Reminders.Snooze", new SnoozeReminderRequest(id, untilUnixSeconds))
+        : localBackend!.SnoozeReminderAsync(id, untilUnixSeconds);
 
     public Task SetReminderRepeatAsync(string id, long? frequency, long? interval = null,
         long? endAtUnixSeconds = null, IReadOnlyList<long>? daysOfWeek = null) => hostClient is not null
