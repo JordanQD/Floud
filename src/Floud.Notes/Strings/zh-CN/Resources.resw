@@ -260,4 +260,26 @@
   <data name="CloudForgetLocalCopy" xml:space="preserve"><value>同时清除本机缓存的 iCloud 资料库副本</value></data>
   <data name="CloudUploadAndSignOut" xml:space="preserve"><value>先上传再退出</value></data>
   <data name="CloudSignOutAnyway" xml:space="preserve"><value>仍然退出</value></data>
+  <data name="CloudSyncTooltip" xml:space="preserve"><value>立即与 iCloud 同步</value></data>
+  <data name="SearchPlaceholder" xml:space="preserve"><value>搜索备忘录</value></data>
+  <data name="SearchScopeTooltip" xml:space="preserve"><value>选择搜索范围</value></data>
+  <data name="SearchFilterTooltip" xml:space="preserve"><value>筛选与排序条件</value></data>
+  <data name="SearchClearTooltip" xml:space="preserve"><value>清除搜索内容</value></data>
+  <data name="SearchScopeCurrentFolder" xml:space="preserve"><value>当前文件夹</value></data>
+  <data name="SearchScopeAllFolders" xml:space="preserve"><value>所有文件夹</value></data>
+  <data name="SearchScopeIncludeTrash" xml:space="preserve"><value>包含最近删除</value></data>
+  <data name="FilterFlyoutTitle" xml:space="preserve"><value>筛选条件</value></data>
+  <data name="FilterScopeLabel" xml:space="preserve"><value>搜索范围</value></data>
+  <data name="FilterSortLabel" xml:space="preserve"><value>排序方式</value></data>
+  <data name="FilterDateLabel" xml:space="preserve"><value>修改日期</value></data>
+  <data name="FilterDateAny" xml:space="preserve"><value>任意时间</value></data>
+  <data name="FilterDateToday" xml:space="preserve"><value>今天</value></data>
+  <data name="FilterDateLast7Days" xml:space="preserve"><value>过去 7 天</value></data>
+  <data name="FilterDateLast30Days" xml:space="preserve"><value>过去 30 天</value></data>
+  <data name="FilterOnlyShowLabel" xml:space="preserve"><value>仅显示</value></data>
+  <data name="FilterPinnedOnly" xml:space="preserve"><value>已置顶</value></data>
+  <data name="FilterLockedOnly" xml:space="preserve"><value>已锁定</value></data>
+  <data name="FilterReset" xml:space="preserve"><value>重置筛选条件</value></data>
+  <data name="FilterDone" xml:space="preserve"><value>完成</value></data>
+  <data name="DefaultNotesFolder" xml:space="preserve"><value>备忘录</value></data>
 </root>

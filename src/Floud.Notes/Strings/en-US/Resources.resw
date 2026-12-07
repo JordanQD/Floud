@@ -260,4 +260,26 @@
   <data name="CloudForgetLocalCopy" xml:space="preserve"><value>Also delete the cached local iCloud library on this PC</value></data>
   <data name="CloudUploadAndSignOut" xml:space="preserve"><value>Upload and sign out</value></data>
   <data name="CloudSignOutAnyway" xml:space="preserve"><value>Sign out anyway</value></data>
+  <data name="CloudSyncTooltip" xml:space="preserve"><value>Sync with iCloud now</value></data>
+  <data name="SearchPlaceholder" xml:space="preserve"><value>Search notes</value></data>
+  <data name="SearchScopeTooltip" xml:space="preserve"><value>Choose search scope</value></data>
+  <data name="SearchFilterTooltip" xml:space="preserve"><value>Filter and sort options</value></data>
+  <data name="SearchClearTooltip" xml:space="preserve"><value>Clear search</value></data>
+  <data name="SearchScopeCurrentFolder" xml:space="preserve"><value>Current folder</value></data>
+  <data name="SearchScopeAllFolders" xml:space="preserve"><value>All folders</value></data>
+  <data name="SearchScopeIncludeTrash" xml:space="preserve"><value>Include trash</value></data>
+  <data name="FilterFlyoutTitle" xml:space="preserve"><value>Filter options</value></data>
+  <data name="FilterScopeLabel" xml:space="preserve"><value>Scope</value></data>
+  <data name="FilterSortLabel" xml:space="preserve"><value>Sort by</value></data>
+  <data name="FilterDateLabel" xml:space="preserve"><value>Modified</value></data>
+  <data name="FilterDateAny" xml:space="preserve"><value>Any time</value></data>
+  <data name="FilterDateToday" xml:space="preserve"><value>Today</value></data>
+  <data name="FilterDateLast7Days" xml:space="preserve"><value>Last 7 days</value></data>
+  <data name="FilterDateLast30Days" xml:space="preserve"><value>Last 30 days</value></data>
+  <data name="FilterOnlyShowLabel" xml:space="preserve"><value>Only show</value></data>
+  <data name="FilterPinnedOnly" xml:space="preserve"><value>Pinned</value></data>
+  <data name="FilterLockedOnly" xml:space="preserve"><value>Locked</value></data>
+  <data name="FilterReset" xml:space="preserve"><value>Reset filters</value></data>
+  <data name="FilterDone" xml:space="preserve"><value>Done</value></data>
+  <data name="DefaultNotesFolder" xml:space="preserve"><value>Notes</value></data>
 </root>

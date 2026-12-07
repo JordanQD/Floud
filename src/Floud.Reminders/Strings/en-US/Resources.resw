@@ -8,6 +8,7 @@
   <data name="scheduled" xml:space="preserve"><value>Scheduled</value></data>
   <data name="all" xml:space="preserve"><value>All</value></data>
   <data name="flagged" xml:space="preserve"><value>Flagged</value></data>
+  <data name="urgent" xml:space="preserve"><value>Urgent</value></data>
   <data name="completed" xml:space="preserve"><value>Completed</value></data>
   <data name="MyLists" xml:space="preserve"><value>My lists</value></data>
   <data name="ListNavigation.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Reminder lists</value></data>
@@ -268,4 +269,30 @@
   <data name="CloudForgetLocalCopy" xml:space="preserve"><value>Also delete the cached local iCloud library on this PC</value></data>
   <data name="CloudUploadAndSignOut" xml:space="preserve"><value>Upload and sign out</value></data>
   <data name="CloudSignOutAnyway" xml:space="preserve"><value>Sign out anyway</value></data>
+  <data name="CloudSyncTooltip" xml:space="preserve"><value>Sync with iCloud now</value></data>
+  <data name="SearchPlaceholder" xml:space="preserve"><value>Search reminders</value></data>
+  <data name="SearchScopeTooltip" xml:space="preserve"><value>Choose search scope</value></data>
+  <data name="SearchFilterTooltip" xml:space="preserve"><value>Filter options</value></data>
+  <data name="SearchClearTooltip" xml:space="preserve"><value>Clear search</value></data>
+  <data name="SearchScopeAllLists" xml:space="preserve"><value>All lists</value></data>
+  <data name="SearchScopeCurrentView" xml:space="preserve"><value>Current view</value></data>
+  <data name="FilterFlyoutTitle" xml:space="preserve"><value>Filter options</value></data>
+  <data name="FilterScopeLabel" xml:space="preserve"><value>Scope</value></data>
+  <data name="FilterStatusLabel" xml:space="preserve"><value>Status</value></data>
+  <data name="FilterStatusDefault" xml:space="preserve"><value>Default</value></data>
+  <data name="FilterStatusIncomplete" xml:space="preserve"><value>Incomplete only</value></data>
+  <data name="FilterStatusCompleted" xml:space="preserve"><value>Completed only</value></data>
+  <data name="FilterPriorityLabel" xml:space="preserve"><value>Priority</value></data>
+  <data name="FilterPriorityAny" xml:space="preserve"><value>Any</value></data>
+  <data name="FilterDateLabel" xml:space="preserve"><value>Due date</value></data>
+  <data name="FilterDateAny" xml:space="preserve"><value>Any time</value></data>
+  <data name="FilterDateOverdue" xml:space="preserve"><value>Overdue</value></data>
+  <data name="FilterDateToday" xml:space="preserve"><value>Today</value></data>
+  <data name="FilterDateNext7Days" xml:space="preserve"><value>Next 7 days</value></data>
+  <data name="FilterDateNoDate" xml:space="preserve"><value>No date</value></data>
+  <data name="FilterOnlyShowLabel" xml:space="preserve"><value>Only show</value></data>
+  <data name="FilterFlaggedOnly" xml:space="preserve"><value>Flagged</value></data>
+  <data name="FilterRepeatingOnly" xml:space="preserve"><value>Repeating</value></data>
+  <data name="FilterReset" xml:space="preserve"><value>Reset filters</value></data>
+  <data name="FilterDone" xml:space="preserve"><value>Done</value></data>
 </root>

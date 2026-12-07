@@ -8,6 +8,7 @@
   <data name="scheduled" xml:space="preserve"><value>计划</value></data>
   <data name="all" xml:space="preserve"><value>全部</value></data>
   <data name="flagged" xml:space="preserve"><value>旗标</value></data>
+  <data name="urgent" xml:space="preserve"><value>紧急</value></data>
   <data name="completed" xml:space="preserve"><value>已完成</value></data>
   <data name="MyLists" xml:space="preserve"><value>我的列表</value></data>
   <data name="ListNavigation.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>提醒事项列表导航</value></data>
@@ -268,4 +269,30 @@
   <data name="CloudForgetLocalCopy" xml:space="preserve"><value>同时清除本机缓存的 iCloud 资料库副本</value></data>
   <data name="CloudUploadAndSignOut" xml:space="preserve"><value>先上传再退出</value></data>
   <data name="CloudSignOutAnyway" xml:space="preserve"><value>仍然退出</value></data>
+  <data name="CloudSyncTooltip" xml:space="preserve"><value>立即与 iCloud 同步</value></data>
+  <data name="SearchPlaceholder" xml:space="preserve"><value>搜索提醒事项</value></data>
+  <data name="SearchScopeTooltip" xml:space="preserve"><value>选择搜索范围</value></data>
+  <data name="SearchFilterTooltip" xml:space="preserve"><value>筛选条件</value></data>
+  <data name="SearchClearTooltip" xml:space="preserve"><value>清除搜索内容</value></data>
+  <data name="SearchScopeAllLists" xml:space="preserve"><value>所有列表</value></data>
+  <data name="SearchScopeCurrentView" xml:space="preserve"><value>当前列表</value></data>
+  <data name="FilterFlyoutTitle" xml:space="preserve"><value>筛选条件</value></data>
+  <data name="FilterScopeLabel" xml:space="preserve"><value>搜索范围</value></data>
+  <data name="FilterStatusLabel" xml:space="preserve"><value>完成状态</value></data>
+  <data name="FilterStatusDefault" xml:space="preserve"><value>默认</value></data>
+  <data name="FilterStatusIncomplete" xml:space="preserve"><value>仅未完成</value></data>
+  <data name="FilterStatusCompleted" xml:space="preserve"><value>仅已完成</value></data>
+  <data name="FilterPriorityLabel" xml:space="preserve"><value>优先级</value></data>
+  <data name="FilterPriorityAny" xml:space="preserve"><value>全部</value></data>
+  <data name="FilterDateLabel" xml:space="preserve"><value>日期</value></data>
+  <data name="FilterDateAny" xml:space="preserve"><value>任意时间</value></data>
+  <data name="FilterDateOverdue" xml:space="preserve"><value>已逾期</value></data>
+  <data name="FilterDateToday" xml:space="preserve"><value>今天</value></data>
+  <data name="FilterDateNext7Days" xml:space="preserve"><value>未来 7 天</value></data>
+  <data name="FilterDateNoDate" xml:space="preserve"><value>无日期</value></data>
+  <data name="FilterOnlyShowLabel" xml:space="preserve"><value>仅显示</value></data>
+  <data name="FilterFlaggedOnly" xml:space="preserve"><value>已旗标</value></data>
+  <data name="FilterRepeatingOnly" xml:space="preserve"><value>重复提醒</value></data>
+  <data name="FilterReset" xml:space="preserve"><value>重置筛选条件</value></data>
+  <data name="FilterDone" xml:space="preserve"><value>完成</value></data>
 </root>

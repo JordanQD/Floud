@@ -1,0 +1,191 @@
+<UserControl
+    x:Class="Floud.UI.TitleBarSearchBox"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    MinHeight="32"
+    IsTabStop="False">
+    <!--
+        Modeled after WinoSearchBar with native WinUI 3 Fluent chrome:
+        - Idle (unfocused): clean Fluent search field (search glyph + query + clear when non-empty).
+        - Focused (or while Scope/Filter flyout is open): reveals left Scope chip and right Filter
+          button while growing OuterChrome outward by their widths so the query text never shifts.
+    -->
+    <Grid x:Name="LayoutRoot" Height="32">
+        <VisualStateManager.VisualStateGroups>
+            <VisualStateGroup x:Name="ChromeStates">
+                <VisualState x:Name="Normal" />
+                <VisualState x:Name="PointerOver">
+                    <VisualState.Setters>
+                        <Setter Target="OuterChrome.Background" Value="{ThemeResource FloudSearchBarFieldPointerOverBackgroundBrush}" />
+                        <Setter Target="OuterChrome.BorderBrush" Value="{ThemeResource FloudSearchBarFieldPointerOverBorderBrush}" />
+                    </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="Focused">
+                    <VisualState.Setters>
+                        <Setter Target="OuterChrome.Background" Value="{ThemeResource FloudSearchBarFieldFocusedBackgroundBrush}" />
+                        <Setter Target="OuterChrome.BorderBrush" Value="{ThemeResource FloudSearchBarFieldFocusedBorderBrush}" />
+                        <Setter Target="ElevationStroke.Visibility" Value="Collapsed" />
+                        <Setter Target="FocusUnderline.Visibility" Value="Visible" />
+                    </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="Disabled">
+                    <VisualState.Setters>
+                        <Setter Target="OuterChrome.Background" Value="{ThemeResource FloudSearchBarFieldDisabledBackgroundBrush}" />
+                        <Setter Target="OuterChrome.BorderBrush" Value="{ThemeResource FloudSearchBarFieldDisabledBorderBrush}" />
+                        <Setter Target="OuterChrome.Opacity" Value="0.6" />
+                    </VisualState.Setters>
+                </VisualState>
+            </VisualStateGroup>
+            <VisualStateGroup x:Name="FilterStates">
+                <VisualState x:Name="FilterInactive" />
+                <VisualState x:Name="FilterActive">
+                    <VisualState.Setters>
+                        <Setter Target="FilterButton.Background" Value="{ThemeResource AccentFillColorDefaultBrush}" />
+                        <Setter Target="FilterIcon.Foreground" Value="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
+                        <Setter Target="FilterCountText.Foreground" Value="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
+                        <Setter Target="FilterCountText.Visibility" Value="Visible" />
+                    </VisualState.Setters>
+                </VisualState>
+            </VisualStateGroup>
+        </VisualStateManager.VisualStateGroups>
+
+        <Border
+            x:Name="OuterChrome"
+            Height="32"
+            TitleBar.IsDragRegion="False"
+            Background="{ThemeResource FloudSearchBarFieldBackgroundBrush}"
+            BorderBrush="{ThemeResource FloudSearchBarFieldBorderBrush}"
+            BorderThickness="{ThemeResource FloudSearchBarFieldBorderThickness}"
+            CornerRadius="{ThemeResource ControlCornerRadius}"
+            GotFocus="OuterChrome_GotFocus"
+            LostFocus="OuterChrome_LostFocus"
+            GettingFocus="OuterChrome_GettingFocus"
+            PointerEntered="OuterChrome_PointerEntered"
+            PointerExited="OuterChrome_PointerExited"
+            PointerPressed="OuterChrome_PointerPressed">
+            <Grid>
+                <!--
+                    Input spans the full field; LeadingHost and TrailingHost sit above it (Canvas.ZIndex=1)
+                    and UpdateTextInset() pads InputBox by their exact widths. Placing InputBox first keeps
+                    Tab order natural: input -> scope -> clear -> filter.
+                -->
+                <TextBox
+                    x:Name="InputBox"
+                    Style="{StaticResource FloudSearchBarFieldTextBoxStyle}"
+                    FontSize="13.5"
+                    AcceptsReturn="False"
+                    IsSpellCheckEnabled="False"
+                    TextChanged="InputBox_TextChanged"
+                    KeyDown="InputBox_KeyDown" />
+
+                <StackPanel
+                    x:Name="LeadingHost"
+                    Margin="10,0,0,0"
+                    HorizontalAlignment="Left"
+                    Canvas.ZIndex="1"
+                    Orientation="Horizontal"
+                    SizeChanged="EdgeHost_SizeChanged">
+                    <FontIcon
+                        Margin="0,0,8,0"
+                        VerticalAlignment="Center"
+                        AutomationProperties.AccessibilityView="Raw"
+                        FontSize="13"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Glyph="&#xE721;"
+                        IsHitTestVisible="False" />
+                    <StackPanel
+                        x:Name="ScopeHost"
+                        Margin="-2,0,0,0"
+                        Orientation="Horizontal"
+                        Visibility="Collapsed">
+                        <Button
+                            x:Name="ScopeButton"
+                            Style="{StaticResource FloudSearchBarChipButtonStyle}"
+                            Click="ScopeButton_Click">
+                            <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                                <TextBlock
+                                    x:Name="ScopeLabelText"
+                                    MaxWidth="116"
+                                    VerticalAlignment="Center"
+                                    Style="{StaticResource CaptionTextBlockStyle}"
+                                    TextTrimming="CharacterEllipsis" />
+                                <FontIcon
+                                    VerticalAlignment="Center"
+                                    AutomationProperties.AccessibilityView="Raw"
+                                    FontSize="8"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    Glyph="&#xE70D;" />
+                            </StackPanel>
+                        </Button>
+                        <Rectangle
+                            Width="1"
+                            Height="16"
+                            Margin="6,0,8,0"
+                            VerticalAlignment="Center"
+                            Fill="{ThemeResource DividerStrokeColorDefaultBrush}" />
+                    </StackPanel>
+                </StackPanel>
+
+                <StackPanel
+                    x:Name="TrailingHost"
+                    Margin="0,0,3,0"
+                    HorizontalAlignment="Right"
+                    Canvas.ZIndex="1"
+                    Orientation="Horizontal"
+                    Spacing="2"
+                    SizeChanged="EdgeHost_SizeChanged">
+                    <Button
+                        x:Name="ClearButton"
+                        Width="26"
+                        Style="{StaticResource FloudSearchBarInlineIconButtonStyle}"
+                        Visibility="Collapsed"
+                        Click="ClearButton_Click">
+                        <FontIcon
+                            AutomationProperties.AccessibilityView="Raw"
+                            FontSize="10"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Glyph="&#xE711;" />
+                    </Button>
+                    <Button
+                        x:Name="FilterButton"
+                        Padding="6,0"
+                        Style="{StaticResource FloudSearchBarInlineIconButtonStyle}"
+                        Visibility="Collapsed"
+                        Click="FilterButton_Click">
+                        <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                            <FontIcon
+                                x:Name="FilterIcon"
+                                AutomationProperties.AccessibilityView="Raw"
+                                FontSize="13"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Glyph="&#xE71C;" />
+                            <TextBlock
+                                x:Name="FilterCountText"
+                                FontSize="11"
+                                FontWeight="SemiBold"
+                                VerticalAlignment="Center"
+                                Visibility="Collapsed" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+
+                <!-- Native Fluent resting hairline and focused 2px accent underline -->
+                <Border
+                    x:Name="ElevationStroke"
+                    Height="1"
+                    VerticalAlignment="Bottom"
+                    CornerRadius="0,0,4,4"
+                    IsHitTestVisible="False"
+                    Background="{ThemeResource FloudSearchBarElevationBrush}" />
+                <Border
+                    x:Name="FocusUnderline"
+                    Height="2"
+                    VerticalAlignment="Bottom"
+                    CornerRadius="0,0,4,4"
+                    IsHitTestVisible="False"
+                    Background="{ThemeResource FloudSearchBarFocusUnderlineBrush}"
+                    Visibility="Collapsed" />
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

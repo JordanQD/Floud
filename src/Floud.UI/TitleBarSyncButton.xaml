@@ -1,0 +1,139 @@
+<UserControl
+    x:Class="Floud.UI.TitleBarSyncButton"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Width="40"
+    Height="44"
+    HorizontalAlignment="Left"
+    VerticalAlignment="Center">
+    <!--
+        Modeled after WinoSynchronizationButton:
+        - Keeps a fixed 40x44 layout footprint matching WinUI 3 TitleBar's native PaneToggleButton
+          (TitleBarPaneToggleButtonStyle: Width=40, Height=44 inside 48px Expanded TitleBar).
+        - While syncing, swaps the glyph for a ProgressRing and overhangs a status pill to the right
+          via Canvas (unbounded width, unclipped) so the TitleBar never reflows and the centered
+          search bar never shifts.
+    -->
+    <Button
+        x:Name="ActionButton"
+        Width="40"
+        Height="44"
+        Padding="0"
+        HorizontalAlignment="Left"
+        VerticalAlignment="Center"
+        Background="Transparent"
+        BorderBrush="Transparent"
+        BorderThickness="0"
+        CornerRadius="{ThemeResource ControlCornerRadius}"
+        Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+        UseSystemFocusVisuals="True"
+        Click="ActionButton_Click">
+        <Button.Template>
+            <ControlTemplate TargetType="Button">
+                <Grid x:Name="LayoutRoot" Background="{TemplateBinding Background}">
+                    <Canvas>
+                        <Border
+                            x:Name="PART_PillBackground"
+                            Canvas.Left="0"
+                            Canvas.Top="4"
+                            Width="40"
+                            Height="36"
+                            Background="{ThemeResource FloudSyncButtonActiveBackgroundBrush}"
+                            BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
+                            BorderThickness="1"
+                            CornerRadius="{TemplateBinding CornerRadius}"
+                            Visibility="Collapsed" />
+
+                        <Grid
+                            x:Name="HoverLayer"
+                            Canvas.Left="0"
+                            Canvas.Top="0"
+                            Width="40"
+                            Height="44"
+                            CornerRadius="{TemplateBinding CornerRadius}" />
+
+                        <StackPanel
+                            x:Name="PART_OverlayContent"
+                            Canvas.Left="0"
+                            Canvas.Top="0"
+                            Height="44"
+                            Orientation="Horizontal">
+                            <Grid Width="40" Height="44">
+                                <FontIcon
+                                    x:Name="PART_SyncIcon"
+                                    FontSize="16"
+                                    Foreground="{TemplateBinding Foreground}"
+                                    Glyph="&#xE895;"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center" />
+                                <ProgressRing
+                                    x:Name="PART_ProgressRing"
+                                    Width="16"
+                                    Height="16"
+                                    Foreground="{ThemeResource FloudSyncButtonActiveForegroundBrush}"
+                                    IsActive="False"
+                                    IsIndeterminate="True"
+                                    Visibility="Collapsed" />
+                                <Ellipse
+                                    x:Name="PART_AttentionDot"
+                                    Width="6"
+                                    Height="6"
+                                    Margin="0,0,9,11"
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Bottom"
+                                    Fill="{ThemeResource SystemFillColorCautionBrush}"
+                                    Visibility="Collapsed" />
+                            </Grid>
+
+                            <TextBlock
+                                x:Name="PART_DescriptionText"
+                                MaxWidth="220"
+                                Margin="0,0,12,0"
+                                VerticalAlignment="Center"
+                                Foreground="{ThemeResource FloudSyncButtonActiveForegroundBrush}"
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                TextTrimming="CharacterEllipsis"
+                                TextWrapping="NoWrap"
+                                Visibility="Collapsed" />
+                        </StackPanel>
+                    </Canvas>
+
+                    <VisualStateManager.VisualStateGroups>
+                        <VisualStateGroup x:Name="CommonStates">
+                            <VisualState x:Name="Normal" />
+                            <VisualState x:Name="PointerOver">
+                                <VisualState.Setters>
+                                    <Setter Target="HoverLayer.Background" Value="{ThemeResource SubtleFillColorSecondaryBrush}" />
+                                </VisualState.Setters>
+                            </VisualState>
+                            <VisualState x:Name="Pressed">
+                                <VisualState.Setters>
+                                    <Setter Target="HoverLayer.Background" Value="{ThemeResource SubtleFillColorTertiaryBrush}" />
+                                </VisualState.Setters>
+                            </VisualState>
+                            <VisualState x:Name="Disabled">
+                                <VisualState.Setters>
+                                    <Setter Target="PART_OverlayContent.Opacity" Value="0.4" />
+                                </VisualState.Setters>
+                            </VisualState>
+                        </VisualStateGroup>
+
+                        <VisualStateGroup x:Name="SynchronizationStates">
+                            <VisualState x:Name="Idle" />
+                            <VisualState x:Name="Synchronizing">
+                                <VisualState.Setters>
+                                    <Setter Target="HoverLayer.Visibility" Value="Collapsed" />
+                                    <Setter Target="PART_SyncIcon.Visibility" Value="Collapsed" />
+                                    <Setter Target="PART_ProgressRing.Visibility" Value="Visible" />
+                                    <Setter Target="PART_ProgressRing.IsActive" Value="True" />
+                                    <Setter Target="PART_DescriptionText.Visibility" Value="Visible" />
+                                    <Setter Target="PART_PillBackground.Visibility" Value="Visible" />
+                                </VisualState.Setters>
+                            </VisualState>
+                        </VisualStateGroup>
+                    </VisualStateManager.VisualStateGroups>
+                </Grid>
+            </ControlTemplate>
+        </Button.Template>
+    </Button>
+</UserControl>

@@ -10,12 +10,43 @@ using Microsoft.Windows.ApplicationModel.Resources;
 
 namespace Floud.Reminders;
 
+public enum ReminderSearchScope
+{
+    AllLists,
+    CurrentView,
+}
+
+public enum ReminderCompletionFilter
+{
+    Default,
+    IncompleteOnly,
+    CompletedOnly,
+}
+
+public enum ReminderPriorityFilter
+{
+    Any,
+    High,
+    Medium,
+    Low,
+}
+
+public enum ReminderDateFilter
+{
+    Any,
+    Overdue,
+    Today,
+    Next7Days,
+    NoDate,
+}
+
 public sealed partial class RemindersWorkspaceViewModel(bool isPreview) : ObservableObject
 {
     internal const string Today = "today";
     internal const string Scheduled = "scheduled";
     internal const string All = "all";
     internal const string Flagged = "flagged";
+    internal const string Urgent = "urgent";
     internal const string Completed = "completed";
     internal const string SmartPrefix = "smart:";
     internal const string TagPrefix = "tag:";
@@ -26,6 +57,7 @@ public sealed partial class RemindersWorkspaceViewModel(bool isPreview) : Observ
     private readonly List<PreviewList> lists = [];
     private readonly List<ReminderSectionInfo> sections = [];
     private readonly List<PreviewSmartList> smartLists = [];
+    private readonly Dictionary<string, bool> builtInSmartPinned = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<ReminderEntry> reminders = [];
     private readonly Dictionary<string, List<string>> tagsByReminder = new(StringComparer.Ordinal);
     private readonly Dictionary<string, uint> customSmartCounts = new(StringComparer.Ordinal);
@@ -33,7 +65,8 @@ public sealed partial class RemindersWorkspaceViewModel(bool isPreview) : Observ
     private readonly HashSet<string> collapsedSubtaskParents = new(StringComparer.Ordinal);
     private readonly HashSet<string> endingRepeatingIds = new(StringComparer.Ordinal);
     private readonly List<(string Name, int Count)> allTags = [];
-    private CancellationTokenSource? searchDebounce;
+    private string committedQuery = string.Empty;
+    private ReminderSearchScope committedScope = ReminderSearchScope.AllLists;
 
     private sealed record RowExtraMeta(
         IReadOnlyList<long> DaysOfWeek,
@@ -71,6 +104,7 @@ public sealed partial class RemindersWorkspaceViewModel(bool isPreview) : Observ
     public partial string SelectedId { get; private set; } = All;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TitleBarSubtitle))]
     public partial string Heading { get; private set; } = string.Empty;
 
     [ObservableProperty]
@@ -87,6 +121,30 @@ public sealed partial class RemindersWorkspaceViewModel(bool isPreview) : Observ
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(EmptyMessage), nameof(IsSearching), nameof(CanQuickAdd), nameof(CanReorderCurrentList))]
     public partial string Query { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SearchScopeLabel), nameof(SearchScopeIndex), nameof(IsScopeAllLists), nameof(IsScopeCurrentView))]
+    public partial ReminderSearchScope SearchScope { get; private set; } = ReminderSearchScope.AllLists;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FilterCompletionIndex), nameof(ActiveFilterCount), nameof(HasActiveFilters), nameof(EmptyMessage))]
+    public partial ReminderCompletionFilter FilterCompletion { get; private set; } = ReminderCompletionFilter.Default;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FilterPriorityIndex), nameof(ActiveFilterCount), nameof(HasActiveFilters), nameof(EmptyMessage))]
+    public partial ReminderPriorityFilter FilterPriority { get; private set; } = ReminderPriorityFilter.Any;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FilterDateIndex), nameof(ActiveFilterCount), nameof(HasActiveFilters), nameof(EmptyMessage))]
+    public partial ReminderDateFilter FilterDate { get; private set; } = ReminderDateFilter.Any;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ActiveFilterCount), nameof(HasActiveFilters), nameof(EmptyMessage))]
+    public partial bool FilterFlaggedOnly { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ActiveFilterCount), nameof(HasActiveFilters), nameof(EmptyMessage))]
+    public partial bool FilterRepeatingOnly { get; private set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ParsedQuickPreview), nameof(ShowQuickParseBar), nameof(QuickParseSummary))]
@@ -106,19 +164,53 @@ public sealed partial class RemindersWorkspaceViewModel(bool isPreview) : Observ
     public partial bool ShowCompletedInList { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasSmartFilterNotice))]
+    [NotifyPropertyChangedFor(nameof(HasSmartFilterNotice), nameof(HasAnyBanner))]
     public partial string SmartFilterNotice { get; private set; } = string.Empty;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasRefusedChanges), nameof(RefusedBannerTitle), nameof(FirstRefusedSummary))]
+    [NotifyPropertyChangedFor(nameof(HasRefusedChanges), nameof(RefusedBannerTitle), nameof(FirstRefusedSummary), nameof(HasAnyBanner))]
     public partial IReadOnlyList<RefusedReminderChange> RefusedChanges { get; private set; } = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasTransientNotice))]
+    [NotifyPropertyChangedFor(nameof(HasTransientNotice), nameof(HasAnyBanner))]
     public partial string TransientNotice { get; private set; } = string.Empty;
 
     public bool ShowInitialLoading => !IsReady && IsLoading;
-    public bool IsSearching => !string.IsNullOrWhiteSpace(Query);
+    public bool IsSearching => committedQuery.Length > 0;
+    public int SearchScopeIndex => (int)SearchScope;
+    public bool IsScopeAllLists => SearchScope == ReminderSearchScope.AllLists;
+    public bool IsScopeCurrentView => SearchScope == ReminderSearchScope.CurrentView;
+    public string SearchScopeLabel => SearchScope == ReminderSearchScope.CurrentView
+        ? Text("SearchScopeCurrentView")
+        : Text("SearchScopeAllLists");
+    public int FilterCompletionIndex => (int)FilterCompletion;
+    public int FilterPriorityIndex => (int)FilterPriority;
+    public int FilterDateIndex => (int)FilterDate;
+    public int ActiveFilterCount =>
+        (FilterCompletion != ReminderCompletionFilter.Default ? 1 : 0)
+        + (FilterPriority != ReminderPriorityFilter.Any ? 1 : 0)
+        + (FilterDate != ReminderDateFilter.Any ? 1 : 0)
+        + (FilterFlaggedOnly ? 1 : 0)
+        + (FilterRepeatingOnly ? 1 : 0);
+    public bool HasActiveFilters => ActiveFilterCount > 0;
+    public string TitleBarSubtitle => IsPreview
+        ? (string.IsNullOrWhiteSpace(Heading) ? Text("PreviewLabel") : $"{Text("PreviewLabel")} · {Heading}")
+        : Heading;
+    public bool HasSyncAttention => Account.PendingCount > 0 || Account.HasRefusedChanges;
+    public string SyncTooltip
+    {
+        get
+        {
+            if (Account.IsSyncing)
+                return Text("CloudSyncRunning");
+            var parts = new List<string>(3) { Text("CloudSyncTooltip") };
+            if (!string.IsNullOrWhiteSpace(Account.ChannelStatusLabel))
+                parts.Add(Account.ChannelStatusLabel);
+            if (!string.IsNullOrWhiteSpace(Account.StatusLine))
+                parts.Add(Account.StatusLine);
+            return string.Join(" · ", parts);
+        }
+    }
     public bool IsGroupedView => GroupedRows.Count > 0;
     public bool IsFlatView => !IsGroupedView;
     public int TotalVisibleCount => IsGroupedView ? GroupedRows.Sum(g => g.Count) : Rows.Count;
@@ -126,13 +218,14 @@ public sealed partial class RemindersWorkspaceViewModel(bool isPreview) : Observ
     public bool HasSmartFilterNotice => SmartFilterNotice.Length > 0;
     public bool HasRefusedChanges => RefusedChanges.Count > 0;
     public bool HasTransientNotice => TransientNotice.Length > 0;
+    public bool HasAnyBanner => HasRefusedChanges || HasSmartFilterNotice || HasTransientNotice;
     public string RefusedBannerTitle => Format("RefusedBannerTitle", RefusedChanges.Count);
     public string FirstRefusedSummary => RefusedChanges.Count > 0
         ? $"{RefusedChanges[0].What} — {RefusedChanges[0].Reason}"
         : string.Empty;
 
     public bool CanManageList => IsReady && !IsSearching && ActiveList is not null;
-    public bool CanQuickAdd => IsReady && !IsSearching && SelectedId != Completed
+    public bool CanQuickAdd => IsReady && !IsSearching && SelectedId is not (Completed or Urgent)
         && !SelectedId.StartsWith(SmartPrefix, StringComparison.Ordinal)
         && QuickAddList is not null;
     public bool ShowTargetListPicker => CanQuickAdd && ActiveList is null && lists.Count > 1;
@@ -195,7 +288,7 @@ public sealed partial class RemindersWorkspaceViewModel(bool isPreview) : Observ
         ?? lists.Find(l => l.Id == QuickAddTargetListId)
         ?? lists.FirstOrDefault();
 
-    public string EmptyMessage => Text(IsSearching ? "NoResults" : "EmptyList");
+    public string EmptyMessage => Text(IsSearching || HasActiveFilters ? "NoResults" : "EmptyList");
     public string CountLabel => TotalVisibleCount == 1 ? Text("OneReminder") : Format("ReminderCount", TotalVisibleCount);
 
     public string Text(string key) => strings.GetString(key);
@@ -289,8 +382,9 @@ public sealed partial class RemindersWorkspaceViewModel(bool isPreview) : Observ
 
         bool changed = SelectedId != id;
         SelectedId = id;
+        committedScope = ReminderSearchScope.CurrentView;
         SmartFilterNotice = string.Empty;
-        Heading = IsSearching ? Format("SearchResultsHeading", Query.Trim()) : destination.Name;
+        Heading = IsSearching ? Format("SearchResultsHeading", committedQuery) : destination.Name;
         if (ActiveList is { } active)
             QuickAddTargetListId = active.Id;
         OnPropertyChanged(nameof(CurrentSections));
@@ -312,7 +406,7 @@ public sealed partial class RemindersWorkspaceViewModel(bool isPreview) : Observ
             GroupedRows = [];
         }
         if (IsSearching)
-            _ = SearchLiveAsync(Query.Trim());
+            _ = SearchLiveAsync(committedQuery);
         else
             _ = LoadLiveViewAsync(id);
     }
@@ -618,51 +712,133 @@ public sealed partial class RemindersWorkspaceViewModel(bool isPreview) : Observ
 
     public void DismissTransientNotice() => TransientNotice = string.Empty;
 
-    partial void OnQueryChanged(string value)
+    public void SetSearchScope(ReminderSearchScope scope)
+    {
+        if (SearchScope == scope)
+            return;
+        SearchScope = scope;
+    }
+
+    public void SetFilterCompletion(ReminderCompletionFilter filter)
+    {
+        if (FilterCompletion == filter)
+            return;
+        FilterCompletion = filter;
+        RefreshRows();
+    }
+
+    public void SetFilterPriority(ReminderPriorityFilter filter)
+    {
+        if (FilterPriority == filter)
+            return;
+        FilterPriority = filter;
+        RefreshRows();
+    }
+
+    public void SetFilterDate(ReminderDateFilter filter)
+    {
+        if (FilterDate == filter)
+            return;
+        FilterDate = filter;
+        RefreshRows();
+    }
+
+    public void SetFilterFlaggedOnly(bool enabled)
+    {
+        if (FilterFlaggedOnly == enabled)
+            return;
+        FilterFlaggedOnly = enabled;
+        RefreshRows();
+    }
+
+    public void SetFilterRepeatingOnly(bool enabled)
+    {
+        if (FilterRepeatingOnly == enabled)
+            return;
+        FilterRepeatingOnly = enabled;
+        RefreshRows();
+    }
+
+    public void ResetFilters()
+    {
+        bool changed = SearchScope != ReminderSearchScope.AllLists
+            || committedScope != ReminderSearchScope.AllLists
+            || FilterCompletion != ReminderCompletionFilter.Default
+            || FilterPriority != ReminderPriorityFilter.Any
+            || FilterDate != ReminderDateFilter.Any
+            || FilterFlaggedOnly
+            || FilterRepeatingOnly;
+        if (!changed)
+            return;
+
+        SearchScope = ReminderSearchScope.AllLists;
+        committedScope = ReminderSearchScope.AllLists;
+        FilterCompletion = ReminderCompletionFilter.Default;
+        FilterPriority = ReminderPriorityFilter.Any;
+        FilterDate = ReminderDateFilter.Any;
+        FilterFlaggedOnly = false;
+        FilterRepeatingOnly = false;
+        RefreshRows();
+    }
+
+    public async Task CommitSearchAsync()
+    {
+        if (!IsReady)
+            return;
+
+        committedQuery = Query.Trim();
+        committedScope = SearchScope;
+        NotifySearchPropertiesChanged();
+
+        if (committedScope == ReminderSearchScope.AllLists && SelectedId != All)
+            SelectedId = All;
+
+        if (committedQuery.Length == 0)
+        {
+            Heading = FindDestination(SelectedId)?.Name ?? Text(All);
+            if (IsPreview)
+                RefreshRows();
+            else if (Account.ShowLibrary)
+                await LoadLiveViewAsync(SelectedId);
+            return;
+        }
+
+        Heading = Format("SearchResultsHeading", committedQuery);
+        if (IsPreview)
+            RefreshRows();
+        else if (Account.ShowLibrary)
+            await SearchLiveAsync(committedQuery);
+    }
+
+    public async Task ClearCommittedSearchAsync()
+    {
+        if (committedQuery.Length == 0)
+            return;
+
+        committedQuery = string.Empty;
+        NotifySearchPropertiesChanged();
+        Heading = FindDestination(SelectedId)?.Name ?? Text(All);
+
+        if (IsPreview)
+            RefreshRows();
+        else if (Account.ShowLibrary)
+            await LoadLiveViewAsync(SelectedId);
+    }
+
+    private void NotifySearchPropertiesChanged()
     {
         OnPropertyChanged(nameof(EmptyMessage));
         OnPropertyChanged(nameof(IsSearching));
         OnPropertyChanged(nameof(CanQuickAdd));
         OnPropertyChanged(nameof(CanReorderCurrentList));
-
-        if (IsPreview)
-        {
-            Heading = IsSearching
-                ? Format("SearchResultsHeading", value.Trim())
-                : FindDestination(SelectedId)?.Name ?? Text(All);
-            RefreshRows();
-            return;
-        }
-
-        searchDebounce?.Cancel();
-        searchDebounce?.Dispose();
-        var cts = new CancellationTokenSource();
-        searchDebounce = cts;
-        _ = RunDebouncedSearchAsync(value.Trim(), cts);
+        OnPropertyChanged(nameof(CanManageList));
+        QuickAddCommand.NotifyCanExecuteChanged();
     }
 
-    private async Task RunDebouncedSearchAsync(string query, CancellationTokenSource cts)
+    partial void OnQueryChanged(string value)
     {
-        try
-        {
-            await Task.Delay(220, cts.Token);
-            if (cts.IsCancellationRequested || !Account.ShowLibrary)
-                return;
-
-            if (query.Length == 0)
-            {
-                Heading = FindDestination(SelectedId)?.Name ?? Text(All);
-                await LoadLiveViewAsync(SelectedId);
-            }
-            else
-            {
-                Heading = Format("SearchResultsHeading", query);
-                await SearchLiveAsync(query);
-            }
-        }
-        catch (OperationCanceledException)
-        {
-        }
+        if (string.IsNullOrWhiteSpace(value) && committedQuery.Length > 0)
+            _ = ClearCommittedSearchAsync();
     }
 
     private bool CanSubmit() => CanQuickAdd && Account.CanAct && !string.IsNullOrWhiteSpace(DraftTitle);
@@ -716,61 +892,84 @@ public sealed partial class RemindersWorkspaceViewModel(bool isPreview) : Observ
             scheduledCount: reminders.Count(item => Matches(item, Scheduled, today)),
             allCount: reminders.Count(item => Matches(item, All, today)),
             flaggedCount: reminders.Count(item => Matches(item, Flagged, today)),
+            urgentCount: reminders.Count(item => Matches(item, Urgent, today)),
             completedCount: reminders.Count(item => Matches(item, Completed, today)),
             openByList: lists.ToDictionary(l => l.Id, l => reminders.Count(r => r.ListId == l.Id && !r.IsCompleted), StringComparer.Ordinal));
 
         if (FindDestination(SelectedId) is null)
-            SelectedId = All;
+            SelectedId = FindDestination(All)?.Id
+                ?? Destinations.FirstOrDefault(d => d.Kind != ReminderDestinationKind.ListGroup)?.Id
+                ?? All;
         Heading = IsSearching
-            ? Format("SearchResultsHeading", Query.Trim())
+            ? Format("SearchResultsHeading", committedQuery)
             : FindDestination(SelectedId)?.Name ?? Text(All);
         OnPropertyChanged(nameof(CurrentSections));
         OnPropertyChanged(nameof(AvailableTagNames));
         RefreshRows();
     }
 
+    private bool IsBuiltInSmartPinned(string kind)
+    {
+        if (IsPreview)
+            return true;
+        if (builtInSmartPinned.TryGetValue(kind, out bool pinned))
+            return pinned;
+        // Apple Reminders pins Today and Scheduled by default unless explicitly unpinned in CloudKit.
+        if (kind is Today or Scheduled)
+            return true;
+        return builtInSmartPinned.Count == 0 && kind != Urgent;
+    }
+
     private void BuildDestinations(
-        int todayCount, int scheduledCount, int allCount, int flaggedCount, int completedCount,
+        int todayCount, int scheduledCount, int allCount, int flaggedCount, int urgentCount, int completedCount,
         IReadOnlyDictionary<string, int> openByList)
     {
-        var result = new List<ReminderDestination>
-        {
-            new(Today, Text(Today), todayCount, Kind: ReminderDestinationKind.Smart),
-            new(Scheduled, Text(Scheduled), scheduledCount, Kind: ReminderDestinationKind.Smart),
-            new(All, Text(All), allCount, Kind: ReminderDestinationKind.Smart),
-            new(Flagged, Text(Flagged), flaggedCount, Kind: ReminderDestinationKind.Smart),
-            new(Completed, Text(Completed), completedCount, Kind: ReminderDestinationKind.Smart),
-        };
+        var result = new List<ReminderDestination>();
 
-        // Pinned lists
-        foreach (var pinned in lists.Where(l => l.Pinned).OrderBy(l => l.PinnedAt ?? long.MaxValue))
+        // 1. Top pinned area (no header): pinned built-in views, pinned custom smart lists, pinned ordinary lists.
+        (string Id, int Count)[] builtIns =
+        [
+            (Today, todayCount),
+            (Scheduled, scheduledCount),
+            (All, allCount),
+            (Flagged, flaggedCount),
+            (Urgent, urgentCount),
+            (Completed, completedCount),
+        ];
+        foreach (var (id, count) in builtIns)
         {
-            result.Add(new ReminderDestination(
-                PinnedPrefix + pinned.Id, pinned.Name, openByList.GetValueOrDefault(pinned.Id),
-                pinned.ColorIndex, pinned.CloudColor, ReminderDestinationKind.PinnedList,
-                pinned.Emblem, pinned.GroupId, true, pinned.PinnedAt, pinned.Sorting));
+            if (IsBuiltInSmartPinned(id))
+                result.Add(new ReminderDestination(id, Text(id), count, Kind: ReminderDestinationKind.Smart, Pinned: true));
         }
 
-        // Custom smart lists
-        foreach (var sl in smartLists)
+        foreach (var sl in smartLists.Where(s => s.Pinned))
         {
             int count = (int)customSmartCounts.GetValueOrDefault(sl.Id);
             result.Add(new ReminderDestination(
                 SmartPrefix + sl.Id, sl.Title, count,
                 ReminderAppearance.FindColorIndex(sl.Colour), sl.Colour,
-                ReminderDestinationKind.CustomSmartList, sl.Emblem));
+                ReminderDestinationKind.CustomSmartList, sl.Emblem, Pinned: true));
         }
 
-        // Groups and ungrouped lists
+        foreach (var pinned in lists.Where(l => l.Pinned).OrderBy(l => l.PinnedAt ?? long.MaxValue))
+        {
+            result.Add(new ReminderDestination(
+                pinned.Id, pinned.Name, openByList.GetValueOrDefault(pinned.Id),
+                pinned.ColorIndex, pinned.CloudColor, ReminderDestinationKind.List,
+                pinned.Emblem, pinned.GroupId, true, pinned.PinnedAt, pinned.Sorting));
+        }
+
+        // 2. My Lists (single section combining unpinned ordinary lists/groups and unpinned custom smart lists;
+        //    pinned items are omitted here so nothing appears twice).
         var knownGroupIds = groups.Select(g => g.Id).ToHashSet(StringComparer.Ordinal);
         foreach (var grp in groups.OrderBy(g => g.SortOrder))
         {
             var children = lists
-                .Where(l => l.GroupId == grp.Id)
+                .Where(l => l.GroupId == grp.Id && !l.Pinned)
                 .Select(l => new ReminderDestination(
                     l.Id, l.Name, openByList.GetValueOrDefault(l.Id),
                     l.ColorIndex, l.CloudColor, ReminderDestinationKind.List,
-                    l.Emblem, l.GroupId, l.Pinned, l.PinnedAt, l.Sorting))
+                    l.Emblem, l.GroupId, false, l.PinnedAt, l.Sorting))
                 .ToArray();
             if (children.Length == 0)
                 continue;
@@ -779,15 +978,24 @@ public sealed partial class RemindersWorkspaceViewModel(bool isPreview) : Observ
                 Kind: ReminderDestinationKind.ListGroup, Children: children));
         }
 
-        foreach (var list in lists.Where(l => l.GroupId is null || !knownGroupIds.Contains(l.GroupId)))
+        foreach (var list in lists.Where(l => !l.Pinned && (l.GroupId is null || !knownGroupIds.Contains(l.GroupId))))
         {
             result.Add(new ReminderDestination(
                 list.Id, list.Name, openByList.GetValueOrDefault(list.Id),
                 list.ColorIndex, list.CloudColor, ReminderDestinationKind.List,
-                list.Emblem, list.GroupId, list.Pinned, list.PinnedAt, list.Sorting));
+                list.Emblem, list.GroupId, false, list.PinnedAt, list.Sorting));
         }
 
-        // Tags
+        foreach (var sl in smartLists.Where(s => !s.Pinned))
+        {
+            int count = (int)customSmartCounts.GetValueOrDefault(sl.Id);
+            result.Add(new ReminderDestination(
+                SmartPrefix + sl.Id, sl.Title, count,
+                ReminderAppearance.FindColorIndex(sl.Colour), sl.Colour,
+                ReminderDestinationKind.CustomSmartList, sl.Emblem, Pinned: false));
+        }
+
+        // 3. Tags
         foreach (var (tagName, tagCount) in allTags)
         {
             result.Add(new ReminderDestination(
@@ -801,7 +1009,7 @@ public sealed partial class RemindersWorkspaceViewModel(bool isPreview) : Observ
     private void RefreshRows()
     {
         DateOnly today = DateOnly.FromDateTime(DateTime.Today);
-        string query = Query.Trim();
+        string query = committedQuery;
 
         IEnumerable<ReminderEntry> source = reminders;
         if (IsPreview)
@@ -835,6 +1043,28 @@ public sealed partial class RemindersWorkspaceViewModel(bool isPreview) : Observ
             }
         }
 
+        if (query.Length > 0 && committedScope == ReminderSearchScope.CurrentView)
+        {
+            string effective = EffectiveListId(SelectedId);
+            if (SelectedId.StartsWith(TagPrefix, StringComparison.Ordinal))
+            {
+                string tag = SelectedId[TagPrefix.Length..];
+                source = source.Where(r => tagsByReminder.TryGetValue(r.Id, out var rTags)
+                    && rTags.Contains(tag, StringComparer.OrdinalIgnoreCase));
+            }
+            else if (ActiveList is not null)
+            {
+                source = source.Where(r => r.ListId == effective);
+            }
+            else if (!SelectedId.StartsWith(SmartPrefix, StringComparison.Ordinal))
+            {
+                source = source.Where(r => Matches(r, effective, today));
+            }
+        }
+
+        if (HasActiveFilters)
+            source = source.Where(item => MatchesActiveFilters(item, today));
+
         var filtered = source.ToList();
         bool useScheduledGroups = !IsSearching && SelectedId == Scheduled;
         bool useAllListGroups = !IsSearching && SelectedId == All;
@@ -865,6 +1095,46 @@ public sealed partial class RemindersWorkspaceViewModel(bool isPreview) : Observ
         OnPropertyChanged(nameof(IsGroupedView));
         OnPropertyChanged(nameof(IsFlatView));
         OnPropertyChanged(nameof(CanReorderCurrentList));
+    }
+
+    private bool MatchesActiveFilters(ReminderEntry item, DateOnly today)
+    {
+        bool completionMatch = FilterCompletion switch
+        {
+            ReminderCompletionFilter.IncompleteOnly => !item.IsCompleted,
+            ReminderCompletionFilter.CompletedOnly => item.IsCompleted,
+            _ => true,
+        };
+        if (!completionMatch)
+            return false;
+
+        bool priorityMatch = FilterPriority switch
+        {
+            ReminderPriorityFilter.High => item.Priority == 3,
+            ReminderPriorityFilter.Medium => item.Priority == 2,
+            ReminderPriorityFilter.Low => item.Priority == 1,
+            _ => true,
+        };
+        if (!priorityMatch)
+            return false;
+
+        bool dateMatch = FilterDate switch
+        {
+            ReminderDateFilter.Overdue => item.Date is DateOnly d1 && d1 < today && !item.IsCompleted,
+            ReminderDateFilter.Today => item.Date == today,
+            ReminderDateFilter.Next7Days => item.Date is DateOnly d2 && d2 >= today && d2 <= today.AddDays(7),
+            ReminderDateFilter.NoDate => item.Date is null,
+            _ => true,
+        };
+        if (!dateMatch)
+            return false;
+
+        if (FilterFlaggedOnly && !item.IsFlagged)
+            return false;
+        if (FilterRepeatingOnly && !item.Repeats && !item.RecurFrequency.HasValue)
+            return false;
+
+        return true;
     }
 
     private void BuildScheduledGroups(List<ReminderEntry> items, DateOnly today)
@@ -1108,12 +1378,13 @@ public sealed partial class RemindersWorkspaceViewModel(bool isPreview) : Observ
 
     private string Format(string key, object value) => string.Format(CultureInfo.CurrentCulture, Text(key), value);
 
-    private static bool Matches(ReminderEntry item, string id, DateOnly today) => id switch
+    private bool Matches(ReminderEntry item, string id, DateOnly today) => id switch
     {
         Today => !item.IsCompleted && item.Date <= today,
         Scheduled => !item.IsCompleted && item.Date.HasValue,
         All => !item.IsCompleted,
         Flagged => !item.IsCompleted && item.IsFlagged,
+        Urgent => !item.IsCompleted && rowMeta.TryGetValue(item.Id, out var meta) && meta.Urgent,
         Completed => item.IsCompleted,
         _ => item.ListId == id,
     };

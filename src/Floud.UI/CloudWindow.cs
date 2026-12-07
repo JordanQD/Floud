@@ -111,6 +111,8 @@ public static class CloudWindow
             window.Title = workspaceTitle;
             window.Content = workspace;
             window.ExtendsContentIntoTitleBar = true;
+            if (AppWindowTitleBar.IsCustomizationSupported() && window.AppWindow.TitleBar.ExtendsContentIntoTitleBar)
+                window.AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
             window.SetTitleBar(workspaceTitleBar);
             ApplyTitleBarTheme(window, workspace);
             Resize(window, workspaceWidth, workspaceHeight);

@@ -27,10 +27,11 @@ public sealed partial class RemindersWorkspaceViewModel
     public partial ReminderEntry? SelectedReminder { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasSelectedReminder), nameof(CanDeleteSelected), nameof(DetailHeaderTitle), nameof(DetailSections))]
+    [NotifyPropertyChangedFor(nameof(HasSelectedReminder), nameof(CanDeleteSelected), nameof(DetailHeaderTitle), nameof(DetailSections), nameof(IsDetailsToggleChecked))]
     public partial bool IsCreatingDraft { get; private set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsDetailsToggleChecked))]
     public partial bool IsInspectorOpen { get; set; }
 
     [ObservableProperty]
@@ -135,6 +136,7 @@ public sealed partial class RemindersWorkspaceViewModel
     public partial IReadOnlyList<string> DetailImageAttachmentIds { get; private set; } = [];
 
     public bool HasSelectedReminder => SelectedReminder is not null || IsCreatingDraft;
+    public bool IsDetailsToggleChecked => IsInspectorOpen && !IsCreatingDraft;
     public bool CanDeleteSelected => SelectedReminder is not null && !IsCreatingDraft;
     public string DetailHeaderTitle => Text(IsCreatingDraft ? "NewReminderDetails" : "Details");
     public bool HasDetailError => DetailError.Length > 0;

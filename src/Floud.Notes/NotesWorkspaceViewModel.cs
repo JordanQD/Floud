@@ -17,12 +17,29 @@ public enum NoteSortOrder
     TitleAscending,
 }
 
+public enum NoteSearchScope
+{
+    CurrentFolder,
+    AllFolders,
+    IncludeTrash,
+}
+
+public enum NoteDateFilter
+{
+    Any,
+    Today,
+    Last7Days,
+    Last30Days,
+}
+
 public sealed partial class NotesWorkspaceViewModel : ObservableObject
 {
     private const string DraftNoteId = "__floud_draft__";
     private readonly ResourceLoader strings = new();
     private readonly List<NoteEntry> notes = [];
     private NoteEntry? activeDraft;
+    private string committedQuery = string.Empty;
+    private NoteSearchScope committedScope = NoteSearchScope.CurrentFolder;
 
     public NotesWorkspaceViewModel(bool isPreview)
     {
@@ -30,7 +47,11 @@ public sealed partial class NotesWorkspaceViewModel : ObservableObject
         AllFolder = new("all", Text("AllNotes"), FolderKind.All);
         TrashFolder = new("trash", Text("RecentlyDeleted"), FolderKind.Trash);
         SelectedFolder = AllFolder;
-        Groups.CollectionChanged += (_, _) => OnPropertyChanged(nameof(ShowEmptyList));
+        Groups.CollectionChanged += (_, _) =>
+        {
+            OnPropertyChanged(nameof(ShowEmptyList));
+            OnPropertyChanged(nameof(ListHeaderCountLabel));
+        };
         if (!IsPreview)
         {
             Account.CanAutoSync = () => !HasPendingBody && !IsComposing && !IsDetailLoading;
@@ -49,11 +70,11 @@ public sealed partial class NotesWorkspaceViewModel : ObservableObject
     private NotesFolder TrashFolder { get; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanBrowse), nameof(CanCreate), nameof(CanCreateFolder), nameof(CanToggleChecklist))]
+    [NotifyPropertyChangedFor(nameof(CanBrowse), nameof(CanCreate), nameof(CanCreateFolder), nameof(CanToggleChecklist), nameof(ShowInitialLoading))]
     public partial bool IsReady { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowEmptyList))]
+    [NotifyPropertyChangedFor(nameof(ShowEmptyList), nameof(ShowInitialLoading))]
     public partial bool IsLoading { get; private set; }
 
     [ObservableProperty]
@@ -61,7 +82,7 @@ public sealed partial class NotesWorkspaceViewModel : ObservableObject
     public partial bool HasLoadError { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanCreate))]
+    [NotifyPropertyChangedFor(nameof(CanCreate), nameof(TitleBarSubtitle), nameof(ListHeaderTitle))]
     public partial NotesFolder SelectedFolder { get; private set; }
 
     [ObservableProperty]
@@ -77,7 +98,23 @@ public sealed partial class NotesWorkspaceViewModel : ObservableObject
     public partial string Query { get; set; } = string.Empty;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsSortedByModified), nameof(IsSortedByTitle))]
+    [NotifyPropertyChangedFor(nameof(SearchScopeLabel), nameof(SearchScopeIndex), nameof(IsScopeCurrentFolder), nameof(IsScopeAllFolders), nameof(IsScopeIncludeTrash))]
+    public partial NoteSearchScope SearchScope { get; private set; } = NoteSearchScope.CurrentFolder;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DateFilterIndex), nameof(ActiveFilterCount), nameof(HasActiveFilters), nameof(EmptyListText))]
+    public partial NoteDateFilter DateFilter { get; private set; } = NoteDateFilter.Any;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ActiveFilterCount), nameof(HasActiveFilters), nameof(EmptyListText))]
+    public partial bool FilterPinnedOnly { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ActiveFilterCount), nameof(HasActiveFilters), nameof(EmptyListText))]
+    public partial bool FilterLockedOnly { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsSortedByModified), nameof(IsSortedByTitle), nameof(SortOrderIndex))]
     public partial NoteSortOrder SortOrder { get; private set; } = NoteSortOrder.ModifiedDescending;
 
     [ObservableProperty]
@@ -86,6 +123,44 @@ public sealed partial class NotesWorkspaceViewModel : ObservableObject
     public bool IsDarkTheme { get; set; }
     public bool IsSortedByModified => SortOrder == NoteSortOrder.ModifiedDescending;
     public bool IsSortedByTitle => SortOrder == NoteSortOrder.TitleAscending;
+    public int SortOrderIndex => (int)SortOrder;
+    public int SearchScopeIndex => (int)SearchScope;
+    public int DateFilterIndex => (int)DateFilter;
+    public bool IsScopeCurrentFolder => SearchScope == NoteSearchScope.CurrentFolder;
+    public bool IsScopeAllFolders => SearchScope == NoteSearchScope.AllFolders;
+    public bool IsScopeIncludeTrash => SearchScope == NoteSearchScope.IncludeTrash;
+    public string SearchScopeLabel => SearchScope switch
+    {
+        NoteSearchScope.AllFolders => Text("SearchScopeAllFolders"),
+        NoteSearchScope.IncludeTrash => Text("SearchScopeIncludeTrash"),
+        _ => Text("SearchScopeCurrentFolder"),
+    };
+    public int ActiveFilterCount =>
+        (DateFilter != NoteDateFilter.Any ? 1 : 0)
+        + (FilterPinnedOnly ? 1 : 0)
+        + (FilterLockedOnly ? 1 : 0);
+    public bool HasActiveFilters => ActiveFilterCount > 0;
+    public string TitleBarSubtitle => IsPreview
+        ? $"{Text("PreviewLabel")} · {SelectedFolder.Name}"
+        : SelectedFolder.Name;
+    public string ListHeaderTitle => SelectedFolder.Name;
+    public string ListHeaderCountLabel => Groups.Sum(group => group.Count).ToString(CultureInfo.CurrentCulture);
+    public bool HasSyncAttention => Account.PendingCount > 0 || Account.HasRefusedChanges;
+    public string SyncTooltip
+    {
+        get
+        {
+            if (Account.IsSyncing)
+                return Text("CloudSyncRunning");
+            var parts = new List<string>(3) { Text("CloudSyncTooltip") };
+            if (!string.IsNullOrWhiteSpace(Account.ChannelStatusLabel))
+                parts.Add(Account.ChannelStatusLabel);
+            if (!string.IsNullOrWhiteSpace(Account.StatusLine))
+                parts.Add(Account.StatusLine);
+            return string.Join(" · ", parts);
+        }
+    }
+    public bool ShowInitialLoading => !IsReady && IsLoading;
     public bool HasReader => SelectedNote is not null || IsComposing;
     public bool SelectionIsLocked => SelectedNote?.IsLocked == true;
     public bool SelectionIsTrashed => SelectedNote?.IsTrashed == true;
@@ -94,7 +169,7 @@ public sealed partial class NotesWorkspaceViewModel : ObservableObject
     public bool CanCreateFolder => CanBrowse;
 
     public bool ShowEmptyList => !IsLoading && !HasLoadError && Groups.Count == 0;
-    public string EmptyListText => Text(string.IsNullOrWhiteSpace(Query) ? "EmptyFolder" : "NoResults");
+    public string EmptyListText => Text(string.IsNullOrWhiteSpace(committedQuery) && !HasActiveFilters ? "EmptyFolder" : "NoResults");
 
     public string Text(string key) => strings.GetString(key);
 
@@ -148,6 +223,7 @@ public sealed partial class NotesWorkspaceViewModel : ObservableObject
             return;
 
         SelectedFolder = folder;
+        committedScope = NoteSearchScope.CurrentFolder;
         if (!IsPreview)
         {
             SelectedNote = null;
@@ -332,6 +408,110 @@ public sealed partial class NotesWorkspaceViewModel : ObservableObject
         ReapplyCurrentGroups();
     }
 
+    public void SetSearchScope(NoteSearchScope scope)
+    {
+        if (SearchScope == scope)
+            return;
+        SearchScope = scope;
+    }
+
+    public void SetDateFilter(NoteDateFilter filter)
+    {
+        if (DateFilter == filter)
+            return;
+        DateFilter = filter;
+        TriggerFilterRefresh();
+    }
+
+    public void SetFilterPinnedOnly(bool enabled)
+    {
+        if (FilterPinnedOnly == enabled)
+            return;
+        FilterPinnedOnly = enabled;
+        TriggerFilterRefresh();
+    }
+
+    public void SetFilterLockedOnly(bool enabled)
+    {
+        if (FilterLockedOnly == enabled)
+            return;
+        FilterLockedOnly = enabled;
+        TriggerFilterRefresh();
+    }
+
+    public void ResetFilters()
+    {
+        bool changed = SearchScope != NoteSearchScope.CurrentFolder
+            || committedScope != NoteSearchScope.CurrentFolder
+            || DateFilter != NoteDateFilter.Any
+            || FilterPinnedOnly
+            || FilterLockedOnly
+            || SortOrder != NoteSortOrder.ModifiedDescending
+            || !GroupByDate;
+        if (!changed)
+            return;
+
+        SearchScope = NoteSearchScope.CurrentFolder;
+        committedScope = NoteSearchScope.CurrentFolder;
+        DateFilter = NoteDateFilter.Any;
+        FilterPinnedOnly = false;
+        FilterLockedOnly = false;
+        SortOrder = NoteSortOrder.ModifiedDescending;
+        GroupByDate = true;
+        TriggerFilterRefresh();
+    }
+
+    public async Task CommitSearchAsync()
+    {
+        if (!CanBrowse)
+            return;
+
+        committedQuery = Query.Trim();
+        committedScope = SearchScope;
+        OnPropertyChanged(nameof(EmptyListText));
+
+        if (committedScope != NoteSearchScope.CurrentFolder && SelectedFolder.Kind != FolderKind.All)
+            SelectedFolder = AllFolder;
+
+        if (IsPreview)
+        {
+            if (await FinishBodyEditAsync())
+                RefreshNotes();
+            return;
+        }
+
+        if (await FinishBodyEditAsync())
+            await SearchLiveAsync();
+    }
+
+    public async Task ClearCommittedSearchAsync()
+    {
+        if (committedQuery.Length == 0 && committedScope == NoteSearchScope.CurrentFolder)
+            return;
+
+        committedQuery = string.Empty;
+        committedScope = NoteSearchScope.CurrentFolder;
+        OnPropertyChanged(nameof(EmptyListText));
+
+        if (IsPreview)
+        {
+            if (await FinishBodyEditAsync())
+                RefreshNotes();
+            return;
+        }
+
+        if (await FinishBodyEditAsync())
+            await SearchLiveAsync();
+    }
+
+    private void TriggerFilterRefresh()
+    {
+        if (IsPreview)
+            _ = FilterPreviewAsync();
+        else if (IsReady && Account.ShowLibrary)
+            _ = SearchLiveAsync();
+    }
+
     private void ReapplyCurrentGroups()
     {
         if (IsPreview)
@@ -405,8 +585,10 @@ public sealed partial class NotesWorkspaceViewModel : ObservableObject
 
     partial void OnQueryChanged(string value)
     {
-        if (IsPreview)
-            _ = FilterPreviewAsync();
+        // Search only executes when the user presses Enter (CommitSearchAsync);
+        // clearing the box back to empty resets an active committed search.
+        if (string.IsNullOrWhiteSpace(value) && committedQuery.Length > 0)
+            _ = ClearCommittedSearchAsync();
     }
 
     private async Task FilterPreviewAsync()
@@ -429,8 +611,8 @@ public sealed partial class NotesWorkspaceViewModel : ObservableObject
     {
         UpdatePreviewFolderCounts();
         string? selectedId = preferredId ?? SelectedNote?.Id;
-        string query = Query.Trim();
-        NoteEntry[] filtered = notes.Where(note => MatchesFolder(note)
+        string query = committedQuery;
+        NoteEntry[] filtered = notes.Where(note => MatchesScopeAndFilters(note)
                 && (query.Length == 0 || note.Title.Contains(query, StringComparison.CurrentCultureIgnoreCase)
                     || (!note.IsLocked && note.Body.Contains(query, StringComparison.CurrentCultureIgnoreCase))))
             .ToArray();
@@ -485,12 +667,14 @@ public sealed partial class NotesWorkspaceViewModel : ObservableObject
         }
         else if (unpinned.Length > 0)
         {
-            desiredGroups.Add((
-                Text(SelectedFolder.Kind == FolderKind.Trash ? "RecentlyDeleted" : "NotesGroup"),
-                unpinned.ToList()));
+            string groupHeader = desiredGroups.Count > 0
+                ? Text(SelectedFolder.Kind == FolderKind.Trash ? "RecentlyDeleted" : "NotesGroup")
+                : string.Empty;
+            desiredGroups.Add((groupHeader, unpinned.ToList()));
         }
 
         SyncGroupsInPlace(desiredGroups);
+        OnPropertyChanged(nameof(ListHeaderCountLabel));
         NoteEntry? nextSelected = Groups.SelectMany(group => group).FirstOrDefault(note => note.Id == selectedId)
             ?? Groups.FirstOrDefault()?.FirstOrDefault();
         SelectedNote = nextSelected;
@@ -581,6 +765,39 @@ public sealed partial class NotesWorkspaceViewModel : ObservableObject
         if (localDate.Year == today.Year)
             return localDate.ToString("MMMM", CultureInfo.CurrentUICulture);
         return localDate.Year.ToString(CultureInfo.InvariantCulture);
+    }
+
+    private bool MatchesScopeAndFilters(NoteEntry note)
+    {
+        bool scopeMatch = committedScope switch
+        {
+            NoteSearchScope.AllFolders => !note.IsTrashed,
+            NoteSearchScope.IncludeTrash => true,
+            _ => MatchesFolder(note),
+        };
+        if (!scopeMatch)
+            return false;
+        if (FilterPinnedOnly && !note.IsPinned)
+            return false;
+        if (FilterLockedOnly && !note.IsLocked)
+            return false;
+        if (DateFilter != NoteDateFilter.Any)
+        {
+            if (note.Modified is not { } modified)
+                return false;
+            DateTime localDate = modified.ToLocalTime().Date;
+            DateTime today = DateTime.Now.Date;
+            bool dateMatch = DateFilter switch
+            {
+                NoteDateFilter.Today => localDate >= today,
+                NoteDateFilter.Last7Days => localDate >= today.AddDays(-7),
+                NoteDateFilter.Last30Days => localDate >= today.AddDays(-30),
+                _ => true,
+            };
+            if (!dateMatch)
+                return false;
+        }
+        return true;
     }
 
     private bool MatchesFolder(NoteEntry note) => SelectedFolder.Kind switch

@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Data;
+using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
@@ -17,8 +18,12 @@ namespace Floud.Notes;
 public sealed partial class NotesWorkspacePage : Page
 {
     private const double SideBySideWidth = 720;
+    private const double ShellTitleSyncButtonInset = 50;
+    private const double ShellTitleNoSyncInset = 10;
     private bool showCompactDetail;
     private bool syncingListSelection;
+    private bool syncingFilterControls;
+    private float? shellTitleOpacity;
 
     public NotesWorkspacePage(NotesWorkspaceViewModel viewModel, nint windowHandle)
     {
@@ -30,9 +35,11 @@ public sealed partial class NotesWorkspacePage : Page
         SortByTitleItem.Text = ViewModel.Text("SortByTitleText");
         GroupByDateItem.Text = ViewModel.Text("GroupByDateText");
         ManageRefusedButton.Content = ViewModel.Account.Text("CloudManageButton");
-        WorkspaceTitleBar.Title = ViewModel.Text("AppTitle");
-        if (ViewModel.IsPreview)
-            WorkspaceTitleBar.Subtitle = ViewModel.Text("PreviewLabel");
+        ShellTitleText.Text = ViewModel.Text("AppTitle");
+        TitleBarSyncButton.Description = ViewModel.Text("CloudSyncRunning");
+        UpdateTitleHostSyncInset();
+        SetShellTitleFaded(ViewModel.Account.IsSyncing);
+        ConfigureSearchChrome();
         ViewModel.IsDarkTheme = ActualTheme == ElementTheme.Dark;
         ActualThemeChanged += (_, _) =>
         {
@@ -47,13 +54,53 @@ public sealed partial class NotesWorkspacePage : Page
         };
         ViewModel.Groups.CollectionChanged += (_, _) => SyncNotesListSelection();
         ViewModel.PropertyChanged += ViewModel_PropertyChanged;
+        ViewModel.Account.PropertyChanged += Account_PropertyChanged;
         Loaded += Workspace_Loaded;
+    }
+
+    private void Account_PropertyChanged(object? sender, PropertyChangedEventArgs args)
+    {
+        if (args.PropertyName == nameof(CloudAccountViewModel.IsSyncing))
+            SetShellTitleFaded(ViewModel.Account.IsSyncing);
+        else if (args.PropertyName == nameof(CloudAccountViewModel.ShowLibrary))
+            UpdateTitleHostSyncInset();
+    }
+
+    private void UpdateTitleHostSyncInset()
+    {
+        var margin = new Thickness(ViewModel.Account.ShowLibrary ? ShellTitleSyncButtonInset : ShellTitleNoSyncInset, 0, 0, 0);
+        if (ShellTitleHost.Margin == margin)
+            return;
+        ShellTitleHost.Margin = margin;
+        WorkspaceTitleBar.RecomputeDragRegions();
+    }
+
+    // Fades title and subtitle via Composition Opacity while the overhanging sync pill expands,
+    // keeping layout columns fixed so the centered search box never shifts (Wino ShellWindow pattern).
+    private void SetShellTitleFaded(bool isFaded)
+    {
+        float targetOpacity = isFaded ? 0f : 1f;
+        if (shellTitleOpacity is not null && Math.Abs(shellTitleOpacity.Value - targetOpacity) < 0.001f)
+            return;
+
+        shellTitleOpacity = targetOpacity;
+        var visual = ElementCompositionPreview.GetElementVisual(ShellTitleHost);
+        var compositor = visual.Compositor;
+
+        var animation = compositor.CreateScalarKeyFrameAnimation();
+        animation.InsertKeyFrame(1f, targetOpacity);
+        animation.Duration = TimeSpan.FromMilliseconds(isFaded ? 140 : 220);
+        if (!isFaded)
+            animation.DelayTime = TimeSpan.FromMilliseconds(90);
+
+        visual.StartAnimation("Opacity", animation);
     }
 
     public NotesWorkspaceViewModel ViewModel { get; }
 
     public static Visibility Show(bool value) => value ? Visibility.Visible : Visibility.Collapsed;
     public static Visibility Hide(bool value) => Show(!value);
+    public static Visibility ShowText(string? value) => Show(!string.IsNullOrWhiteSpace(value));
     public static bool Invert(bool value) => !value;
 
     private async void ManageSyncQueue_Click(object sender, RoutedEventArgs args)
@@ -205,6 +252,8 @@ public sealed partial class NotesWorkspacePage : Page
         DetailColumn.Width = showDetail ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
         ListPane.BorderThickness = new Thickness(0, 0, sideBySide ? 1 : 0, 0);
         WorkspaceTitleBar.IsBackButtonVisible = !sideBySide && showDetail && !ViewModel.IsComposing;
+        ShellSubtitleText.Visibility = Show(ActualWidth <= 0 || ActualWidth >= 640);
+        ShellTitleHost.Visibility = Show(ActualWidth <= 0 || ActualWidth >= 480);
     }
 
     private async void TitleBar_BackRequested(TitleBar sender, object args)
@@ -275,10 +324,126 @@ public sealed partial class NotesWorkspacePage : Page
         }
     }
 
-    private async void SearchBox_QuerySubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args)
+    private async void TitleBarSync_Click(object sender, RoutedEventArgs args)
     {
-        if (await FlushEditorAsync() && await ViewModel.FinishBodyEditAsync())
-            await ViewModel.SearchLiveAsync();
+        if (await FlushEditorAsync())
+            await ViewModel.Account.SyncAsync(ViewModel.SelectedNote?.Id);
+    }
+
+    private void ConfigureSearchChrome()
+    {
+        syncingFilterControls = true;
+        try
+        {
+            SearchBox.PlaceholderText = ViewModel.Text("SearchPlaceholder");
+            SearchBox.ScopeTooltip = ViewModel.Text("SearchScopeTooltip");
+            SearchBox.FilterTooltip = ViewModel.Text("SearchFilterTooltip");
+            SearchBox.ClearTooltip = ViewModel.Text("SearchClearTooltip");
+
+            ScopeCurrentFolderItem.Text = ViewModel.Text("SearchScopeCurrentFolder");
+            ScopeAllFoldersItem.Text = ViewModel.Text("SearchScopeAllFolders");
+            ScopeIncludeTrashItem.Text = ViewModel.Text("SearchScopeIncludeTrash");
+
+            FilterFlyoutTitle.Text = ViewModel.Text("FilterFlyoutTitle");
+            FilterScopeLabel.Text = ViewModel.Text("FilterScopeLabel");
+            FilterSortLabel.Text = ViewModel.Text("FilterSortLabel");
+            FilterDateLabel.Text = ViewModel.Text("FilterDateLabel");
+            FilterOnlyShowLabel.Text = ViewModel.Text("FilterOnlyShowLabel");
+            FilterPinnedCheckBox.Content = ViewModel.Text("FilterPinnedOnly");
+            FilterLockedCheckBox.Content = ViewModel.Text("FilterLockedOnly");
+            FilterGroupByDateToggle.Header = ViewModel.Text("GroupByDateText");
+            ResetFiltersButton.Content = ViewModel.Text("FilterReset");
+            CloseFiltersButton.Content = ViewModel.Text("FilterDone");
+
+            FilterScopeCombo.ItemsSource = new[]
+            {
+                ViewModel.Text("SearchScopeCurrentFolder"),
+                ViewModel.Text("SearchScopeAllFolders"),
+                ViewModel.Text("SearchScopeIncludeTrash"),
+            };
+            FilterScopeCombo.SelectedIndex = ViewModel.SearchScopeIndex;
+
+            FilterSortCombo.ItemsSource = new[]
+            {
+                ViewModel.Text("SortByModifiedText"),
+                ViewModel.Text("SortByTitleText"),
+            };
+            FilterSortCombo.SelectedIndex = ViewModel.SortOrderIndex;
+
+            FilterDateCombo.ItemsSource = new[]
+            {
+                ViewModel.Text("FilterDateAny"),
+                ViewModel.Text("FilterDateToday"),
+                ViewModel.Text("FilterDateLast7Days"),
+                ViewModel.Text("FilterDateLast30Days"),
+            };
+            FilterDateCombo.SelectedIndex = ViewModel.DateFilterIndex;
+        }
+        finally
+        {
+            syncingFilterControls = false;
+        }
+    }
+
+    private void ScopeCurrentFolder_Click(object sender, RoutedEventArgs args) =>
+        ViewModel.SetSearchScope(NoteSearchScope.CurrentFolder);
+
+    private void ScopeAllFolders_Click(object sender, RoutedEventArgs args) =>
+        ViewModel.SetSearchScope(NoteSearchScope.AllFolders);
+
+    private void ScopeIncludeTrash_Click(object sender, RoutedEventArgs args) =>
+        ViewModel.SetSearchScope(NoteSearchScope.IncludeTrash);
+
+    private void FilterScopeCombo_SelectionChanged(object sender, SelectionChangedEventArgs args)
+    {
+        if (!syncingFilterControls && FilterScopeCombo.SelectedIndex is >= 0 and <= 2)
+            ViewModel.SetSearchScope((NoteSearchScope)FilterScopeCombo.SelectedIndex);
+    }
+
+    private void FilterSortCombo_SelectionChanged(object sender, SelectionChangedEventArgs args)
+    {
+        if (!syncingFilterControls && FilterSortCombo.SelectedIndex is >= 0 and <= 1)
+            ViewModel.SetSortOrder((NoteSortOrder)FilterSortCombo.SelectedIndex);
+    }
+
+    private void FilterDateCombo_SelectionChanged(object sender, SelectionChangedEventArgs args)
+    {
+        if (!syncingFilterControls && FilterDateCombo.SelectedIndex is >= 0 and <= 3)
+            ViewModel.SetDateFilter((NoteDateFilter)FilterDateCombo.SelectedIndex);
+    }
+
+    private void FilterPinnedCheckBox_Click(object sender, RoutedEventArgs args) =>
+        ViewModel.SetFilterPinnedOnly(FilterPinnedCheckBox.IsChecked == true);
+
+    private void FilterLockedCheckBox_Click(object sender, RoutedEventArgs args) =>
+        ViewModel.SetFilterLockedOnly(FilterLockedCheckBox.IsChecked == true);
+
+    private void FilterGroupByDateToggle_Toggled(object sender, RoutedEventArgs args)
+    {
+        if (!syncingFilterControls)
+            ViewModel.SetGroupByDate(FilterGroupByDateToggle.IsOn);
+    }
+
+    private void ResetFiltersButton_Click(object sender, RoutedEventArgs args) =>
+        ViewModel.ResetFilters();
+
+    private async void CloseFiltersButton_Click(object sender, RoutedEventArgs args)
+    {
+        SearchFilterFlyout.Hide();
+        if (await FlushEditorAsync())
+            await ViewModel.CommitSearchAsync();
+    }
+
+    private async void SearchBox_QuerySubmitted(object? sender, string query)
+    {
+        if (await FlushEditorAsync())
+            await ViewModel.CommitSearchAsync();
+    }
+
+    private async void SearchBox_QueryCleared(object? sender, EventArgs args)
+    {
+        if (await FlushEditorAsync())
+            await ViewModel.ClearCommittedSearchAsync();
     }
 
     private void SortByModified_Click(object sender, RoutedEventArgs args) =>
@@ -305,7 +470,7 @@ public sealed partial class NotesWorkspacePage : Page
         args.Handled = true;
         showCompactDetail = false;
         UpdateLayoutForWidth();
-        SearchBox.Focus(FocusState.Programmatic);
+        SearchBox.FocusInput();
     }
 
     private async void NotesList_SelectionChanged(object sender, SelectionChangedEventArgs args)
