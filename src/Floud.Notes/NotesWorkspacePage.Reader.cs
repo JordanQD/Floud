@@ -9,6 +9,7 @@ using Microsoft.UI.Xaml.Documents;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.Media.Core;
+using Windows.Media.Playback;
 using Windows.Storage;
 using Windows.Storage.Pickers;
 using Windows.System;
@@ -272,16 +273,23 @@ public sealed partial class NotesWorkspacePage
     private FrameworkElement BuildAttachment(ReaderAttachment attachment)
     {
         var info = attachment.Info!;
+        if (info.Kind == "link" && Uri.TryCreate(info.Url, UriKind.Absolute, out Uri? linkUri)
+            && linkUri.Scheme is "http" or "https")
+        {
+            return BuildLinkCard(attachment, linkUri);
+        }
+
         var panel = new StackPanel { Spacing = 6, Margin = new Thickness(0, 3, 0, 5) };
         var status = new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
         AutomationProperties.SetLiveSetting(status, AutomationLiveSetting.Polite);
 
         bool supportsPreview = attachment.Preview is { Length: > 0 }
             || info.Kind is "drawing" or "image"
-            || (info.HasPreview && info.Kind is not "table" and not "inline");
+            || (info.HasPreview && info.Kind is not "table" and not "inline" and not "audio");
         if (supportsPreview)
         {
             byte[]? loadedPreview = attachment.Preview;
+            bool fallbackAdded = false;
             var image = new Image
             {
                 Stretch = Stretch.Uniform,
@@ -297,6 +305,7 @@ public sealed partial class NotesWorkspacePage
                 BorderThickness = new Thickness(0),
                 HorizontalAlignment = HorizontalAlignment.Left,
                 Content = image,
+                ContextFlyout = BuildAttachmentContextFlyout(attachment, status),
                 Visibility = loadedPreview is { Length: > 0 } ? Visibility.Visible : Visibility.Collapsed,
             };
             AutomationProperties.SetName(previewButton, string.Format(ViewModel.Text("ReaderViewPreviewName"), attachment.Label));
@@ -306,22 +315,35 @@ public sealed partial class NotesWorkspacePage
                 if (loadedPreview is { Length: > 0 })
                     await ShowPreviewLightboxAsync(attachment, loadedPreview);
             };
+            void ShowFallbackCard()
+            {
+                previewButton.Visibility = Visibility.Collapsed;
+                if (!fallbackAdded)
+                {
+                    fallbackAdded = true;
+                    panel.Children.Insert(0, BuildFileCard(attachment, panel, status));
+                }
+            }
             panel.Loaded += async (_, _) =>
             {
                 try
                 {
                     loadedPreview ??= await ViewModel.LoadAttachmentPreviewAsync(attachment);
-                    if (!panel.IsLoaded || loadedPreview is not { Length: > 0 })
+                    if (!panel.IsLoaded)
+                        return;
+                    if (loadedPreview is not { Length: > 0 })
                     {
-                        previewButton.Visibility = Visibility.Collapsed;
+                        ShowFallbackCard();
                         return;
                     }
                     using var stream = new MemoryStream(loadedPreview).AsRandomAccessStream();
                     var source = new BitmapImage { DecodePixelWidth = 1200 };
                     await source.SetSourceAsync(stream);
-                    if (!panel.IsLoaded || source.PixelWidth == 0)
+                    if (!panel.IsLoaded)
+                        return;
+                    if (source.PixelWidth == 0)
                     {
-                        previewButton.Visibility = Visibility.Collapsed;
+                        ShowFallbackCard();
                         return;
                     }
                     image.Source = source;
@@ -331,42 +353,107 @@ public sealed partial class NotesWorkspacePage
                 }
                 catch (Exception error) when (error is IOException or ArgumentException or System.Runtime.InteropServices.COMException)
                 {
-                    previewButton.Visibility = Visibility.Collapsed;
+                    if (panel.IsLoaded)
+                        ShowFallbackCard();
                 }
             };
             panel.Children.Add(previewButton);
+            panel.Children.Add(status);
+            return panel;
         }
 
-        var actionsRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-        var action = new Button
+        panel.Children.Add(BuildFileCard(attachment, panel, status));
+        panel.Children.Add(status);
+        return panel;
+    }
+
+    private FrameworkElement BuildFileCard(ReaderAttachment attachment, StackPanel hostPanel, TextBlock status)
+    {
+        var info = attachment.Info!;
+        string extension = ResolveAttachmentExtension(attachment);
+        bool isAudio = info.Kind == "audio";
+
+        var cardGrid = new Grid { ColumnSpacing = 12 };
+        cardGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        cardGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        cardGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        var iconBadge = new Border
+        {
+            Width = 44,
+            Height = 44,
+            CornerRadius = new CornerRadius(6),
+            VerticalAlignment = VerticalAlignment.Center,
+            Style = (Style)Resources["ReaderCardBadgeStyle"],
+            Child = new FontIcon
+            {
+                Glyph = ResolveFileIconGlyph(info, extension),
+                FontSize = 20,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            },
+        };
+        Grid.SetColumn(iconBadge, 0);
+        cardGrid.Children.Add(iconBadge);
+
+        var textStack = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
+        textStack.Children.Add(new TextBlock
+        {
+            Text = attachment.Label,
+            Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"],
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            MaxLines = 2,
+            TextWrapping = TextWrapping.Wrap,
+        });
+        string subtitle = BuildFileCardSubtitle(info, extension);
+        if (subtitle.Length > 0)
+        {
+            textStack.Children.Add(new TextBlock
+            {
+                Text = subtitle,
+                Style = (Style)Resources["ReaderCardSubtitleStyle"],
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                TextWrapping = TextWrapping.NoWrap,
+            });
+        }
+        Grid.SetColumn(textStack, 1);
+        cardGrid.Children.Add(textStack);
+
+        var trailingIcon = new FontIcon
+        {
+            Glyph = isAudio ? "\uE768" : "\uE8A7",
+            FontSize = 14,
+            VerticalAlignment = VerticalAlignment.Center,
+            Style = (Style)Resources["ReaderCardTrailingIconStyle"],
+        };
+        Grid.SetColumn(trailingIcon, 2);
+        cardGrid.Children.Add(trailingIcon);
+
+        var cardButton = new Button
         {
             HorizontalAlignment = HorizontalAlignment.Left,
-            Content = new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                Spacing = 8,
-                Children =
-                {
-                    new SymbolIcon(info.Kind == "audio" ? Symbol.Play : Symbol.Attach),
-                    new TextBlock { Text = attachment.Label, TextWrapping = TextWrapping.Wrap }
-                }
-            }
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            MaxWidth = 480,
+            MinWidth = 240,
+            Padding = new Thickness(12, 10, 12, 10),
+            CornerRadius = new CornerRadius(8),
+            Content = cardGrid,
+            ContextFlyout = BuildAttachmentContextFlyout(attachment, status),
         };
-        AutomationProperties.SetAutomationId(action, info.Kind == "audio" ? "ReaderPlayRecording" : "ReaderSaveAttachment");
-        AutomationProperties.SetName(action, string.Format(ViewModel.Text(
-            info.Kind == "audio" ? "ReaderPlayRecordingName" : "ReaderSaveAttachmentName"), attachment.Label));
-        actionsRow.Children.Add(action);
+        AutomationProperties.SetAutomationId(cardButton, isAudio ? "ReaderPlayRecording" : "ReaderOpenAttachment");
+        AutomationProperties.SetName(cardButton, string.Format(ViewModel.Text(
+            isAudio ? "ReaderPlayRecordingName" : "ReaderOpenAttachmentName"), attachment.Label));
 
-        action.Click += async (_, _) =>
+        cardButton.Click += async (_, _) =>
         {
-            action.IsEnabled = false;
+            cardButton.IsEnabled = false;
             status.Visibility = Visibility.Collapsed;
             try
             {
-                if (info.Kind == "audio")
-                    await LoadRecordingAsync(attachment, panel, actionsRow);
+                if (isAudio)
+                    await LoadRecordingAsync(attachment, hostPanel, cardButton, status);
                 else
-                    await SaveAttachmentAsync(attachment);
+                    await OpenAttachmentInDefaultAppAsync(attachment);
             }
             catch (Exception error) when (error is IOException or InvalidOperationException or UnauthorizedAccessException
                 or ArgumentException or System.Runtime.InteropServices.COMException)
@@ -376,92 +463,360 @@ public sealed partial class NotesWorkspacePage
             }
             finally
             {
-                action.IsEnabled = true;
+                cardButton.IsEnabled = true;
             }
         };
 
-        if (info.Kind != "audio")
+        return cardButton;
+    }
+
+    private MenuFlyout BuildAttachmentContextFlyout(ReaderAttachment attachment, TextBlock? status)
+    {
+        var info = attachment.Info!;
+        var menu = new MenuFlyout();
+
+        var downloadItem = new MenuFlyoutItem
         {
-            var openButton = new Button { Content = ViewModel.Text("ReaderOpenAttachment") };
-            AutomationProperties.SetAutomationId(openButton, "ReaderOpenAttachment");
-            AutomationProperties.SetName(openButton, string.Format(ViewModel.Text("ReaderOpenAttachmentName"), attachment.Label));
-            openButton.Click += async (_, _) =>
-            {
-                openButton.IsEnabled = false;
+            Text = ViewModel.Text("ReaderDownloadAttachment"),
+            Icon = new FontIcon { Glyph = "\uE896" },
+        };
+        downloadItem.Click += async (_, _) =>
+        {
+            if (status is not null)
                 status.Visibility = Visibility.Collapsed;
-                try
-                {
-                    await OpenAttachmentInDefaultAppAsync(attachment);
-                }
-                catch (Exception error) when (error is IOException or InvalidOperationException or UnauthorizedAccessException
-                    or ArgumentException or System.Runtime.InteropServices.COMException)
-                {
-                    status.Text = ViewModel.Text("ReaderAttachmentUnavailable");
-                    status.Visibility = Visibility.Visible;
-                }
-                finally
-                {
-                    openButton.IsEnabled = true;
-                }
-            };
-            actionsRow.Children.Add(openButton);
-        }
+            try
+            {
+                await SaveAttachmentAsync(attachment);
+            }
+            catch (Exception error) when (error is IOException or InvalidOperationException or UnauthorizedAccessException
+                or ArgumentException or System.Runtime.InteropServices.COMException)
+            {
+                ReportAttachmentError(status);
+            }
+        };
+        menu.Items.Add(downloadItem);
+
+        var openItem = new MenuFlyoutItem
+        {
+            Text = ViewModel.Text("ReaderOpenAttachment"),
+            Icon = new FontIcon { Glyph = "\uE8A7" },
+        };
+        openItem.Click += async (_, _) =>
+        {
+            if (status is not null)
+                status.Visibility = Visibility.Collapsed;
+            try
+            {
+                await OpenAttachmentInDefaultAppAsync(attachment);
+            }
+            catch (Exception error) when (error is IOException or InvalidOperationException or UnauthorizedAccessException
+                or ArgumentException or System.Runtime.InteropServices.COMException)
+            {
+                ReportAttachmentError(status);
+            }
+        };
+        menu.Items.Add(openItem);
 
         if (ViewModel.CanRemoveAttachment)
         {
-            var removeButton = new Button { Content = ViewModel.Text("RemoveAttachmentText") };
-            AutomationProperties.SetAutomationId(removeButton, "ReaderRemoveAttachment");
-            AutomationProperties.SetName(removeButton, string.Format(ViewModel.Text("RemoveAttachmentName"), attachment.Label));
-            removeButton.Click += async (_, _) =>
+            menu.Items.Add(new MenuFlyoutSeparator());
+            var removeItem = new MenuFlyoutItem
+            {
+                Text = ViewModel.Text("RemoveAttachmentText"),
+                Icon = new FontIcon { Glyph = "\uE74D" },
+            };
+            removeItem.Click += async (_, _) =>
             {
                 var confirm = CreateDialog("RemoveAttachmentText", "DeleteText",
                     string.Format(ViewModel.Text("RemoveAttachmentMessage"), attachment.Label));
                 if (await confirm.ShowAsync() == ContentDialogResult.Primary)
                     await ViewModel.RemoveAttachmentAsync(info.Id);
             };
-            actionsRow.Children.Add(removeButton);
+            menu.Items.Add(removeItem);
         }
 
-        panel.Children.Add(actionsRow);
-        panel.Children.Add(status);
-        return panel;
+        return menu;
+    }
+
+    private void ReportAttachmentError(TextBlock? status)
+    {
+        if (status is not null)
+        {
+            status.Text = ViewModel.Text("ReaderAttachmentUnavailable");
+            status.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            ShowActionStatus(ViewModel.Text("ReaderAttachmentUnavailable"), InfoBarSeverity.Error);
+        }
+    }
+
+    private static string ResolveFileIconGlyph(NoteAttachment info, string extension)
+    {
+        if (info.Kind == "audio")
+            return "\uE8D6";
+        if (info.Kind == "video")
+            return "\uE714";
+        if (info.Kind is "image" or "drawing")
+            return "\uEB9F";
+
+        string ext = extension.ToLowerInvariant();
+        if (ext == ".pdf" || string.Equals(info.Uti, "com.adobe.pdf", StringComparison.OrdinalIgnoreCase))
+            return "\uEA90";
+        return ext switch
+        {
+            ".mp3" or ".m4a" or ".wav" or ".aac" or ".flac" or ".ogg" => "\uE8D6",
+            ".mp4" or ".mov" or ".mkv" or ".avi" or ".webm" => "\uE714",
+            ".zip" or ".7z" or ".rar" or ".tar" or ".gz" => "\uF012",
+            ".xls" or ".xlsx" or ".csv" or ".tsv" or ".numbers" => "\uE9F9",
+            ".ppt" or ".pptx" or ".key" => "\uE786",
+            ".doc" or ".docx" or ".rtf" or ".pages" or ".txt" or ".md" => "\uE8A5",
+            ".json" or ".xml" or ".html" or ".htm" or ".css" or ".js" or ".ts" or ".cs" or ".py" or ".rs" or ".cpp" or ".h" or ".yaml" or ".yml" => "\uE943",
+            ".png" or ".jpg" or ".jpeg" or ".gif" or ".bmp" or ".webp" or ".heic" or ".svg" => "\uEB9F",
+            _ => "\uE7C3",
+        };
+    }
+
+    private string BuildFileCardSubtitle(NoteAttachment info, string extension)
+    {
+        var parts = new List<string>(2);
+        string extLabel = extension.TrimStart('.').ToUpperInvariant();
+        if (extLabel.Length > 0 && extLabel != "BIN")
+        {
+            parts.Add(extLabel);
+        }
+        else
+        {
+            string kindLabel = info.Kind switch
+            {
+                "audio" => ViewModel.Text("ReaderRecording"),
+                "video" => ViewModel.Text("ReaderVideo"),
+                "image" => ViewModel.Text("ReaderPhoto"),
+                "drawing" => ViewModel.Text("ReaderDrawing"),
+                _ => ViewModel.Text("ReaderFile"),
+            };
+            if (kindLabel.Length > 0)
+                parts.Add(kindLabel);
+        }
+
+        if (info.Size is > 0 and long bytes)
+            parts.Add(FormatByteSize(bytes));
+
+        return string.Join(" · ", parts);
+    }
+
+    private static string FormatByteSize(long bytes)
+    {
+        if (bytes < 1024)
+            return $"{bytes} B";
+        double kb = bytes / 1024d;
+        if (kb < 1024)
+            return $"{kb:0.#} KB";
+        double mb = kb / 1024d;
+        if (mb < 1024)
+            return $"{mb:0.#} MB";
+        return $"{mb / 1024d:0.##} GB";
+    }
+
+    private FrameworkElement BuildLinkCard(ReaderAttachment attachment, Uri linkUri)
+    {
+        var info = attachment.Info!;
+        var cardGrid = new Grid { ColumnSpacing = 12 };
+        cardGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        cardGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        cardGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        var thumbImage = new Image { Stretch = Stretch.UniformToFill };
+        var thumbBorder = new Border
+        {
+            Width = 52,
+            Height = 52,
+            CornerRadius = new CornerRadius(6),
+            VerticalAlignment = VerticalAlignment.Center,
+            Visibility = Visibility.Collapsed,
+            Child = thumbImage,
+        };
+        Grid.SetColumn(thumbBorder, 0);
+        cardGrid.Children.Add(thumbBorder);
+
+        var textStack = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
+        textStack.Children.Add(new TextBlock
+        {
+            Text = attachment.Label,
+            Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"],
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            MaxLines = 2,
+            TextWrapping = TextWrapping.Wrap,
+        });
+        textStack.Children.Add(new TextBlock
+        {
+            Text = string.IsNullOrWhiteSpace(linkUri.Host) ? linkUri.AbsoluteUri : linkUri.Host,
+            Style = (Style)Resources["ReaderCardSubtitleStyle"],
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            TextWrapping = TextWrapping.NoWrap,
+        });
+        Grid.SetColumn(textStack, 1);
+        cardGrid.Children.Add(textStack);
+
+        var openIcon = new FontIcon
+        {
+            Glyph = "\uE8A7",
+            FontSize = 14,
+            VerticalAlignment = VerticalAlignment.Center,
+            Style = (Style)Resources["ReaderCardTrailingIconStyle"],
+        };
+        Grid.SetColumn(openIcon, 2);
+        cardGrid.Children.Add(openIcon);
+
+        var cardButton = new Button
+        {
+            HorizontalAlignment = HorizontalAlignment.Left,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            MaxWidth = 480,
+            MinWidth = 220,
+            Padding = new Thickness(12, 10, 12, 10),
+            CornerRadius = new CornerRadius(8),
+            Content = cardGrid,
+        };
+        AutomationProperties.SetAutomationId(cardButton, "ReaderLinkCard");
+        AutomationProperties.SetName(cardButton, attachment.Label);
+        ToolTipService.SetToolTip(cardButton, linkUri.AbsoluteUri);
+        cardButton.Click += async (_, _) =>
+        {
+            try
+            {
+                await Launcher.LaunchUriAsync(linkUri);
+            }
+            catch (Exception error) when (error is InvalidOperationException or System.Runtime.InteropServices.COMException)
+            {
+            }
+        };
+
+        if (info.HasPreview)
+        {
+            cardButton.Loaded += async (_, _) =>
+            {
+                try
+                {
+                    byte[]? preview = await ViewModel.LoadAttachmentPreviewAsync(attachment);
+                    if (!cardButton.IsLoaded || preview is not { Length: > 0 })
+                        return;
+                    using var stream = new MemoryStream(preview).AsRandomAccessStream();
+                    var bitmap = new BitmapImage { DecodePixelWidth = 104 };
+                    await bitmap.SetSourceAsync(stream);
+                    if (cardButton.IsLoaded && bitmap.PixelWidth > 0)
+                    {
+                        thumbImage.Source = bitmap;
+                        thumbBorder.Visibility = Visibility.Visible;
+                    }
+                }
+                catch (Exception error) when (error is IOException or ArgumentException or System.Runtime.InteropServices.COMException)
+                {
+                }
+            };
+        }
+
+        var linkMenu = new MenuFlyout();
+        var openLinkItem = new MenuFlyoutItem
+        {
+            Text = ViewModel.Text("ReaderOpenAttachment"),
+            Icon = new FontIcon { Glyph = "\uE8A7" },
+        };
+        openLinkItem.Click += async (_, _) =>
+        {
+            try
+            {
+                await Launcher.LaunchUriAsync(linkUri);
+            }
+            catch (Exception error) when (error is InvalidOperationException or System.Runtime.InteropServices.COMException)
+            {
+            }
+        };
+        linkMenu.Items.Add(openLinkItem);
+
+        if (ViewModel.CanRemoveAttachment)
+        {
+            linkMenu.Items.Add(new MenuFlyoutSeparator());
+            var removeLinkItem = new MenuFlyoutItem
+            {
+                Text = ViewModel.Text("RemoveAttachmentText"),
+                Icon = new FontIcon { Glyph = "\uE74D" },
+            };
+            removeLinkItem.Click += async (_, _) =>
+            {
+                var confirm = CreateDialog("RemoveAttachmentText", "DeleteText",
+                    string.Format(ViewModel.Text("RemoveAttachmentMessage"), attachment.Label));
+                if (await confirm.ShowAsync() == ContentDialogResult.Primary)
+                    await ViewModel.RemoveAttachmentAsync(info.Id);
+            };
+            linkMenu.Items.Add(removeLinkItem);
+        }
+        cardButton.ContextFlyout = linkMenu;
+        cardButton.Margin = new Thickness(0, 3, 0, 5);
+        return cardButton;
     }
 
     private async Task ShowPreviewLightboxAsync(ReaderAttachment attachment, byte[] previewBytes)
     {
-        var image = new Image
-        {
-            Stretch = Stretch.Uniform,
-            MaxWidth = 860,
-            MaxHeight = 600,
-        };
+        var bitmap = new BitmapImage();
         try
         {
             using var stream = new MemoryStream(previewBytes).AsRandomAccessStream();
-            var bitmap = new BitmapImage();
             await bitmap.SetSourceAsync(stream);
-            image.Source = bitmap;
         }
         catch (Exception error) when (error is IOException or ArgumentException or System.Runtime.InteropServices.COMException)
         {
             return;
         }
 
+        if (bitmap.PixelWidth <= 0 || bitmap.PixelHeight <= 0)
+            return;
+
+        double scale = XamlRoot is { RasterizationScale: > 0 } ? XamlRoot.RasterizationScale : 1.0;
+        double naturalWidth = Math.Max(1, bitmap.PixelWidth / scale);
+        double naturalHeight = Math.Max(1, bitmap.PixelHeight / scale);
+
+        double viewportWidth = XamlRoot?.Size.Width is > 0 ? XamlRoot.Size.Width : 1200;
+        double viewportHeight = XamlRoot?.Size.Height is > 0 ? XamlRoot.Size.Height : 800;
+        double maxDialogWidth = Math.Max(420, viewportWidth * 0.90);
+        double maxDialogHeight = Math.Max(340, viewportHeight * 0.90);
+        double maxImageWidth = Math.Max(320, maxDialogWidth - 56);
+        double maxImageHeight = Math.Max(220, maxDialogHeight - 160);
+
+        double fit = Math.Min(1.0, Math.Min(maxImageWidth / naturalWidth, maxImageHeight / naturalHeight));
+        var image = new Image
+        {
+            Source = bitmap,
+            Stretch = Stretch.Uniform,
+            Width = Math.Round(naturalWidth * fit),
+            Height = Math.Round(naturalHeight * fit),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+
+        var container = new Grid
+        {
+            MinWidth = 320,
+            MinHeight = 180,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            Children = { image },
+        };
+
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
+            RequestedTheme = ActualTheme,
             Title = attachment.Label,
-            Content = new ScrollViewer
-            {
-                HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
-                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                Content = image,
-            },
+            Content = container,
             PrimaryButtonText = ViewModel.Text("ReaderOpenAttachment"),
             SecondaryButtonText = ViewModel.Text("ReaderSaveCopy"),
             CloseButtonText = ViewModel.Text("CloudClose"),
             DefaultButton = ContentDialogButton.Close,
         };
+        dialog.Resources["ContentDialogMinWidth"] = 368.0;
+        dialog.Resources["ContentDialogMaxWidth"] = maxDialogWidth;
+        dialog.Resources["ContentDialogMaxHeight"] = maxDialogHeight;
 
         var result = await dialog.ShowAsync();
         if (result == ContentDialogResult.Primary)
@@ -490,7 +845,7 @@ public sealed partial class NotesWorkspacePage
         }
     }
 
-    private async Task LoadRecordingAsync(ReaderAttachment attachment, StackPanel panel, UIElement actionsRow)
+    private async Task LoadRecordingAsync(ReaderAttachment attachment, StackPanel panel, UIElement cardElement, TextBlock status)
     {
         var bytes = await ViewModel.ReadAttachmentFileAsync(attachment);
         if (bytes is not { Length: > 0 })
@@ -505,18 +860,184 @@ public sealed partial class NotesWorkspacePage
             "com.microsoft.waveform-audio" => "audio/wav",
             _ => "audio/mp4"
         };
-        var media = MediaSource.CreateFromStream(stream, mime);
-        var player = new MediaPlayerElement { Source = media, AreTransportControlsEnabled = true,
-            AutoPlay = true, Height = 80, MaxWidth = 460, HorizontalAlignment = HorizontalAlignment.Stretch };
-        AutomationProperties.SetAutomationId(player, "ReaderRecordingPlayer");
-        player.Unloaded += (_, _) =>
+        var mediaSource = MediaSource.CreateFromStream(stream, mime);
+        var mediaPlayer = new MediaPlayer { Source = mediaSource, AutoPlay = true };
+
+        var playIcon = new FontIcon { Glyph = "\uE769", FontSize = 14 };
+        var playButton = new Button
         {
-            player.Source = null;
-            media.Dispose();
+            Width = 32,
+            Height = 32,
+            Padding = new Thickness(0),
+            VerticalAlignment = VerticalAlignment.Center,
+            Content = playIcon,
+        };
+
+        var slider = new Slider
+        {
+            Minimum = 0,
+            Maximum = 1,
+            Value = 0,
+            StepFrequency = 0.1,
+            IsThumbToolTipEnabled = false,
+            VerticalAlignment = VerticalAlignment.Center,
+            MinWidth = 140,
+        };
+
+        var timeText = new TextBlock
+        {
+            Text = "0:00 / 0:00",
+            Style = (Style)Resources["ReaderCardSubtitleStyle"],
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(4, 0, 2, 0),
+        };
+
+        var muteIcon = new FontIcon { Glyph = "\uE767", FontSize = 14 };
+        var muteButton = new Button
+        {
+            Width = 32,
+            Height = 32,
+            Padding = new Thickness(0),
+            VerticalAlignment = VerticalAlignment.Center,
+            Content = muteIcon,
+        };
+
+        var barGrid = new Grid { ColumnSpacing = 8 };
+        barGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        barGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        barGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        barGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        Grid.SetColumn(playButton, 0);
+        Grid.SetColumn(slider, 1);
+        Grid.SetColumn(timeText, 2);
+        Grid.SetColumn(muteButton, 3);
+        barGrid.Children.Add(playButton);
+        barGrid.Children.Add(slider);
+        barGrid.Children.Add(timeText);
+        barGrid.Children.Add(muteButton);
+
+        var titleText = new TextBlock
+        {
+            Text = attachment.Label,
+            Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"],
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            MaxLines = 1,
+        };
+
+        var container = new Border
+        {
+            Style = (Style)Resources["ReaderAudioPlayerCardStyle"],
+            MinWidth = 300,
+            MaxWidth = 480,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            ContextFlyout = BuildAttachmentContextFlyout(attachment, status),
+            Child = new StackPanel
+            {
+                Spacing = 4,
+                Children = { titleText, barGrid },
+            },
+        };
+        AutomationProperties.SetAutomationId(container, "ReaderRecordingPlayer");
+
+        bool updatingSlider = false;
+        bool disposed = false;
+
+        static string FormatTime(TimeSpan span)
+        {
+            if (span < TimeSpan.Zero)
+                span = TimeSpan.Zero;
+            return span.TotalHours >= 1
+                ? $"{(int)span.TotalHours}:{span.Minutes:D2}:{span.Seconds:D2}"
+                : $"{(int)span.TotalMinutes}:{span.Seconds:D2}";
+        }
+
+        void SyncUi()
+        {
+            if (disposed)
+                return;
+            var session = mediaPlayer.PlaybackSession;
+            bool isPlaying = session.PlaybackState == MediaPlaybackState.Playing;
+            playIcon.Glyph = isPlaying ? "\uE769" : "\uE768";
+            TimeSpan duration = session.NaturalDuration;
+            TimeSpan position = session.Position;
+            if (duration.TotalSeconds > 0)
+            {
+                updatingSlider = true;
+                try
+                {
+                    slider.Maximum = duration.TotalSeconds;
+                    slider.Value = Math.Clamp(position.TotalSeconds, 0, duration.TotalSeconds);
+                }
+                finally
+                {
+                    updatingSlider = false;
+                }
+                timeText.Text = $"{FormatTime(position)} / {FormatTime(duration)}";
+            }
+        }
+
+        var timer = DispatcherQueue.CreateTimer();
+        timer.Interval = TimeSpan.FromMilliseconds(200);
+        timer.Tick += (_, _) => SyncUi();
+        timer.Start();
+
+        playButton.Click += (_, _) =>
+        {
+            if (disposed)
+                return;
+            var session = mediaPlayer.PlaybackSession;
+            if (session.PlaybackState == MediaPlaybackState.Playing)
+            {
+                mediaPlayer.Pause();
+            }
+            else
+            {
+                if (session.NaturalDuration > TimeSpan.Zero && session.Position >= session.NaturalDuration - TimeSpan.FromMilliseconds(150))
+                    session.Position = TimeSpan.Zero;
+                mediaPlayer.Play();
+            }
+            SyncUi();
+        };
+
+        muteButton.Click += (_, _) =>
+        {
+            if (disposed)
+                return;
+            mediaPlayer.IsMuted = !mediaPlayer.IsMuted;
+            muteIcon.Glyph = mediaPlayer.IsMuted ? "\uE74F" : "\uE767";
+        };
+
+        slider.ValueChanged += (_, args) =>
+        {
+            if (updatingSlider || disposed)
+                return;
+            var session = mediaPlayer.PlaybackSession;
+            if (session.CanSeek && session.NaturalDuration.TotalSeconds > 0)
+            {
+                session.Position = TimeSpan.FromSeconds(args.NewValue);
+                timeText.Text = $"{FormatTime(session.Position)} / {FormatTime(session.NaturalDuration)}";
+            }
+        };
+
+        mediaPlayer.MediaOpened += (_, _) => DispatcherQueue.TryEnqueue(SyncUi);
+        mediaPlayer.MediaEnded += (_, _) => DispatcherQueue.TryEnqueue(SyncUi);
+        mediaPlayer.PlaybackSession.PlaybackStateChanged += (_, _) => DispatcherQueue.TryEnqueue(SyncUi);
+
+        container.Unloaded += (_, _) =>
+        {
+            if (disposed)
+                return;
+            disposed = true;
+            timer.Stop();
+            mediaPlayer.Pause();
+            mediaPlayer.Source = null;
+            mediaPlayer.Dispose();
+            mediaSource.Dispose();
             stream.Dispose();
         };
-        panel.Children.Add(player);
-        actionsRow.Visibility = Visibility.Collapsed;
+
+        panel.Children.Insert(0, container);
+        cardElement.Visibility = Visibility.Collapsed;
     }
 
     private async Task OpenAttachmentInDefaultAppAsync(ReaderAttachment attachment)

@@ -11,6 +11,8 @@ public sealed class NoteEntry : INotifyPropertyChanged
     private string title;
     private string body;
     private DateTimeOffset? modified;
+    private DateTimeOffset? created;
+    private string? sharedBy;
     private bool isPinned;
     private bool isLocked;
     private bool isTrashed;
@@ -27,13 +29,17 @@ public sealed class NoteEntry : INotifyPropertyChanged
         bool isPinned = false,
         bool isLocked = false,
         bool isTrashed = false,
-        bool isDraft = false)
+        bool isDraft = false,
+        DateTimeOffset? created = null,
+        string? sharedBy = null)
     {
         this.id = id;
         this.folderId = folderId;
         this.title = title;
         this.body = body;
         this.modified = modified;
+        this.created = created;
+        this.sharedBy = sharedBy;
         this.isPinned = isPinned;
         this.isLocked = isLocked;
         this.isTrashed = isTrashed;
@@ -47,6 +53,9 @@ public sealed class NoteEntry : INotifyPropertyChanged
     public string Title => title;
     public string Body => body;
     public DateTimeOffset? Modified => modified;
+    public DateTimeOffset? Created => created;
+    public string? SharedBy => sharedBy;
+    public bool IsShared => sharedBy is not null;
     public bool IsPinned => isPinned;
     public bool IsLocked => isLocked;
     public bool IsTrashed => isTrashed;
@@ -95,7 +104,9 @@ public sealed class NoteEntry : INotifyPropertyChanged
             isPinned ?? this.isPinned,
             isLocked ?? this.isLocked,
             isTrashed ?? this.isTrashed,
-            isDraft)
+            isDraft,
+            created,
+            sharedBy)
         {
             CloudSnippet = cloudSnippet ?? this.cloudSnippet,
             Thumbnail = thumbnail,
@@ -117,11 +128,14 @@ public sealed class NoteEntry : INotifyPropertyChanged
         string oldTimeAndWeekday = ModifiedTimeAndWeekday;
         bool titleChanged = title != source.title;
         bool lockedChanged = isLocked != source.isLocked;
+        bool sharedChanged = sharedBy != source.sharedBy;
 
         folderId = source.folderId;
         title = source.title;
         body = source.body;
         modified = source.modified;
+        created = source.created;
+        sharedBy = source.sharedBy;
         isPinned = source.isPinned;
         isLocked = source.isLocked;
         isTrashed = source.isTrashed;
@@ -132,6 +146,11 @@ public sealed class NoteEntry : INotifyPropertyChanged
             Notify(nameof(Title));
         if (lockedChanged)
             Notify(nameof(IsLocked));
+        if (sharedChanged)
+        {
+            Notify(nameof(SharedBy));
+            Notify(nameof(IsShared));
+        }
         if (Summary != oldSummary)
             Notify(nameof(Summary));
         if (ModifiedDate != oldModifiedDate)

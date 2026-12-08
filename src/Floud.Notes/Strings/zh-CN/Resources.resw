@@ -225,6 +225,7 @@
   <data name="ReaderViewPreviewName" xml:space="preserve"><value>查看大图预览 {0}</value></data>
   <data name="ReaderViewPreviewHint" xml:space="preserve"><value>点击查看大图</value></data>
   <data name="ReaderOpenAttachment" xml:space="preserve"><value>打开</value></data>
+  <data name="ReaderDownloadAttachment" xml:space="preserve"><value>下载</value></data>
   <data name="ReaderOpenAttachmentName" xml:space="preserve"><value>使用默认应用打开 {0}</value></data>
   <data name="ReaderSaveCopy" xml:space="preserve"><value>保存副本</value></data>
   <data name="RemoveAttachmentText" xml:space="preserve"><value>移除附件</value></data>
@@ -282,4 +283,8 @@
   <data name="FilterReset" xml:space="preserve"><value>重置筛选条件</value></data>
   <data name="FilterDone" xml:space="preserve"><value>完成</value></data>
   <data name="DefaultNotesFolder" xml:space="preserve"><value>备忘录</value></data>
+  <data name="SortByCreatedText" xml:space="preserve"><value>按创建时间</value></data>
+  <data name="ReaderLink" xml:space="preserve"><value>网页链接</value></data>
+  <data name="SharedNoteBanner" xml:space="preserve"><value>他人共享的备忘录（只读，请在 Apple 设备上编辑）。</value></data>
+  <data name="SharedNoteByBanner" xml:space="preserve"><value>由 {0} 共享（只读，请在 Apple 设备上编辑）。</value></data>
 </root>

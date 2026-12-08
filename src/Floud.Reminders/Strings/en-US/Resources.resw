@@ -295,4 +295,16 @@
   <data name="FilterRepeatingOnly" xml:space="preserve"><value>Repeating</value></data>
   <data name="FilterReset" xml:space="preserve"><value>Reset filters</value></data>
   <data name="FilterDone" xml:space="preserve"><value>Done</value></data>
+  <data name="SortBy" xml:space="preserve"><value>Sort By</value></data>
+  <data name="SortByManual" xml:space="preserve"><value>Manual</value></data>
+  <data name="SortByDueDateAsc" xml:space="preserve"><value>Due Date (Earliest First)</value></data>
+  <data name="SortByDueDateDesc" xml:space="preserve"><value>Due Date (Latest First)</value></data>
+  <data name="SortByCreationDateDesc" xml:space="preserve"><value>Creation Date (Newest First)</value></data>
+  <data name="SortByCreationDateAsc" xml:space="preserve"><value>Creation Date (Oldest First)</value></data>
+  <data name="SortByPriorityDesc" xml:space="preserve"><value>Priority (Highest First)</value></data>
+  <data name="SortByPriorityAsc" xml:space="preserve"><value>Priority (Lowest First)</value></data>
+  <data name="SortByTitleAsc" xml:space="preserve"><value>Title (A → Z)</value></data>
+  <data name="SortByTitleDesc" xml:space="preserve"><value>Title (Z → A)</value></data>
+  <data name="UndoAction" xml:space="preserve"><value>Undo</value></data>
+  <data name="DeletedReminderNotice" xml:space="preserve"><value>Deleted "{0}"</value></data>
 </root>

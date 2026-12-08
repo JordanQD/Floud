@@ -57,6 +57,8 @@ public sealed partial class RemindersWorkspaceViewModel(bool isPreview) : Observ
     private readonly List<PreviewList> lists = [];
     private readonly List<ReminderSectionInfo> sections = [];
     private readonly List<PreviewSmartList> smartLists = [];
+    private string? lastDeleteUndoToken;
+    private List<ReminderEntry>? lastPreviewDeleted;
     private readonly Dictionary<string, bool> builtInSmartPinned = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<ReminderEntry> reminders = [];
     private readonly Dictionary<string, List<string>> tagsByReminder = new(StringComparer.Ordinal);
@@ -175,6 +177,10 @@ public sealed partial class RemindersWorkspaceViewModel(bool isPreview) : Observ
     [NotifyPropertyChangedFor(nameof(HasTransientNotice), nameof(HasAnyBanner))]
     public partial string TransientNotice { get; private set; } = string.Empty;
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasUndoDelete), nameof(HasAnyBanner))]
+    public partial string UndoDeleteMessage { get; private set; } = string.Empty;
+
     public bool ShowInitialLoading => !IsReady && IsLoading;
     public bool IsSearching => committedQuery.Length > 0;
     public int SearchScopeIndex => (int)SearchScope;
@@ -218,7 +224,10 @@ public sealed partial class RemindersWorkspaceViewModel(bool isPreview) : Observ
     public bool HasSmartFilterNotice => SmartFilterNotice.Length > 0;
     public bool HasRefusedChanges => RefusedChanges.Count > 0;
     public bool HasTransientNotice => TransientNotice.Length > 0;
-    public bool HasAnyBanner => HasRefusedChanges || HasSmartFilterNotice || HasTransientNotice;
+    public bool HasUndoDelete => UndoDeleteMessage.Length > 0
+        && (IsPreview ? lastPreviewDeleted is { Count: > 0 } : !string.IsNullOrEmpty(lastDeleteUndoToken));
+    public bool HasAnyBanner => HasRefusedChanges || HasSmartFilterNotice || HasTransientNotice || HasUndoDelete;
+    public string ActiveListSorting => string.IsNullOrWhiteSpace(ActiveList?.Sorting) ? "manual" : ActiveList.Sorting;
     public string RefusedBannerTitle => Format("RefusedBannerTitle", RefusedChanges.Count);
     public string FirstRefusedSummary => RefusedChanges.Count > 0
         ? $"{RefusedChanges[0].What} — {RefusedChanges[0].Reason}"
@@ -581,10 +590,70 @@ public sealed partial class RemindersWorkspaceViewModel(bool isPreview) : Observ
             return;
         }
 
+        lastPreviewDeleted = reminders.Where(item => item.Id == entry.Id || item.ParentId == entry.Id).ToList();
         reminders.RemoveAll(item => item.Id == entry.Id || item.ParentId == entry.Id);
         tagsByReminder.Remove(entry.Id);
         rowMeta.Remove(entry.Id);
+        UndoDeleteMessage = Format("DeletedReminderNotice", entry.Title);
         RefreshPreviewLibrary();
+    }
+
+    public void DismissUndoDelete()
+    {
+        lastDeleteUndoToken = null;
+        lastPreviewDeleted = null;
+        UndoDeleteMessage = string.Empty;
+    }
+
+    public async Task UndoLastDeleteAsync()
+    {
+        if (!HasUndoDelete)
+            return;
+
+        if (IsPreview)
+        {
+            if (lastPreviewDeleted is { Count: > 0 } restored)
+            {
+                reminders.AddRange(restored);
+                DismissUndoDelete();
+                RefreshPreviewLibrary();
+            }
+            return;
+        }
+
+        string? token = lastDeleteUndoToken;
+        if (string.IsNullOrEmpty(token))
+            return;
+
+        DismissUndoDelete();
+        bool ok = await Account.SaveQueuedAsync(session => session.RestoreDeletedReminderAsync(token));
+        if (ok)
+            await RefreshLiveAsync(silent: true);
+    }
+
+    public async Task SetActiveListSortingAsync(string sorting)
+    {
+        if (ActiveList is not { } list || string.IsNullOrWhiteSpace(sorting))
+            return;
+        if (string.Equals(ActiveListSorting, sorting, StringComparison.Ordinal))
+            return;
+
+        if (IsPreview)
+        {
+            int idx = lists.FindIndex(l => l.Id == list.Id);
+            if (idx >= 0)
+            {
+                lists[idx] = lists[idx] with { Sorting = sorting };
+                OnPropertyChanged(nameof(ActiveListSorting));
+                OnPropertyChanged(nameof(CanReorderCurrentList));
+                RefreshPreviewLibrary();
+            }
+            return;
+        }
+
+        bool saved = await Account.SaveQueuedAsync(session => session.SetReminderListSortingAsync(list.Id, sorting));
+        if (saved)
+            await RefreshLiveAsync(silent: true);
     }
 
     public async Task<int> ClearCompletedAsync(DateTimeOffset? completedBefore)

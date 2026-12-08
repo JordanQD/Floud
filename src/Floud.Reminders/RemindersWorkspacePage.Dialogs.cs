@@ -76,8 +76,19 @@ public sealed partial class RemindersWorkspacePage
             await ViewModel.CreateSubtaskAsync(parent, input.Text.Trim());
     }
 
-    private void ListActions_Opening(object sender, object args) =>
+    private void ListActions_Opening(object sender, object args)
+    {
         DeleteListItem.IsEnabled = ViewModel.ActiveList is { } list && ViewModel.CanDeleteList(list);
+        string activeSort = ViewModel.ActiveListSorting;
+        foreach (var item in SortBySubMenu.Items.OfType<ToggleMenuFlyoutItem>())
+            item.IsChecked = string.Equals(item.Tag as string, activeSort, StringComparison.Ordinal);
+    }
+
+    private async void SortByList_Click(object sender, RoutedEventArgs args)
+    {
+        if (sender is ToggleMenuFlyoutItem { Tag: string sorting })
+            await ViewModel.SetActiveListSortingAsync(sorting);
+    }
 
     private async void NewSection_Click(object sender, RoutedEventArgs args)
     {
@@ -227,6 +238,7 @@ public sealed partial class RemindersWorkspacePage
     private ContentDialog Dialog(string title, string primaryButton, object content) => new()
     {
         XamlRoot = XamlRoot,
+        RequestedTheme = ActualTheme,
         Title = ViewModel.Text(title),
         PrimaryButtonText = ViewModel.Text(primaryButton),
         CloseButtonText = ViewModel.Text("Cancel"),

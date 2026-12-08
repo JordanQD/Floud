@@ -40,6 +40,22 @@
         <Style x:Key="ReaderStrokeStyle" TargetType="Border">
             <Setter Property="BorderBrush" Value="{ThemeResource DividerStrokeColorDefaultBrush}" />
         </Style>
+        <Style x:Key="ReaderCardBadgeStyle" TargetType="Border">
+            <Setter Property="Background" Value="{ThemeResource SubtleFillColorSecondaryBrush}" />
+        </Style>
+        <Style x:Key="ReaderCardSubtitleStyle" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+        </Style>
+        <Style x:Key="ReaderCardTrailingIconStyle" TargetType="FontIcon">
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+        </Style>
+        <Style x:Key="ReaderAudioPlayerCardStyle" TargetType="Border">
+            <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
+            <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="10,8" />
+        </Style>
     </Page.Resources>
 
     <Grid RowDefinitions="Auto,*">
@@ -273,7 +289,7 @@
                     BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
                     BorderThickness="0,0,1,0">
                     <Grid RowDefinitions="Auto,*,Auto">
-                        <Grid Margin="14,10,12,8" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+                        <Grid Margin="14,10,12,8" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4">
                             <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                 <TextBlock
                                     Style="{StaticResource BodyStrongTextBlockStyle}"
@@ -295,6 +311,10 @@
                                 x:Name="SortOptionsButton"
                                 x:Uid="SortOptions"
                                 Grid.Column="1"
+                                Width="32"
+                                Height="32"
+                                Padding="0"
+                                VerticalAlignment="Center"
                                 AutomationProperties.AutomationId="SortOptions"
                                 IsEnabled="{x:Bind ViewModel.CanBrowse, Mode=OneWay}">
                                 <FontIcon Glyph="&#xE8CB;" FontSize="14" />
@@ -305,6 +325,11 @@
                                             AutomationProperties.AutomationId="SortByModified"
                                             IsChecked="{x:Bind ViewModel.IsSortedByModified, Mode=OneWay}"
                                             Click="SortByModified_Click" />
+                                        <ToggleMenuFlyoutItem
+                                            x:Name="SortByCreatedItem"
+                                            AutomationProperties.AutomationId="SortByCreated"
+                                            IsChecked="{x:Bind ViewModel.IsSortedByCreated, Mode=OneWay}"
+                                            Click="SortByCreated_Click" />
                                         <ToggleMenuFlyoutItem
                                             x:Name="SortByTitleItem"
                                             AutomationProperties.AutomationId="SortByTitle"
@@ -322,10 +347,14 @@
                             <Button
                                 x:Uid="NewNote"
                                 Grid.Column="2"
+                                Width="32"
+                                Height="32"
+                                Padding="0"
+                                VerticalAlignment="Center"
                                 AutomationProperties.AutomationId="NewNote"
                                 IsEnabled="{x:Bind ViewModel.CanCreate, Mode=OneWay}"
                                 Click="NewNote_Click">
-                                <SymbolIcon Symbol="Add" />
+                                <FontIcon Glyph="&#xE710;" FontSize="14" />
                             </Button>
                         </Grid>
 
@@ -365,9 +394,7 @@
                                         <DataTemplate x:DataType="library:NoteGroup">
                                             <Border
                                                 Margin="8,8,8,2"
-                                                Padding="4,0,4,4"
-                                                BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
-                                                BorderThickness="0,0,0,1"
+                                                Padding="4,0,4,2"
                                                 Visibility="{x:Bind local:NotesWorkspacePage.ShowText(Name), Mode=OneTime}">
                                                 <TextBlock
                                                     AutomationProperties.HeadingLevel="Level2"
@@ -382,7 +409,7 @@
                                 <DataTemplate x:DataType="library:NoteEntry">
                                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" Padding="4,8,4,8">
                                         <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
-                                            <Grid ColumnDefinitions="Auto,*">
+                                            <Grid ColumnDefinitions="Auto,Auto,*">
                                                 <FontIcon
                                                     Glyph="&#xE72E;"
                                                     FontSize="12"
@@ -390,7 +417,15 @@
                                                     VerticalAlignment="Center"
                                                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                                     Visibility="{x:Bind local:NotesWorkspacePage.Show(IsLocked), Mode=OneTime}" />
-                                                <TextBlock Grid.Column="1" Style="{StaticResource BodyStrongTextBlockStyle}"
+                                                <FontIcon
+                                                    Grid.Column="1"
+                                                    Glyph="&#xE716;"
+                                                    FontSize="12"
+                                                    Margin="0,0,6,0"
+                                                    VerticalAlignment="Center"
+                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                    Visibility="{x:Bind local:NotesWorkspacePage.Show(IsShared), Mode=OneWay}" />
+                                                <TextBlock Grid.Column="2" Style="{StaticResource BodyStrongTextBlockStyle}"
                                                     Text="{x:Bind Title, Mode=OneWay}" TextTrimming="CharacterEllipsis" />
                                             </Grid>
                                             <TextBlock Style="{StaticResource FloudSecondaryTextStyle}"
@@ -477,6 +512,14 @@
                                         Click="LockNoteNow_Click" />
                                 </InfoBar.ActionButton>
                             </InfoBar>
+                            <InfoBar
+                                x:Name="SharedBanner"
+                                AutomationProperties.AutomationId="SharedBanner"
+                                IsClosable="False"
+                                Severity="Informational"
+                                IsOpen="{x:Bind ViewModel.SelectionIsShared, Mode=OneWay}"
+                                Message="{x:Bind ViewModel.SharedBannerMessage, Mode=OneWay}"
+                                Visibility="{x:Bind local:NotesWorkspacePage.Show(ViewModel.SelectionIsShared), Mode=OneWay}" />
                         </StackPanel>
 
                         <ProgressRing

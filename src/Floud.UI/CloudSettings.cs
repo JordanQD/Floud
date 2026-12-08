@@ -99,6 +99,7 @@ public static class CloudSettings
         mainDialog = new ContentDialog
         {
             XamlRoot = root.XamlRoot,
+            RequestedTheme = root.ActualTheme,
             Title = account.Text("CloudSettings"),
             Content = content,
             PrimaryButtonText = account.Text("CloudApply"),
@@ -147,6 +148,7 @@ public static class CloudSettings
         var confirm = new ContentDialog
         {
             XamlRoot = root.XamlRoot,
+            RequestedTheme = root.ActualTheme,
             Title = account.Text("CloudSignOut"),
             Content = body,
             PrimaryButtonText = totalPending > 0 ? account.Text("CloudUploadAndSignOut") : account.Text("CloudSignOut"),

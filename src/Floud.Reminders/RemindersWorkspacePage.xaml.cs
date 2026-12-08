@@ -98,6 +98,17 @@ public sealed partial class RemindersWorkspacePage : Page
     private void ApplyLocalizedMenuChrome()
     {
         ToolTipService.SetToolTip(DetailsToggleButton, ViewModel.Text("DetailsPaneTooltip"));
+        SortBySubMenu.Text = ViewModel.Text("SortBy");
+        SortManualItem.Text = ViewModel.Text("SortByManual");
+        SortDueAscItem.Text = ViewModel.Text("SortByDueDateAsc");
+        SortDueDescItem.Text = ViewModel.Text("SortByDueDateDesc");
+        SortCreatedDescItem.Text = ViewModel.Text("SortByCreationDateDesc");
+        SortCreatedAscItem.Text = ViewModel.Text("SortByCreationDateAsc");
+        SortPriorityDescItem.Text = ViewModel.Text("SortByPriorityDesc");
+        SortPriorityAscItem.Text = ViewModel.Text("SortByPriorityAsc");
+        SortTitleAscItem.Text = ViewModel.Text("SortByTitleAsc");
+        SortTitleDescItem.Text = ViewModel.Text("SortByTitleDesc");
+        UndoDeleteButton.Content = ViewModel.Text("UndoAction");
         NewSectionMenuItem.Text = ViewModel.Text("NewSection");
         ClearCompletedSubMenu.Text = ViewModel.Text("ClearCompleted");
         ClearCompletedAllItem.Text = ViewModel.Text("ClearCompletedAll");
@@ -367,14 +378,14 @@ public sealed partial class RemindersWorkspacePage : Page
                 HorizontalAlignment = HorizontalAlignment.Right,
                 VerticalAlignment = VerticalAlignment.Bottom,
                 Margin = new Thickness(0, 0, -1, -1),
-                Background = (Brush)Application.Current.Resources["SolidBackgroundFillColorBaseBrush"],
+                Style = (Style)Resources["SmartListGearBadgeStyle"],
                 Child = new FontIcon
                 {
                     Glyph = "\uE713",
                     FontSize = 8,
                     HorizontalAlignment = HorizontalAlignment.Center,
                     VerticalAlignment = VerticalAlignment.Center,
-                    Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
+                    Style = (Style)Resources["SmartListGearIconStyle"],
                 },
             };
             iconHost.Children.Add(badgeBg);
@@ -679,6 +690,20 @@ public sealed partial class RemindersWorkspacePage : Page
     }
 
     private void TransientNotice_Closed(InfoBar sender, InfoBarClosedEventArgs args) => ViewModel.DismissTransientNotice();
+
+    private void UndoDeleteBar_Closed(InfoBar sender, InfoBarClosedEventArgs args) => ViewModel.DismissUndoDelete();
+
+    private async void UndoDelete_Click(object sender, RoutedEventArgs e) => await ViewModel.UndoLastDeleteAsync();
+
+    private async void UndoDelete_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        if (!ViewModel.HasUndoDelete)
+            return;
+        if (FocusManager.GetFocusedElement(XamlRoot) is TextBox)
+            return;
+        args.Handled = true;
+        await ViewModel.UndoLastDeleteAsync();
+    }
 
     private void FocusQuickAdd_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {

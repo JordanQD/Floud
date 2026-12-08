@@ -310,7 +310,7 @@ public sealed partial class CloudAccountViewModel : ObservableObject, IAsyncDisp
         }
     }
 
-    public async Task<bool> SaveQueuedAsync(Func<CloudSession, Task> write)
+    public async Task<bool> SaveQueuedAsync(Func<CloudSession, Task> write, bool reportError = true)
     {
         if (!ShowLibrary || shuttingDown)
             return false;
@@ -328,7 +328,8 @@ public sealed partial class CloudAccountViewModel : ObservableObject, IAsyncDisp
         }
         catch (Exception error) when (IsSdkFailure(error))
         {
-            Error = Text("CloudWriteFailed");
+            if (reportError)
+                Error = Text("CloudWriteFailed");
             return false;
         }
     }
@@ -871,6 +872,11 @@ public sealed partial class CloudAccountViewModel : ObservableObject, IAsyncDisp
     {
         if (IsBusy || isManualSyncing || isDrainingOutbox || shuttingDown || !ShowLibrary)
             return;
+        if (isPullingRemote)
+        {
+            ScheduleAutoUpload();
+            return;
+        }
 
         isDrainingOutbox = true;
         IsSyncing = true;
@@ -928,6 +934,8 @@ public sealed partial class CloudAccountViewModel : ObservableObject, IAsyncDisp
         {
             isDrainingOutbox = false;
             IsSyncing = isManualSyncing || isPullingRemote;
+            if (hasDeferredPull && ShowLibrary && !shuttingDown && CanAutoSync?.Invoke() != false)
+                _ = PullIncrementalInBackgroundAsync();
         }
     }
 
@@ -935,6 +943,11 @@ public sealed partial class CloudAccountViewModel : ObservableObject, IAsyncDisp
     {
         if (IsBusy || isManualSyncing || isPullingRemote || shuttingDown || !ShowLibrary)
             return;
+        if (isDrainingOutbox)
+        {
+            hasDeferredPull = true;
+            return;
+        }
 
         isPullingRemote = true;
         IsSyncing = true;

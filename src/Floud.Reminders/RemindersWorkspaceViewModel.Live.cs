@@ -473,9 +473,20 @@ public sealed partial class RemindersWorkspaceViewModel
 
     private async Task DeleteLiveAsync(ReminderEntry entry)
     {
-        bool saved = await Account.SaveQueuedAsync(session => session.DeleteReminderAsync(entry.Id));
+        string? undoToken = null;
+        bool saved = await Account.SaveQueuedAsync(async session =>
+        {
+            undoToken = await session.DeleteReminderWithUndoAsync(entry.Id);
+        });
         if (saved)
+        {
+            if (!string.IsNullOrEmpty(undoToken))
+            {
+                lastDeleteUndoToken = undoToken;
+                UndoDeleteMessage = Format("DeletedReminderNotice", entry.Title);
+            }
             await RefreshLiveAsync(silent: true);
+        }
     }
 
     private async Task<int> ClearCompletedLiveAsync(string listId, DateTimeOffset? completedBefore)

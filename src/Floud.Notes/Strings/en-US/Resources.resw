@@ -225,6 +225,7 @@
   <data name="ReaderViewPreviewName" xml:space="preserve"><value>View full preview of {0}</value></data>
   <data name="ReaderViewPreviewHint" xml:space="preserve"><value>Click to view larger preview</value></data>
   <data name="ReaderOpenAttachment" xml:space="preserve"><value>Open</value></data>
+  <data name="ReaderDownloadAttachment" xml:space="preserve"><value>Download</value></data>
   <data name="ReaderOpenAttachmentName" xml:space="preserve"><value>Open {0} in default app</value></data>
   <data name="ReaderSaveCopy" xml:space="preserve"><value>Save copy</value></data>
   <data name="RemoveAttachmentText" xml:space="preserve"><value>Remove attachment</value></data>
@@ -282,4 +283,8 @@
   <data name="FilterReset" xml:space="preserve"><value>Reset filters</value></data>
   <data name="FilterDone" xml:space="preserve"><value>Done</value></data>
   <data name="DefaultNotesFolder" xml:space="preserve"><value>Notes</value></data>
+  <data name="SortByCreatedText" xml:space="preserve"><value>Date Created</value></data>
+  <data name="ReaderLink" xml:space="preserve"><value>Web Link</value></data>
+  <data name="SharedNoteBanner" xml:space="preserve"><value>Shared note (read-only; edit on an Apple device).</value></data>
+  <data name="SharedNoteByBanner" xml:space="preserve"><value>Shared by {0} (read-only; edit on an Apple device).</value></data>
 </root>

@@ -17,6 +17,7 @@ public sealed partial class NotesWorkspaceViewModel
     private readonly Dictionary<string, OpenedNote> unlockedNotes = new(StringComparer.Ordinal);
     private readonly Dictionary<string, (long? Modified, byte[]? Bytes)> thumbnailCache = new(StringComparer.Ordinal);
     private readonly Dictionary<string, byte[]> attachmentPreviewCache = new(StringComparer.Ordinal);
+    private readonly Dictionary<(string Id, bool Dark), byte[]> drawingInkCache = new();
 
     [ObservableProperty]
     public partial string ReaderContent { get; private set; } = string.Empty;
@@ -90,6 +91,7 @@ public sealed partial class NotesWorkspaceViewModel
             unlockedNotes.Clear();
             thumbnailCache.Clear();
             attachmentPreviewCache.Clear();
+            drawingInkCache.Clear();
             SelectedNote = null;
             SelectedFolder = AllFolder;
             Groups.Clear();
@@ -130,15 +132,24 @@ public sealed partial class NotesWorkspaceViewModel
 
     private async void Account_BackgroundSyncCompleted(object? sender, EventArgs args)
     {
-        if (IsPreview || !Account.ShowLibrary || HasPendingBody || IsComposing)
+        if (IsPreview || !Account.ShowLibrary || IsComposing)
             return;
 
-        // Silently sync liveDocument metadata (e.g. updated ModifiedUnixSeconds) so the next save won't hit a stale-base conflict.
+        if (HasPendingBody)
+        {
+            // Self-heal if an earlier auto-save failed transiently while background sync was committing.
+            if (HasRichDraftError)
+                await SaveBodyAsync();
+            return;
+        }
+
+        // Silently sync liveDocument metadata (e.g. updated ModifiedUnixSeconds or server-normalized spans)
+        // so the next save won't hit a stale-base conflict.
         if (liveDocument is { Locked: false } current && SelectedNote?.Id == current.Id)
         {
             NoteDocument? latest = await Account.ReadAsync(session => session.NoteAsync(current.Id));
             if (latest is not null && !HasPendingBody && !IsComposing && ReferenceEquals(liveDocument, current)
-                && latest.Text == current.Text && latest.Spans.SequenceEqual(current.Spans))
+                && latest.Text == current.Text)
             {
                 liveDocument = latest;
             }
@@ -172,14 +183,14 @@ public sealed partial class NotesWorkspaceViewModel
 
         string selectedId = SelectedFolder.Id;
         var parents = source.Select(folder => folder.ParentId).ToHashSet();
-        removableFolders = source.Where(folder => !folder.Trash && folder.Count == 0 && !parents.Contains(folder.Id))
+        removableFolders = source.Where(folder => !folder.Trash && folder.SharedBy is null && folder.Count == 0 && !parents.Contains(folder.Id))
             .Select(folder => folder.Id).ToHashSet();
         AllFolder.Count = source.Where(folder => !folder.Trash).Sum(folder => (int)folder.Count);
         Folders.Clear();
         Folders.Add(AllFolder);
         foreach (var folder in source)
             Folders.Add(new NotesFolder(folder.Id, LocalizeFolderTitle(folder),
-                folder.Trash ? FolderKind.Trash : FolderKind.Folder, (int)folder.Count));
+                folder.Trash ? FolderKind.Trash : FolderKind.Folder, (int)folder.Count, folder.SharedBy));
         SelectedFolder = Folders.FirstOrDefault(folder => folder.Id == selectedId) ?? AllFolder;
 
         await SearchLiveAsync(preferredId, silent);
@@ -236,7 +247,9 @@ public sealed partial class NotesWorkspaceViewModel
         var trashIds = Folders.Where(item => item.Kind == FolderKind.Trash).Select(item => item.Id).ToHashSet();
         var items = result.Select(note => new NoteEntry(note.Id, note.FolderId ?? string.Empty, note.Title,
                 string.Empty, note.ModifiedUnixSeconds is long seconds ? DateTimeOffset.FromUnixTimeSeconds(seconds) : null,
-                note.Pinned, note.Locked, trashIds.Contains(note.FolderId ?? string.Empty))
+                note.Pinned, note.Locked, trashIds.Contains(note.FolderId ?? string.Empty),
+                created: note.CreatedUnixSeconds is long createdSeconds ? DateTimeOffset.FromUnixTimeSeconds(createdSeconds) : null,
+                sharedBy: note.SharedBy)
             { CloudSnippet = note.Snippet })
             .Where(MatchesScopeAndFilters)
             .ToArray();
@@ -254,11 +267,15 @@ public sealed partial class NotesWorkspaceViewModel
         if (IsPreview || !Account.ShowLibrary)
             return;
 
+        IReadOnlyDictionary<string, string>? firstPictures = await Account.ReadAsync(session => session.NoteFirstPicturesAsync());
+        if (request != thumbnailRequest || !Account.ShowLibrary || firstPictures is null || firstPictures.Count == 0)
+            return;
+
         foreach (NoteEntry entry in entries.Take(40))
         {
             if (request != thumbnailRequest || !Account.ShowLibrary)
                 return;
-            if (entry.IsLocked)
+            if (entry.IsLocked || !firstPictures.TryGetValue(entry.Id, out string? attachmentId))
                 continue;
 
             long? modifiedKey = entry.Modified?.ToUnixTimeSeconds();
@@ -266,6 +283,11 @@ public sealed partial class NotesWorkspaceViewModel
             if (thumbnailCache.TryGetValue(entry.Id, out var cached) && cached.Modified == modifiedKey)
             {
                 bytes = cached.Bytes;
+            }
+            else if (attachmentPreviewCache.TryGetValue(attachmentId, out byte[]? cachedAttachment))
+            {
+                bytes = cachedAttachment;
+                thumbnailCache[entry.Id] = (modifiedKey, bytes);
             }
             else
             {
@@ -276,43 +298,19 @@ public sealed partial class NotesWorkspaceViewModel
                         return;
                 }
 
-                bytes = await FetchFirstVisualThumbnailAsync(entry.Id);
+                bytes = await Account.ReadAsync(session => session.NoteAttachmentBytesAsync(attachmentId, NoteAttachmentPart.Picture));
+                if (bytes is not { Length: > 0 })
+                    bytes = await Account.ReadAsync(session => session.NoteAttachmentBytesAsync(attachmentId, NoteAttachmentPart.File));
                 if (request != thumbnailRequest || !Account.ShowLibrary)
                     return;
+                if (bytes is { Length: > 0 })
+                    attachmentPreviewCache[attachmentId] = bytes;
                 thumbnailCache[entry.Id] = (modifiedKey, bytes);
             }
 
             if (bytes is { Length: > 0 })
                 await ApplyThumbnailAsync(entry, bytes);
         }
-    }
-
-    private async Task<byte[]?> FetchFirstVisualThumbnailAsync(string noteId)
-    {
-        NoteDocument? doc = await Account.ReadAsync(session => session.NoteAsync(noteId));
-        if (doc is null || doc.Locked)
-            return null;
-
-        foreach (string attachmentId in doc.Spans.Select(span => span.AttachmentId).OfType<string>().Distinct())
-        {
-            NoteAttachment? attachment = await Account.ReadAsync(session => session.NoteAttachmentAsync(attachmentId));
-            if (attachment is { Kind: "image" or "drawing" })
-            {
-                if (attachmentPreviewCache.TryGetValue(attachmentId, out byte[]? cachedBytes))
-                    return cachedBytes;
-                NoteAttachmentPart part = attachment.HasPreview || attachment.Kind == "drawing"
-                    ? NoteAttachmentPart.Picture
-                    : NoteAttachmentPart.File;
-                byte[]? preview = await Account.ReadAsync(session => session.NoteAttachmentBytesAsync(attachmentId, part));
-                if (preview is { Length: > 0 })
-                {
-                    attachmentPreviewCache[attachmentId] = preview;
-                    return preview;
-                }
-            }
-        }
-
-        return null;
     }
 
     private static async Task ApplyThumbnailAsync(NoteEntry entry, byte[] bytes)
@@ -365,6 +363,19 @@ public sealed partial class NotesWorkspaceViewModel
     {
         if (liveDocument is null || IsComposing || HasPendingBody)
             return;
+
+        if (readerAttachments.Count > 0)
+        {
+            foreach (var key in readerAttachments.Keys.ToArray())
+            {
+                var current = readerAttachments[key];
+                if (current.Info?.Kind == "drawing")
+                {
+                    drawingInkCache.TryGetValue((current.Info.Id, IsDarkTheme), out byte[]? themed);
+                    readerAttachments[key] = current with { Preview = themed };
+                }
+            }
+        }
 
         if (CanEditBody)
             ReaderDocument = NoteReaderDocument.Create(liveDocument, readerAttachments,
@@ -566,7 +577,11 @@ public sealed partial class NotesWorkspaceViewModel
                 if (request != detailRequest || !Account.ShowLibrary)
                     return;
 
-                attachmentPreviewCache.TryGetValue(id, out byte[]? cachedPreview);
+                byte[]? cachedPreview = null;
+                if (attachment?.Kind == "drawing")
+                    drawingInkCache.TryGetValue((id, IsDarkTheme), out cachedPreview);
+                else
+                    attachmentPreviewCache.TryGetValue(id, out cachedPreview);
                 string label = AttachmentLabel(attachment);
                 attachments[id] = new ReaderAttachment(label, table, attachment, cachedPreview);
             }
@@ -579,11 +594,35 @@ public sealed partial class NotesWorkspaceViewModel
 
     internal async Task<byte[]?> LoadAttachmentPreviewAsync(ReaderAttachment attachment)
     {
+        if (IsPreview || attachment.Info is not { } info)
+            return attachment.Preview is { Length: > 0 } ? attachment.Preview : null;
+
+        if (info.Kind == "drawing")
+        {
+            bool dark = IsDarkTheme;
+            if (drawingInkCache.TryGetValue((info.Id, dark), out byte[]? themed))
+                return themed;
+
+            if (!attachmentPreviewCache.TryGetValue(info.Id, out byte[]? rawDrawing))
+            {
+                rawDrawing = await Account.ReadAsync(session => session.NoteAttachmentBytesAsync(info.Id, NoteAttachmentPart.Picture));
+                if (rawDrawing is not { Length: > 0 })
+                    return null;
+                attachmentPreviewCache[info.Id] = rawDrawing;
+            }
+
+            byte[]? rendered = await RenderDrawingInkBytesAsync(rawDrawing, dark);
+            if (rendered is { Length: > 0 })
+            {
+                drawingInkCache[(info.Id, dark)] = rendered;
+                return rendered;
+            }
+            return rawDrawing;
+        }
+
         if (attachment.Preview is { Length: > 0 })
             return attachment.Preview;
-        if (IsPreview || attachment.Info is not { } info)
-            return null;
-        if (info.Kind is not ("drawing" or "image") && !(info.HasPreview && info.Kind is not "table" and not "inline"))
+        if (info.Kind != "image" && !(info.HasPreview && info.Kind is not "table" and not "inline"))
             return null;
         if (attachmentPreviewCache.TryGetValue(info.Id, out byte[]? cached))
             return cached;
@@ -595,6 +634,27 @@ public sealed partial class NotesWorkspaceViewModel
         if (bytes is { Length: > 0 })
             attachmentPreviewCache[info.Id] = bytes;
         return bytes;
+    }
+
+    private async Task<byte[]?> RenderDrawingInkBytesAsync(byte[] rawPng, bool darkMode)
+    {
+        DirectoryInfo tempDir = Directory.CreateTempSubdirectory("Floud-drawing-ink-");
+        try
+        {
+            string sourcePath = Path.Combine(tempDir.FullName, "source.png");
+            string destPath = Path.Combine(tempDir.FullName, darkMode ? "dark.png" : "light.png");
+            await File.WriteAllBytesAsync(sourcePath, rawPng);
+            await Account.Session.RenderDrawingInkAsync(sourcePath, destPath, darkMode);
+            return File.Exists(destPath) ? await File.ReadAllBytesAsync(destPath) : null;
+        }
+        catch (Exception error) when (error is IOException or InvalidOperationException or SkykeepException)
+        {
+            return null;
+        }
+        finally
+        {
+            try { tempDir.Delete(recursive: true); } catch { }
+        }
     }
 
     private static bool HasFormatting(NoteSpan span) => span is not

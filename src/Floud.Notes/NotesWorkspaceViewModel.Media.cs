@@ -97,6 +97,8 @@ public sealed partial class NotesWorkspaceViewModel
             return Text("ReaderTableUnavailable");
         if (!string.IsNullOrWhiteSpace(info.Title))
             return info.Title;
+        if (info.Kind == "link" && !string.IsNullOrWhiteSpace(info.Url))
+            return Uri.TryCreate(info.Url, UriKind.Absolute, out Uri? uri) ? uri.Host : info.Url;
         if (!info.Name.StartsWith("attachment-", StringComparison.OrdinalIgnoreCase))
             return info.Name;
 
@@ -106,6 +108,7 @@ public sealed partial class NotesWorkspaceViewModel
             "image" => "ReaderPhoto",
             "audio" => "ReaderRecording",
             "video" => "ReaderVideo",
+            "link" => "ReaderLink",
             _ => "ReaderFile"
         });
     }

@@ -383,8 +383,7 @@ public sealed partial class ReminderDetailPaneControl : UserControl
             {
                 Padding = new Thickness(8, 2, 4, 2),
                 CornerRadius = new CornerRadius(12),
-                Background = (Brush)Application.Current.Resources["SubtleFillColorSecondaryBrush"],
-                BorderBrush = (Brush)Application.Current.Resources["ControlStrokeColorDefaultBrush"],
+                Style = (Style)Resources["DetailTagChipBorderStyle"],
                 BorderThickness = new Thickness(1),
                 Child = panel,
             };
@@ -419,14 +418,14 @@ public sealed partial class ReminderDetailPaneControl : UserControl
         {
             Glyph = glyph,
             FontSize = 13,
-            Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
+            Style = (Style)Resources["DetailSecondaryIconStyle"],
         });
         row.Children.Add(new TextBlock
         {
             Text = text,
             FontSize = 12,
             TextWrapping = TextWrapping.Wrap,
-            Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
+            Style = (Style)Resources["DetailSecondaryTextStyle"],
         });
         MoreInfoChipsPanel.Children.Add(row);
     }
@@ -487,6 +486,7 @@ public sealed partial class ReminderDetailPaneControl : UserControl
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
+            RequestedTheme = ActualTheme,
             Title = viewModel.Text("AttachmentsLabel"),
             CloseButtonText = viewModel.Text("Close"),
             Content = new Image { Source = bmp, MaxWidth = 640, MaxHeight = 480, Stretch = Stretch.Uniform },

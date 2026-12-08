@@ -278,7 +278,7 @@ Floud 基于 WinUI 3 和 Fluent Design，为 Apple iCloud 备忘录（`Floud.Not
 - [x] **导出 `note_first_pictures()` 与附件尺寸**：已导出 `GetFirstPicturesAsync()`（一次 SQL 走 `notes_attached` 索引返回各备忘录首张图片／绘图／PDF 预览图附件 ID），并在 `NoteAttachment` 补齐 `Width` / `Height` / `Url`（已透传至 `Floud.Host`）
 - [x] **补齐 `created_at` 与 `shared_by` 字段**：已在 `NoteSummary` / `NoteDocument` 暴露 `CreatedUnixSeconds` 与 `SharedBy`、`NoteFolder` 暴露 `SharedBy`
 - [x] **优化 `note_add_file`**：已参照 Skykeep `lay_attached()` 立即在本地事务更新正文、`title`/`snippet`、`runs` 并 replay outbox，不再阻塞等待整库 `notes_reread()`
-- [x] **深色模式绘图墨迹适配**：已基于 `quince_media::drawing_ink` 导出 `RenderDrawingInkAsync(sourcePath, destinationPath, darkMode)` 并透传至 `Floud.Host`（UI 接入延后）
+- [x] **深色模式绘图墨迹适配**：已基于 `quince_media::drawing_ink` 导出 `RenderDrawingInkAsync(sourcePath, destinationPath, darkMode)` 并透传至 `Floud.Host`，且已在 `Floud.Notes` 内联绘图与大图灯箱接入随亮/暗主题自动切换渲染
 
 #### 4.0.3 提醒事项 SDK 补齐（对齐 Skykeep 桌面端）
 - [x] `ReminderItem` 与 `ReminderUpdate` 补齐：`ParentId` 写入（子任务创建／缩进／取消缩进）、`SectionId`、`TimeZone`、`RecurFrequency`、`RecurInterval`（底层 SQLite Migration #60 `created_ms` 自动加速创建时间排序）
@@ -326,15 +326,15 @@ Floud 基于 WinUI 3 和 Fluent Design，为 Apple iCloud 备忘录（`Floud.Not
 - [ ] 图片、媒体与附件闭环
   - [x] 解码并内联显示照片与绘图预览，提供录音播放与文件另存为副本入口
   - [x] 补齐 PDF／文档／视频的 `HasPreview` 缩略图加载与「使用系统默认应用打开」（待真实账户含 PDF/视频笔记验收）
-  - [ ] 支持点击照片／绘图打开大图预览灯箱（含默认应用打开与保存副本，已落地；深色主题绘图墨迹反色适配待补）
+  - [x] 支持点击照片／绘图打开大图预览灯箱（含默认应用打开与保存副本），并已接入深色主题透明底绘图墨迹适配与网页链接卡片（`kind == "link"`）展示/浏览器打开
   - [ ] 接入 SDK 已有 `AddAttachmentAsync` 与 `RemoveAttachmentAsync`（已接入工具栏文件选择上传与附件移除二次确认，待真实账户跨设备回读验收与拖放上传补齐）
   - [x] 在正文中以清晰强调样式渲染行内 `#标签` 与 `@提及`（`kind == "inline"`）
 
 #### 4.1.4 文件夹、废纸篓、锁定笔记与查找管理
 - [x] 接入真实废纸篓操作：复用 SDK 已有 `RestoreFromTrashAsync` 与 `DeletePermanentlyAsync`，在最近删除视图提供详情横幅与列表右键「恢复」与「永久删除」（含带标题二次确认；已完成 `--preview` 验证，待真实账户同步验证）
 - [ ] 升级文件夹侧栏：已接入文件夹笔记计数（`Count`）；子文件夹树形缩进展开与新建子文件夹（`CreateSubfolderAsync`）待结合单级导航策略评估后落地
-- [x] 列表排序与日期分组：已新增排序／分组菜单（按修改时间／标题排序，以及「按日期分组」开关：置顶、今天、昨天、过去 7 天、过去 30 天、按月、按年；按创建时间排序待阶段 4.0 SDK 补齐 `created_at`）
-- [x] 列表行尾缩略图：已移除左侧固定占位图标，仅当笔记含图片／绘图附件时在行尾右侧异步显示首张 48×48 圆角缩略图并缓存（阶段 4.0 接入 SDK `note_first_pictures()` 后升级为一次 SQL 批量索引）
+- [x] 列表排序与日期分组：已新增排序／分组菜单（按修改时间／创建时间／标题排序，以及「按日期分组」开关：置顶、今天、昨天、过去 7 天、过去 30 天、按月、按年）
+- [x] 列表行尾缩略图：已移除左侧固定占位图标，已接入 `0.1.60-win.1` `GetFirstPicturesAsync()` 一次 SQL 批量索引，仅当笔记含图片／绘图／PDF 预览附件时在行尾右侧异步显示首张 48×48 圆角缩略图并缓存
 - [ ] 增强搜索（延后处理）：支持「全部 / 当前文件夹」范围切换、中文 IME 输入防抖、在列表标题／摘要与正文内高亮命中词
 - [x] 接入 Markdown 导出：复用 SDK 已有 `ExportMarkdownAsync`（预览与解锁只读态使用内置 Markdown 格式化兜底）与 `FileSavePicker`，并在导出提示中说明不含附件
 - [x] 接入密码锁定备忘录（只读）：复用 SDK 已有 `GetNotePasswordHintAsync` 与 `OpenLockedNoteAsync`，提供 Fluent 密码输入卡片、密码提示、会话内内存缓存与「立即锁定」按钮（明文与密码永不落盘；已完成 `--preview` 完整解锁/重锁验证，待真实锁定笔记验证）
@@ -362,7 +362,7 @@ Floud 基于 WinUI 3 和 Fluent Design，为 Apple iCloud 备忘录（`Floud.Not
 - [x] 标签（Hashtags）：侧栏标签列表与计数、点击标签筛选视图、任务行内标签芯片、详情栏内新增（含自动补全）／删除标签
 - [x] 分区（Sections）：在自建列表中按分区标题分组展示，支持新建分区、重命名分区、将提醒移入／移出分区
 - [x] 链接、提前提醒与更多详情：支持 URL 芯片点击与编辑、提前提醒（5 分钟–1 月）设置、图片附件缩略图与大图灯箱查看；只读展示时区、紧急（Urgent）标记、地点触发（到达／离开）与发信息时提醒
-- [ ] 排序、重排与撤销：已接入 `manual` 模式列表内拖拽重排（`ReorderReminderAsync`）；列表 `Sort By` 写回 iCloud 与删除后 `Ctrl+Z` 撤销（`restore_cloudkit`）待后续升级引擎至 `v0.1.50+` 后补齐
+- [x] 排序、重排与撤销：已接入 `manual` 模式列表内拖拽重排（`ReorderReminderAsync`）、自建列表 `Sort By` 写回 iCloud（`SetListSortingAsync`）与删除后 `InfoBar` / `Ctrl+Z` 撤销恢复（`DeleteReminderWithUndoAsync` + `RestoreDeletedReminderAsync`）
 - [x] 自然语言快速添加：在快速添加输入框实时解析中英文日期、时间、重复与 `!`/`!!`/`!!!` 优先级并展示解析预览条（支持一键切换「按原文本添加」）
 - [ ] 使用真实 iCloud 账户与 iPhone 完成双向回读验收（自然语言新建、分区、子任务、工作日重复+结束日期、标签、URL、提前提醒、手动拖拽重排）
 

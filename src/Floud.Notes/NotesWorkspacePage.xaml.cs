@@ -32,6 +32,7 @@ public sealed partial class NotesWorkspacePage : Page
         InitializeComponent();
         ConfigureBodyEditor();
         SortByModifiedItem.Text = ViewModel.Text("SortByModifiedText");
+        SortByCreatedItem.Text = ViewModel.Text("SortByCreatedText");
         SortByTitleItem.Text = ViewModel.Text("SortByTitleText");
         GroupByDateItem.Text = ViewModel.Text("GroupByDateText");
         ManageRefusedButton.Content = ViewModel.Account.Text("CloudManageButton");
@@ -199,20 +200,35 @@ public sealed partial class NotesWorkspacePage : Page
         SelectCurrentFolderItem();
     }
 
-    private static Grid BuildFolderItemContent(NotesFolder folder)
+    private Grid BuildFolderItemContent(NotesFolder folder)
     {
-        var grid = new Grid { ColumnSpacing = 8 };
+        var grid = new Grid { ColumnSpacing = 6 };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
         var nameText = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
         nameText.SetBinding(TextBlock.TextProperty, new Binding { Source = folder, Path = new PropertyPath(nameof(NotesFolder.Name)) });
 
+        if (folder.IsShared)
+        {
+            var sharedIcon = new FontIcon
+            {
+                Glyph = "\uE716",
+                FontSize = 11,
+                VerticalAlignment = VerticalAlignment.Center,
+                Style = (Style)Resources["ReaderCardTrailingIconStyle"],
+            };
+            if (!string.IsNullOrWhiteSpace(folder.SharedBy))
+                ToolTipService.SetToolTip(sharedIcon, folder.SharedBy);
+            Grid.SetColumn(sharedIcon, 1);
+            grid.Children.Add(sharedIcon);
+        }
+
         var countText = new TextBlock
         {
             VerticalAlignment = VerticalAlignment.Center,
-            Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
-            Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
+            Style = (Style)Resources["ReaderCardSubtitleStyle"],
             Text = folder.Count > 0 ? folder.Count.ToString() : string.Empty,
         };
         folder.PropertyChanged += (_, args) =>
@@ -222,7 +238,7 @@ public sealed partial class NotesWorkspacePage : Page
         };
 
         Grid.SetColumn(nameText, 0);
-        Grid.SetColumn(countText, 1);
+        Grid.SetColumn(countText, 2);
         grid.Children.Add(nameText);
         grid.Children.Add(countText);
         return grid;
@@ -366,6 +382,7 @@ public sealed partial class NotesWorkspacePage : Page
             FilterSortCombo.ItemsSource = new[]
             {
                 ViewModel.Text("SortByModifiedText"),
+                ViewModel.Text("SortByCreatedText"),
                 ViewModel.Text("SortByTitleText"),
             };
             FilterSortCombo.SelectedIndex = ViewModel.SortOrderIndex;
@@ -402,7 +419,7 @@ public sealed partial class NotesWorkspacePage : Page
 
     private void FilterSortCombo_SelectionChanged(object sender, SelectionChangedEventArgs args)
     {
-        if (!syncingFilterControls && FilterSortCombo.SelectedIndex is >= 0 and <= 1)
+        if (!syncingFilterControls && FilterSortCombo.SelectedIndex is >= 0 and <= 2)
             ViewModel.SetSortOrder((NoteSortOrder)FilterSortCombo.SelectedIndex);
     }
 
@@ -448,6 +465,9 @@ public sealed partial class NotesWorkspacePage : Page
 
     private void SortByModified_Click(object sender, RoutedEventArgs args) =>
         ViewModel.SetSortOrder(NoteSortOrder.ModifiedDescending);
+
+    private void SortByCreated_Click(object sender, RoutedEventArgs args) =>
+        ViewModel.SetSortOrder(NoteSortOrder.CreatedDescending);
 
     private void SortByTitle_Click(object sender, RoutedEventArgs args) =>
         ViewModel.SetSortOrder(NoteSortOrder.TitleAscending);
@@ -778,6 +798,7 @@ public sealed partial class NotesWorkspacePage : Page
     private ContentDialog CreateDialog(string titleKey, string primaryKey, object content) => new()
     {
         XamlRoot = XamlRoot,
+        RequestedTheme = ActualTheme,
         Title = ViewModel.Text(titleKey),
         Content = content,
         PrimaryButtonText = ViewModel.Text(primaryKey),

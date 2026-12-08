@@ -12,6 +12,7 @@
         <KeyboardAccelerator Key="N" Modifiers="Control" Invoked="FocusQuickAdd_Invoked" />
         <KeyboardAccelerator Key="N" Modifiers="Control,Shift" Invoked="NewDraftWithDetails_Invoked" />
         <KeyboardAccelerator Key="F" Modifiers="Control" Invoked="FocusSearch_Invoked" />
+        <KeyboardAccelerator Key="Z" Modifiers="Control" Invoked="UndoDelete_Invoked" />
         <KeyboardAccelerator Key="Escape" Invoked="Escape_Invoked" />
     </Page.KeyboardAccelerators>
 
@@ -25,6 +26,14 @@
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
             <Setter Property="Margin" Value="0,1" />
             <Setter Property="Padding" Value="8,0,8,0" />
+        </Style>
+
+        <Style x:Key="SmartListGearBadgeStyle" TargetType="Border">
+            <Setter Property="Background" Value="{ThemeResource SolidBackgroundFillColorBaseBrush}" />
+        </Style>
+
+        <Style x:Key="SmartListGearIconStyle" TargetType="FontIcon">
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
         </Style>
 
         <DataTemplate x:Key="ReminderRowTemplate" x:DataType="library:ReminderRow">
@@ -454,6 +463,18 @@
                                 <FontIcon FontSize="14" Glyph="&#xE712;" />
                                 <Button.Flyout>
                                     <MenuFlyout Opening="ListActions_Opening">
+                                        <MenuFlyoutSubItem x:Name="SortBySubMenu">
+                                            <ToggleMenuFlyoutItem x:Name="SortManualItem" Click="SortByList_Click" Tag="manual" />
+                                            <MenuFlyoutSeparator />
+                                            <ToggleMenuFlyoutItem x:Name="SortDueAscItem" Click="SortByList_Click" Tag="displayDate_asc" />
+                                            <ToggleMenuFlyoutItem x:Name="SortDueDescItem" Click="SortByList_Click" Tag="displayDate_desc" />
+                                            <ToggleMenuFlyoutItem x:Name="SortCreatedDescItem" Click="SortByList_Click" Tag="creationDate_desc" />
+                                            <ToggleMenuFlyoutItem x:Name="SortCreatedAscItem" Click="SortByList_Click" Tag="creationDate_asc" />
+                                            <ToggleMenuFlyoutItem x:Name="SortPriorityDescItem" Click="SortByList_Click" Tag="priority_desc" />
+                                            <ToggleMenuFlyoutItem x:Name="SortPriorityAscItem" Click="SortByList_Click" Tag="priority_asc" />
+                                            <ToggleMenuFlyoutItem x:Name="SortTitleAscItem" Click="SortByList_Click" Tag="title_asc" />
+                                            <ToggleMenuFlyoutItem x:Name="SortTitleDescItem" Click="SortByList_Click" Tag="title_desc" />
+                                        </MenuFlyoutSubItem>
                                         <MenuFlyoutItem
                                             x:Name="ToggleCompletedMenuItem"
                                             AutomationProperties.AutomationId="ToggleCompletedMenu"
@@ -518,6 +539,22 @@
                             IsOpen="{x:Bind ViewModel.HasTransientNotice, Mode=OneWay}"
                             Message="{x:Bind ViewModel.TransientNotice, Mode=OneWay}"
                             Closed="TransientNotice_Closed" />
+
+                        <InfoBar
+                            x:Name="UndoDeleteBar"
+                            AutomationProperties.AutomationId="UndoDeleteBar"
+                            Severity="Informational"
+                            IsClosable="True"
+                            IsOpen="{x:Bind ViewModel.HasUndoDelete, Mode=OneWay}"
+                            Message="{x:Bind ViewModel.UndoDeleteMessage, Mode=OneWay}"
+                            Closed="UndoDeleteBar_Closed">
+                            <InfoBar.ActionButton>
+                                <Button
+                                    x:Name="UndoDeleteButton"
+                                    AutomationProperties.AutomationId="UndoDeleteButton"
+                                    Click="UndoDelete_Click" />
+                            </InfoBar.ActionButton>
+                        </InfoBar>
                     </StackPanel>
 
                     <!-- Flat ListView (supports manual drag reorder when applicable) -->

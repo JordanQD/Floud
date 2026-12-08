@@ -28,6 +28,7 @@ public static class SyncChangesDialog
         var dialog = new ContentDialog
         {
             XamlRoot = root.XamlRoot,
+            RequestedTheme = root.ActualTheme,
             Title = account.Text("CloudQueueDialogTitle"),
             Content = scroll,
             CloseButtonText = account.Text("CloudClose"),
@@ -123,8 +124,8 @@ public static class SyncChangesDialog
                         Padding = new Thickness(12, 10, 12, 10),
                         CornerRadius = new CornerRadius(6),
                         BorderThickness = new Thickness(1),
-                        BorderBrush = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["CardStrokeColorDefaultBrush"],
-                        Background = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["CardBackgroundFillColorDefaultBrush"],
+                        BorderBrush = ResolveThemeBrush(root.ActualTheme, "CardStrokeColorDefaultBrush"),
+                        Background = ResolveThemeBrush(root.ActualTheme, "CardBackgroundFillColorDefaultBrush"),
                         Child = cardStack,
                     });
                 }
@@ -158,7 +159,7 @@ public static class SyncChangesDialog
                         Padding = new Thickness(12, 8, 12, 8),
                         CornerRadius = new CornerRadius(6),
                         BorderThickness = new Thickness(1),
-                        BorderBrush = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["CardStrokeColorDefaultBrush"],
+                        BorderBrush = ResolveThemeBrush(root.ActualTheme, "CardStrokeColorDefaultBrush"),
                         Child = row,
                     });
                 }
@@ -170,5 +171,18 @@ public static class SyncChangesDialog
         var result = await dialog.ShowAsync();
         if (result == ContentDialogResult.Primary)
             await account.UploadPendingNowAsync();
+    }
+
+    private static Microsoft.UI.Xaml.Media.Brush ResolveThemeBrush(ElementTheme theme, string key)
+    {
+        string dictKey = theme == ElementTheme.Light ? "Light" : "Default";
+        if (Application.Current.Resources.ThemeDictionaries.TryGetValue(dictKey, out object? dictObj)
+            && dictObj is ResourceDictionary dict
+            && dict.TryGetValue(key, out object? brushObj)
+            && brushObj is Microsoft.UI.Xaml.Media.Brush themedBrush)
+        {
+            return themedBrush;
+        }
+        return (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources[key];
     }
 }

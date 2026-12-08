@@ -7,6 +7,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Floud.Notes.Library;
 using Microsoft.Windows.ApplicationModel.Resources;
+using Windows.Storage;
 using WinUIRichEditor.Documents;
 
 namespace Floud.Notes;
@@ -14,6 +15,7 @@ namespace Floud.Notes;
 public enum NoteSortOrder
 {
     ModifiedDescending,
+    CreatedDescending,
     TitleAscending,
 }
 
@@ -35,6 +37,8 @@ public enum NoteDateFilter
 public sealed partial class NotesWorkspaceViewModel : ObservableObject
 {
     private const string DraftNoteId = "__floud_draft__";
+    private const string SortOrderSettingKey = "NotesSortOrder";
+    private const string GroupByDateSettingKey = "NotesGroupByDate";
     private readonly ResourceLoader strings = new();
     private readonly List<NoteEntry> notes = [];
     private NoteEntry? activeDraft;
@@ -44,6 +48,7 @@ public sealed partial class NotesWorkspaceViewModel : ObservableObject
     public NotesWorkspaceViewModel(bool isPreview)
     {
         IsPreview = isPreview;
+        RestoreListPreferences();
         AllFolder = new("all", Text("AllNotes"), FolderKind.All);
         TrashFolder = new("trash", Text("RecentlyDeleted"), FolderKind.Trash);
         SelectedFolder = AllFolder;
@@ -87,6 +92,7 @@ public sealed partial class NotesWorkspaceViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasReader), nameof(SelectionIsLocked), nameof(SelectionIsTrashed),
+        nameof(SelectionIsShared), nameof(SharedBannerMessage),
         nameof(IsSelectedNoteUnlocked), nameof(ShowLockedPrompt), nameof(CanToggleChecklist),
         nameof(CanAttachFile), nameof(CanRemoveAttachment), nameof(CanExportMarkdown))]
     public partial NoteEntry? SelectedNote { get; private set; }
@@ -114,7 +120,7 @@ public sealed partial class NotesWorkspaceViewModel : ObservableObject
     public partial bool FilterLockedOnly { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsSortedByModified), nameof(IsSortedByTitle), nameof(SortOrderIndex))]
+    [NotifyPropertyChangedFor(nameof(IsSortedByModified), nameof(IsSortedByCreated), nameof(IsSortedByTitle), nameof(SortOrderIndex))]
     public partial NoteSortOrder SortOrder { get; private set; } = NoteSortOrder.ModifiedDescending;
 
     [ObservableProperty]
@@ -122,6 +128,7 @@ public sealed partial class NotesWorkspaceViewModel : ObservableObject
 
     public bool IsDarkTheme { get; set; }
     public bool IsSortedByModified => SortOrder == NoteSortOrder.ModifiedDescending;
+    public bool IsSortedByCreated => SortOrder == NoteSortOrder.CreatedDescending;
     public bool IsSortedByTitle => SortOrder == NoteSortOrder.TitleAscending;
     public int SortOrderIndex => (int)SortOrder;
     public int SearchScopeIndex => (int)SearchScope;
@@ -164,6 +171,10 @@ public sealed partial class NotesWorkspaceViewModel : ObservableObject
     public bool HasReader => SelectedNote is not null || IsComposing;
     public bool SelectionIsLocked => SelectedNote?.IsLocked == true;
     public bool SelectionIsTrashed => SelectedNote?.IsTrashed == true;
+    public bool SelectionIsShared => SelectedNote?.IsShared == true;
+    public string SharedBannerMessage => SelectedNote?.SharedBy is { Length: > 0 } owner
+        ? string.Format(Text("SharedNoteByBanner"), owner)
+        : Text("SharedNoteBanner");
     public bool CanBrowse => IsReady && Account.CanAct;
     public bool CanCreate => CanBrowse && SelectedFolder.Kind != FolderKind.Trash;
     public bool CanCreateFolder => CanBrowse;
@@ -303,7 +314,7 @@ public sealed partial class NotesWorkspaceViewModel : ObservableObject
 
     private void InsertDraftRow(NoteEntry draft)
     {
-        string bucketName = GroupByDate && SortOrder == NoteSortOrder.ModifiedDescending
+        string bucketName = GroupByDate && SortOrder is NoteSortOrder.ModifiedDescending or NoteSortOrder.CreatedDescending
             ? Text("DateGroupToday")
             : Text("NotesGroup");
 
@@ -397,6 +408,7 @@ public sealed partial class NotesWorkspaceViewModel : ObservableObject
         if (SortOrder == order)
             return;
         SortOrder = order;
+        SaveListPreferences();
         ReapplyCurrentGroups();
     }
 
@@ -405,7 +417,41 @@ public sealed partial class NotesWorkspaceViewModel : ObservableObject
         if (GroupByDate == enabled)
             return;
         GroupByDate = enabled;
+        SaveListPreferences();
         ReapplyCurrentGroups();
+    }
+
+    private void RestoreListPreferences()
+    {
+        try
+        {
+            var values = ApplicationData.Current.LocalSettings.Values;
+            if (values.TryGetValue(SortOrderSettingKey, out object? sortObj)
+                && sortObj is int sortValue && Enum.IsDefined((NoteSortOrder)sortValue))
+            {
+                SortOrder = (NoteSortOrder)sortValue;
+            }
+            if (values.TryGetValue(GroupByDateSettingKey, out object? groupObj) && groupObj is bool groupValue)
+            {
+                GroupByDate = groupValue;
+            }
+        }
+        catch
+        {
+        }
+    }
+
+    private void SaveListPreferences()
+    {
+        try
+        {
+            var values = ApplicationData.Current.LocalSettings.Values;
+            values[SortOrderSettingKey] = (int)SortOrder;
+            values[GroupByDateSettingKey] = GroupByDate;
+        }
+        catch
+        {
+        }
     }
 
     public void SetSearchScope(NoteSearchScope scope)
@@ -458,6 +504,7 @@ public sealed partial class NotesWorkspaceViewModel : ObservableObject
         FilterLockedOnly = false;
         SortOrder = NoteSortOrder.ModifiedDescending;
         GroupByDate = true;
+        SaveListPreferences();
         TriggerFilterRefresh();
     }
 
@@ -555,7 +602,7 @@ public sealed partial class NotesWorkspaceViewModel : ObservableObject
 
     public async Task RenameFolderAsync(NotesFolder folder, string name)
     {
-        if (!CanBrowse || !IsRegularFolder(folder) || string.IsNullOrWhiteSpace(name))
+        if (!CanBrowse || !IsRegularFolder(folder) || folder.IsShared || string.IsNullOrWhiteSpace(name))
             return;
         if (IsPreview)
             folder.Name = name.Trim();
@@ -564,7 +611,7 @@ public sealed partial class NotesWorkspaceViewModel : ObservableObject
     }
 
     public bool CanRemoveFolder(NotesFolder folder) =>
-        CanBrowse && IsRegularFolder(folder)
+        CanBrowse && IsRegularFolder(folder) && !folder.IsShared
         && (IsPreview ? notes.All(note => note.FolderId != folder.Id) : removableFolders.Contains(folder.Id));
 
     public async Task RemoveFolderAsync(NotesFolder folder)
@@ -638,6 +685,10 @@ public sealed partial class NotesWorkspaceViewModel : ObservableObject
     {
         NoteEntry[] sorted = SortOrder switch
         {
+            NoteSortOrder.CreatedDescending => filtered
+                .OrderByDescending(note => note.Created ?? note.Modified)
+                .ThenByDescending(note => note.Modified)
+                .ToArray(),
             NoteSortOrder.TitleAscending => filtered
                 .OrderBy(note => note.Title, StringComparer.CurrentCultureIgnoreCase)
                 .ThenByDescending(note => note.Modified)
@@ -659,10 +710,12 @@ public sealed partial class NotesWorkspaceViewModel : ObservableObject
             .Where(note => SelectedFolder.Kind == FolderKind.Trash || !note.IsPinned)
             .ToArray();
 
-        if (GroupByDate && SortOrder == NoteSortOrder.ModifiedDescending)
+        if (GroupByDate && SortOrder is NoteSortOrder.ModifiedDescending or NoteSortOrder.CreatedDescending)
         {
             DateTime today = DateTime.Now.Date;
-            foreach (var bucket in unpinned.GroupBy(note => GetDateBucket(note.Modified, today)))
+            foreach (var bucket in unpinned.GroupBy(note => GetDateBucket(
+                SortOrder == NoteSortOrder.CreatedDescending ? (note.Created ?? note.Modified) : note.Modified,
+                today)))
                 desiredGroups.Add((bucket.Key, bucket.ToList()));
         }
         else if (unpinned.Length > 0)

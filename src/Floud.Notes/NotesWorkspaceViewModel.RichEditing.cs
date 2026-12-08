@@ -192,25 +192,52 @@ public sealed partial class NotesWorkspaceViewModel
                     bool written = await Account.SaveQueuedAsync(async session =>
                     {
                         saved = await session.StoreFormattedNoteAsync(original, value.Text, value.Spans, folder);
-                    });
+                    }, reportError: original is null);
 
-                    // Recover automatically if a background sync refreshed the note's metadata/timestamp in SQLite.
-                    if (!written && original is not null)
+                    // Recover automatically if a background sync refreshed the note's metadata, timestamp, or spans in SQLite.
+                    for (int attempt = 0; !written && original is not null && attempt < 3; attempt++)
                     {
+                        if (attempt > 0 || Account.IsSyncing)
+                            await Task.Delay(150);
+
                         NoteDocument? latest = await Account.ReadAsync(session => session.NoteAsync(original.Id));
-                        bool canRebase = latest is { Locked: false, SdkEditable: true }
-                            && (paragraph is null
-                                ? (latest.Text == original.Text || (forceRefreshBase && !latest.Text.Contains('\uFFFC')))
-                                : (latest.Text == original.Text && latest.Spans.SequenceEqual(original.Spans)));
-                        if (canRebase)
+                        if (latest is not { Locked: false, SdkEditable: true })
+                            break;
+
+                        FormattedNoteText? rebasedValue = value;
+                        bool canRebase;
+                        if (paragraph is null)
                         {
-                            liveDocument = latest;
-                            original = latest;
-                            written = await Account.SaveQueuedAsync(async session =>
-                            {
-                                saved = await session.StoreFormattedNoteAsync(latest, value.Text, value.Spans, folder);
-                            });
+                            canRebase = latest.Text == original.Text
+                                || (!latest.Text.Contains('\uFFFC')
+                                    && (forceRefreshBase
+                                        || string.Equals(latest.Text.TrimEnd('\n'), original.Text.TrimEnd('\n'), StringComparison.Ordinal)));
                         }
+                        else
+                        {
+                            bool sameText = latest.Text == original.Text;
+                            if (sameText)
+                            {
+                                rebasedValue = NoteFormattedDraft.ReplaceParagraph(latest, paragraph, edited!);
+                                canRebase = rebasedValue is not null;
+                            }
+                            else
+                            {
+                                canRebase = false;
+                            }
+                        }
+
+                        if (!canRebase || rebasedValue is null)
+                            break;
+
+                        liveDocument = latest;
+                        original = latest;
+                        value = rebasedValue;
+                        bool isLastAttempt = attempt == 2;
+                        written = await Account.SaveQueuedAsync(async session =>
+                        {
+                            saved = await session.StoreFormattedNoteAsync(latest, value.Text, value.Spans, folder);
+                        }, reportError: isLastAttempt);
                     }
 
                     if (!written)
