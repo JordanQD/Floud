@@ -30,6 +30,7 @@ public sealed partial class RemindersWorkspaceViewModel
     private int liveRequest;
     private int metaRequest;
     private bool accountAttached;
+    private (string ReminderId, string? ListId)? pendingAlertFocus;
 
     public void AttachAccount()
     {
@@ -216,6 +217,9 @@ public sealed partial class RemindersWorkspaceViewModel
             await SearchLiveAsync(committedQuery, silent);
         else
             await LoadLiveViewAsync(targetId, silent);
+
+        if (pendingAlertFocus is not null)
+            await ApplyPendingAlertFocusAsync();
     }
 
     private async Task LoadLiveViewAsync(string id, bool silent = false)
@@ -575,6 +579,55 @@ public sealed partial class RemindersWorkspaceViewModel
     public async Task DiscardRefusedChangeAsync(long changeId)
     {
         await Account.WriteAsync(session => session.DiscardRefusedChangeAsync(changeId), queued: false);
+    }
+
+    public void QueueAlertFocus(string reminderId, string? listId)
+    {
+        if (string.IsNullOrWhiteSpace(reminderId))
+            return;
+
+        pendingAlertFocus = (reminderId, listId);
+        if (IsReady && Account.ShowLibrary)
+            _ = ApplyPendingAlertFocusAsync();
+    }
+
+    public async Task CompleteFromAlertAsync(string reminderId)
+    {
+        if (IsPreview || string.IsNullOrWhiteSpace(reminderId) || !Account.ShowLibrary)
+            return;
+
+        await Account.WriteAsync(session => session.CompleteReminderAsync(reminderId, true), queued: true);
+        await RefreshLiveAsync(silent: true);
+    }
+
+    public async Task SnoozeFromAlertAsync(string reminderId, int minutes)
+    {
+        if (IsPreview || string.IsNullOrWhiteSpace(reminderId) || !Account.ShowLibrary)
+            return;
+
+        long until = DateTimeOffset.UtcNow.AddMinutes(Math.Clamp(minutes, 1, 24 * 60)).ToUnixTimeSeconds();
+        await Account.WriteAsync(session => session.SnoozeReminderAsync(reminderId, until), queued: false, refreshLibrary: false);
+    }
+
+    private async Task ApplyPendingAlertFocusAsync()
+    {
+        if (pendingAlertFocus is not { } target || !IsReady || !Account.ShowLibrary)
+            return;
+
+        pendingAlertFocus = null;
+        string destinationId = !string.IsNullOrWhiteSpace(target.ListId) && lists.Any(list => list.Id == target.ListId)
+            ? target.ListId
+            : All;
+
+        if (!string.Equals(SelectedId, destinationId, StringComparison.Ordinal))
+        {
+            Select(destinationId);
+            await RefreshLiveAsync(silent: true);
+        }
+
+        ReminderEntry? match = reminders.FirstOrDefault(item => item.Id == target.ReminderId);
+        if (match is not null)
+            await OpenDetailsAsync(match);
     }
 
     private static ReminderEntry ToEntry(ReminderItem item)

@@ -92,9 +92,6 @@ public sealed partial class RemindersWorkspacePage : Page
     public static Visibility ShowText(string value) => Show(!string.IsNullOrWhiteSpace(value));
     public static double CompletedOpacity(bool completed) => completed ? 0.55 : 1.0;
 
-    public static Brush DueBrush(bool overdue) => (Brush)Application.Current.Resources[
-        overdue ? "SystemFillColorCriticalBrush" : "TextFillColorSecondaryBrush"];
-
     private void ApplyLocalizedMenuChrome()
     {
         ToolTipService.SetToolTip(DetailsToggleButton, ViewModel.Text("DetailsPaneTooltip"));
@@ -280,6 +277,36 @@ public sealed partial class RemindersWorkspacePage : Page
             case nameof(RemindersWorkspaceViewModel.IsInspectorOpen):
                 UpdateInspectorLayout();
                 break;
+            case nameof(RemindersWorkspaceViewModel.SelectedReminder):
+                SyncListSelection();
+                break;
+            case nameof(RemindersWorkspaceViewModel.Rows):
+            case nameof(RemindersWorkspaceViewModel.GroupedRows):
+                DispatcherQueue.TryEnqueue(SyncListSelection);
+                break;
+        }
+    }
+
+    private void SyncListSelection()
+    {
+        string? selectedId = ViewModel.SelectedReminder?.Id;
+        if (ViewModel.IsGroupedView)
+        {
+            ReminderList.SelectedItem = null;
+            ReminderRow? match = selectedId is null
+                ? null
+                : ViewModel.GroupedRows.SelectMany(g => g).FirstOrDefault(r => r.Id == selectedId);
+            if (!ReferenceEquals(GroupedReminderList.SelectedItem, match))
+                GroupedReminderList.SelectedItem = match;
+        }
+        else
+        {
+            GroupedReminderList.SelectedItem = null;
+            ReminderRow? match = selectedId is null
+                ? null
+                : ViewModel.Rows.FirstOrDefault(r => r.Id == selectedId);
+            if (!ReferenceEquals(ReminderList.SelectedItem, match))
+                ReminderList.SelectedItem = match;
         }
     }
 

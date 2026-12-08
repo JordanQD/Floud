@@ -10,23 +10,35 @@ internal sealed class HostRpcDispatcher
     private readonly LocalCloudBackend backend;
     private readonly HostPushHub pushHub;
     private readonly Func<long, HostAccountStateEvent, Task> broadcastAccountState;
+    private readonly Func<HostSettings> getSettings;
+    private readonly Func<HostSettings, Task> updateSettings;
+    private readonly Action onRemindersChanged;
 
     public HostRpcDispatcher(
         LocalCloudBackend backend,
         HostPushHub pushHub,
-        Func<long, HostAccountStateEvent, Task> broadcastAccountState)
+        Func<long, HostAccountStateEvent, Task> broadcastAccountState,
+        Func<HostSettings> getSettings,
+        Func<HostSettings, Task> updateSettings,
+        Action onRemindersChanged)
     {
         this.backend = backend;
         this.pushHub = pushHub;
         this.broadcastAccountState = broadcastAccountState;
+        this.getSettings = getSettings;
+        this.updateSettings = updateSettings;
+        this.onRemindersChanged = onRemindersChanged;
     }
 
     public async Task<IpcFrame> DispatchAsync(long clientId, IpcFrame request)
     {
         try
         {
-            JsonElement? result = await HandleMethodAsync(clientId, request.Method ?? string.Empty, request.Payload)
+            string method = request.Method ?? string.Empty;
+            JsonElement? result = await HandleMethodAsync(clientId, method, request.Payload)
                 .ConfigureAwait(false);
+            if (MayAffectReminderAlarms(method))
+                onRemindersChanged();
             return new IpcFrame("res", Id: request.Id, Payload: result);
         }
         catch (Exception error)
@@ -56,6 +68,14 @@ internal sealed class HostRpcDispatcher
                     Environment.ProcessId,
                     FloudProfile.StateDirectory,
                     backend.IsOpen));
+            }
+            case "Host.GetSettings":
+                return HostJson.ToElement(getSettings());
+            case "Host.SetSettings":
+            {
+                var settings = HostJson.Deserialize<HostSettings>(payload) ?? new HostSettings();
+                await updateSettings(settings).ConfigureAwait(false);
+                return null;
             }
 
             // Account & Session
@@ -486,4 +506,11 @@ internal sealed class HostRpcDispatcher
                 throw new InvalidOperationException($"Unknown Floud.Host IPC method: {method}");
         }
     }
+
+    private static bool MayAffectReminderAlarms(string method) => method is
+        "Session.Restore" or "Session.SignIn" or "Session.Verify" or "Session.RequestAccess" or "Session.FollowAccess"
+        or "Sync.PullIncremental" or "Sync.Full"
+        or "Reminders.Create" or "Reminders.CreateWithOptions" or "Reminders.Update"
+        or "Reminders.Complete" or "Reminders.Delete" or "Reminders.DeleteWithUndo" or "Reminders.RestoreDeleted"
+        or "Reminders.Snooze" or "Reminders.SetEarlyAlert" or "Reminders.SetRepeat" or "Reminders.ClearCompleted";
 }

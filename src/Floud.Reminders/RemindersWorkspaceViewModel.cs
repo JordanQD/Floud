@@ -1382,10 +1382,14 @@ public sealed partial class RemindersWorkspaceViewModel(bool isPreview) : Observ
                     : date < today;
             }
 
+            string? tzSuffix = item.Time is TimeOnly tzClock
+                ? FormatForeignTimeZoneSuffix(date, tzClock, item.TimeZone)
+                : null;
+
             if (hideDateInMetadata)
             {
                 if (item.Time is TimeOnly clock)
-                    details.Add(clock.ToString("t", CultureInfo.CurrentCulture));
+                    details.Add(clock.ToString("t", CultureInfo.CurrentCulture) + (tzSuffix ?? string.Empty));
             }
             else
             {
@@ -1395,7 +1399,7 @@ public sealed partial class RemindersWorkspaceViewModel(bool isPreview) : Observ
                         ? Text("BucketTomorrow")
                         : date.ToString("d", CultureInfo.CurrentCulture);
                 if (item.Time is TimeOnly time)
-                    due += " " + time.ToString("t", CultureInfo.CurrentCulture);
+                    due += " " + time.ToString("t", CultureInfo.CurrentCulture) + (tzSuffix ?? string.Empty);
                 details.Add(due);
             }
         }
@@ -1408,10 +1412,6 @@ public sealed partial class RemindersWorkspaceViewModel(bool isPreview) : Observ
         tagsByReminder.TryGetValue(item.Id, out var rTags);
         string repeatLabel = ReminderRepeatHelper.FormatRepeatShort(
             item.RecurFrequency, item.RecurInterval, meta?.DaysOfWeek, Text);
-        string? tzText = !string.IsNullOrWhiteSpace(item.TimeZone)
-            && !string.Equals(item.TimeZone, TimeZoneInfo.Local.Id, StringComparison.OrdinalIgnoreCase)
-            ? item.TimeZone
-            : null;
         string? colorHex = list?.CloudColor
             ?? (list is not null ? ReminderAppearance.Colors12[Math.Clamp(list.ColorIndex, 0, 11)].Hex : null);
 
@@ -1429,10 +1429,38 @@ public sealed partial class RemindersWorkspaceViewModel(bool isPreview) : Observ
             Url: meta?.Url,
             IsUrgent: meta?.Urgent == true,
             LocationText: meta?.LocationText,
-            MessagingText: meta?.MessagingText,
-            TimeZoneText: tzText,
+            MessagingText: !string.IsNullOrWhiteSpace(meta?.MessagingText)
+                ? Format("MessagingPrefix", meta.MessagingText)
+                : null,
+            TimeZoneText: null,
             EndsOnNextTick: endingRepeatingIds.Contains(item.Id),
             ListColorHex: colorHex);
+    }
+
+    private static string? FormatForeignTimeZoneSuffix(DateOnly date, TimeOnly time, string? timeZoneId)
+    {
+        if (string.IsNullOrWhiteSpace(timeZoneId))
+            return null;
+        if (!TimeZoneInfo.TryFindSystemTimeZoneById(timeZoneId, out TimeZoneInfo? targetTz))
+            return null;
+
+        DateTimeOffset localInstant = new(date.ToDateTime(time));
+        TimeSpan localOffset = TimeZoneInfo.Local.GetUtcOffset(localInstant);
+        TimeSpan targetOffset = targetTz.GetUtcOffset(localInstant);
+        if (targetOffset == localOffset)
+            return null;
+
+        DateTimeOffset targetTime = TimeZoneInfo.ConvertTime(localInstant, targetTz);
+        string sign = targetOffset >= TimeSpan.Zero ? "+" : "-";
+        TimeSpan abs = targetOffset.Duration();
+        string gmt = abs == TimeSpan.Zero
+            ? "GMT"
+            : abs.Minutes == 0
+                ? $"GMT{sign}{(int)abs.TotalHours}"
+                : $"GMT{sign}{(int)abs.TotalHours}:{abs.Minutes:D2}";
+        string timeStr = targetTime.ToString("t", CultureInfo.CurrentCulture);
+        bool isChinese = CultureInfo.CurrentUICulture.Name.StartsWith("zh", StringComparison.OrdinalIgnoreCase);
+        return isChinese ? $"（{timeStr} {gmt}）" : $" ({timeStr} {gmt})";
     }
 
     private bool MatchesPreviewSmartList(ReminderEntry item, PreviewSmartList sl)

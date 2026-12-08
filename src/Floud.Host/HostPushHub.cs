@@ -14,21 +14,60 @@ internal sealed class HostPushHub : IAsyncDisposable
     private static readonly string[] AllContainers = ["com.apple.notes", "com.apple.reminders"];
 
     private readonly LocalCloudBackend backend;
+    private readonly HostPowerAndNetworkMonitor powerMonitor;
     private readonly Func<long, HostPushEvent, Task> sendPushEvent;
+    private readonly Action<CloudLibrary?> onBackgroundChanged;
     private readonly SemaphoreSlim gate = new(1);
     private readonly ConcurrentDictionary<(long ClientId, CloudLibrary Library), PushWindowPresence> subscriptions = new();
 
     private CloudPushWatcher? watcher;
     private CancellationTokenSource? loopCts;
     private Task? loopTask;
+    private volatile bool keepAliveInBackground;
     private volatile bool isChannelUp;
     private volatile bool disposed;
 
-    public HostPushHub(LocalCloudBackend backend, Func<long, HostPushEvent, Task> sendPushEvent)
+    public HostPushHub(
+        LocalCloudBackend backend,
+        HostPowerAndNetworkMonitor powerMonitor,
+        Func<long, HostPushEvent, Task> sendPushEvent,
+        Action<CloudLibrary?> onBackgroundChanged,
+        bool keepAliveInBackground)
     {
         this.backend = backend;
+        this.powerMonitor = powerMonitor;
         this.sendPushEvent = sendPushEvent;
+        this.onBackgroundChanged = onBackgroundChanged;
+        this.keepAliveInBackground = keepAliveInBackground;
     }
+
+    public bool HasSubscriber(CloudLibrary library) =>
+        subscriptions.Keys.Any(key => key.Library == library);
+
+    public async Task SetKeepAliveInBackgroundAsync(bool keepAlive)
+    {
+        keepAliveInBackground = keepAlive;
+        if (keepAlive && backend.IsOpen && backend.IsLibraryReady)
+        {
+            await EnsureWatcherRunningAsync().ConfigureAwait(false);
+            ApplyAggregatedPresence();
+        }
+        else if (!keepAlive && subscriptions.IsEmpty)
+        {
+            await StopWatcherAsync().ConfigureAwait(false);
+        }
+    }
+
+    public async Task EnsureBackgroundWatcherAsync()
+    {
+        if (disposed || !keepAliveInBackground || !backend.IsOpen || !backend.IsLibraryReady)
+            return;
+
+        await EnsureWatcherRunningAsync().ConfigureAwait(false);
+        ApplyAggregatedPresence();
+    }
+
+    public void RefreshPresenceForPowerChange() => ApplyAggregatedPresence();
 
     public async Task SubscribeAsync(long clientId, CloudLibrary library, PushWindowPresence presence)
     {
@@ -50,7 +89,7 @@ internal sealed class HostPushHub : IAsyncDisposable
     {
         subscriptions.TryRemove((clientId, library), out _);
         ApplyAggregatedPresence();
-        if (subscriptions.IsEmpty)
+        if (subscriptions.IsEmpty && !keepAliveInBackground)
             await StopWatcherAsync().ConfigureAwait(false);
     }
 
@@ -67,7 +106,7 @@ internal sealed class HostPushHub : IAsyncDisposable
             return;
 
         ApplyAggregatedPresence();
-        if (subscriptions.IsEmpty)
+        if (subscriptions.IsEmpty && !keepAliveInBackground)
             await StopWatcherAsync().ConfigureAwait(false);
     }
 
@@ -131,6 +170,16 @@ internal sealed class HostPushHub : IAsyncDisposable
                     case PushEventKind.Changed:
                         CloudLibrary? target = MapService(ev.Service);
                         await BroadcastAsync(target, ev).ConfigureAwait(false);
+                        // If no UI client is subscribed for the changed library, pull incrementally in background.
+                        if (target is null)
+                        {
+                            if (!HasSubscriber(CloudLibrary.Notes) || !HasSubscriber(CloudLibrary.Reminders))
+                                onBackgroundChanged(null);
+                        }
+                        else if (!HasSubscriber(target.Value))
+                        {
+                            onBackgroundChanged(target);
+                        }
                         break;
                     case PushEventKind.ReauthRequired:
                         isChannelUp = false;
@@ -191,15 +240,32 @@ internal sealed class HostPushHub : IAsyncDisposable
             return;
 
         PushWindowPresence effective = PushWindowPresence.Hidden;
-        foreach (PushWindowPresence presence in subscriptions.Values)
+        if (!powerMonitor.IsSuspended)
         {
-            if (presence == PushWindowPresence.Focused)
+            foreach (PushWindowPresence presence in subscriptions.Values)
             {
-                effective = PushWindowPresence.Focused;
-                break;
+                if (presence == PushWindowPresence.Focused)
+                {
+                    effective = PushWindowPresence.Focused;
+                    break;
+                }
+                if (presence == PushWindowPresence.Open)
+                    effective = PushWindowPresence.Open;
             }
-            if (presence == PushWindowPresence.Open)
-                effective = PushWindowPresence.Open;
+
+            // Power-aware throttling (aligned with Skykeep push.rs + power.rs):
+            // - Battery Saver downgrades Focused -> Open, Open -> Hidden.
+            // - On Battery downgrades Open -> Hidden (keeps Focused responsive while typing).
+            if (powerMonitor.IsBatterySaver)
+            {
+                effective = effective == PushWindowPresence.Focused
+                    ? PushWindowPresence.Open
+                    : PushWindowPresence.Hidden;
+            }
+            else if (powerMonitor.IsOnBattery && effective == PushWindowPresence.Open)
+            {
+                effective = PushWindowPresence.Hidden;
+            }
         }
 
         active.SetPresence(effective);

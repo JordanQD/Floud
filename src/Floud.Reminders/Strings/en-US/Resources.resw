@@ -37,7 +37,7 @@
   <data name="ReminderCount" xml:space="preserve"><value>{0:N0} reminders</value></data>
   <data name="CompleteNamed" xml:space="preserve"><value>Complete {0}</value></data>
   <data name="ReopenNamed" xml:space="preserve"><value>Mark {0} incomplete</value></data>
-  <data name="Details" xml:space="preserve"><value>Reminder details</value></data>
+  <data name="Details" xml:space="preserve"><value>Details</value></data>
   <data name="Complete" xml:space="preserve"><value>Mark complete</value></data>
   <data name="Reopen" xml:space="preserve"><value>Mark incomplete</value></data>
   <data name="Flag" xml:space="preserve"><value>Flag</value></data>
@@ -220,7 +220,7 @@
   <data name="UrlPlaceholder" xml:space="preserve"><value>https://example.com</value></data>
   <data name="OpenUrl" xml:space="preserve"><value>Open link</value></data>
   <data name="AttachmentsLabel" xml:space="preserve"><value>Images</value></data>
-  <data name="MoreInfoLabel" xml:space="preserve"><value>Triggers and info</value></data>
+  <data name="MoreInfoLabel" xml:space="preserve"><value>Location &amp; People</value></data>
   <data name="UrgentBadge" xml:space="preserve"><value>Urgent</value></data>
   <data name="LocationArriving" xml:space="preserve"><value>Arriving: {0}</value></data>
   <data name="LocationLeaving" xml:space="preserve"><value>Leaving: {0}</value></data>
@@ -307,4 +307,17 @@
   <data name="SortByTitleDesc" xml:space="preserve"><value>Title (Z → A)</value></data>
   <data name="UndoAction" xml:space="preserve"><value>Undo</value></data>
   <data name="DeletedReminderNotice" xml:space="preserve"><value>Deleted "{0}"</value></data>
+  <data name="CloudBackgroundSyncHeader" xml:space="preserve"><value>Keep syncing in background when closed</value></data>
+  <data name="CloudReminderNotificationsHeader" xml:space="preserve"><value>Reminders due notifications</value></data>
+  <data name="CloudStartupSyncHeader" xml:space="preserve"><value>Start background sync silently at sign-in</value></data>
+  <data name="CloudStartupDisabledBySystem" xml:space="preserve"><value>Disabled in Windows Startup settings. Re-enable it in Task Manager → Startup apps.</value></data>
+  <data name="CloudToggleOn" xml:space="preserve"><value>On</value></data>
+  <data name="CloudToggleOff" xml:space="preserve"><value>Off</value></data>
+  <data name="TimeZoneLabel" xml:space="preserve"><value>Time Zone</value></data>
+  <data name="FlagLabel" xml:space="preserve"><value>Flag</value></data>
+  <data name="UrgentLabel" xml:space="preserve"><value>Urgent</value></data>
+  <data name="SdkReadOnlyHint" xml:space="preserve"><value>Read-only: editing is not yet supported by the current iCloud engine.</value></data>
+  <data name="AttachmentDownload" xml:space="preserve"><value>Download</value></data>
+  <data name="AttachmentOpen" xml:space="preserve"><value>Open</value></data>
+  <data name="AttachmentSaveCopy" xml:space="preserve"><value>Save copy</value></data>
 </root>

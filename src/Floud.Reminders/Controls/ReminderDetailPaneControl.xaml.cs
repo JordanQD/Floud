@@ -7,6 +7,8 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
+using Microsoft.Windows.Storage.Pickers;
+using Windows.Storage;
 using Windows.Storage.Streams;
 using Windows.System;
 
@@ -29,6 +31,22 @@ public sealed partial class ReminderDetailPaneControl : UserControl
     {
         InitializeComponent();
         BuildWeekdayButtons();
+        ActualThemeChanged += (_, _) => RefreshDisabledControlThemes();
+    }
+
+    private void RefreshDisabledControlThemes()
+    {
+        // Work around WinUI 3 caching stale Disabled VisualState brushes on disabled controls across theme switches.
+        if (!UrgentToggle.IsEnabled)
+        {
+            UrgentToggle.IsEnabled = true;
+            UrgentToggle.IsEnabled = false;
+        }
+        if (!TimeZoneCombo.IsEnabled)
+        {
+            TimeZoneCombo.IsEnabled = true;
+            TimeZoneCombo.IsEnabled = false;
+        }
     }
 
     public bool ShowChrome
@@ -109,6 +127,8 @@ public sealed partial class ReminderDetailPaneControl : UserControl
         ToolTipService.SetToolTip(ClearDateButton, viewModel.Text("ClearDate"));
         AllDayCheck.Content = viewModel.Text("AllDay");
         DueTimePicker.Header = viewModel.Text("DueTime");
+        TimeZoneCombo.Header = viewModel.Text("TimeZoneLabel");
+        ToolTipService.SetToolTip(TimeZoneCombo, viewModel.Text("SdkReadOnlyHint"));
         EarlyAlertCombo.Header = viewModel.Text("EarlyAlert");
         EarlyAlertCombo.ItemsSource = ReminderRepeatHelper.EarlyAlertPresets
             .Select(p => viewModel.Text(p.ResourceKey)).ToArray();
@@ -141,7 +161,13 @@ public sealed partial class ReminderDetailPaneControl : UserControl
             viewModel.Text("Priority2"),
             viewModel.Text("Priority3"),
         };
-        FlagCheck.Content = viewModel.Text("Flag");
+        FlagToggle.Header = viewModel.Text("FlagLabel");
+        FlagToggle.OnContent = viewModel.Text("CloudToggleOn");
+        FlagToggle.OffContent = viewModel.Text("CloudToggleOff");
+        UrgentToggle.Header = viewModel.Text("UrgentLabel");
+        UrgentToggle.OnContent = viewModel.Text("CloudToggleOn");
+        UrgentToggle.OffContent = viewModel.Text("CloudToggleOff");
+        ToolTipService.SetToolTip(UrgentToggle, viewModel.Text("SdkReadOnlyHint"));
         TagsLabel.Text = viewModel.Text("Tags");
         NewTagBox.PlaceholderText = viewModel.Text("AddTagPlaceholder");
         AddTagButton.Content = viewModel.Text("AddTagButton");
@@ -150,6 +176,7 @@ public sealed partial class ReminderDetailPaneControl : UserControl
         ToolTipService.SetToolTip(OpenUrlButton, viewModel.Text("OpenUrl"));
         AttachmentsLabel.Text = viewModel.Text("AttachmentsLabel");
         MoreInfoLabel.Text = viewModel.Text("MoreInfoLabel");
+        DeleteButtonText.Text = viewModel.Text("Delete");
         SaveButton.Content = viewModel.Text("Save");
         ToolTipService.SetToolTip(DeleteButton, viewModel.Text("DeleteReminder"));
         ToolTipService.SetToolTip(ClosePaneButton, viewModel.Text("Close"));
@@ -258,7 +285,9 @@ public sealed partial class ReminderDetailPaneControl : UserControl
             RefreshSectionCombo();
 
             PriorityCombo.SelectedIndex = Math.Clamp(viewModel.EditPriority, 0, 3);
-            FlagCheck.IsChecked = viewModel.EditFlagged;
+            FlagToggle.IsOn = viewModel.EditFlagged;
+            UrgentToggle.IsOn = viewModel.DetailUrgent;
+            SyncTimeZoneCombo();
             UrlInput.Text = viewModel.EditUrl;
             UpdateOpenUrlButtonState();
 
@@ -314,7 +343,7 @@ public sealed partial class ReminderDetailPaneControl : UserControl
                 : null;
 
             viewModel.EditPriority = Math.Clamp(PriorityCombo.SelectedIndex, 0, 3);
-            viewModel.EditFlagged = FlagCheck.IsChecked == true;
+            viewModel.EditFlagged = FlagToggle.IsOn;
             viewModel.EditUrl = RemindersWorkspaceViewModel.NormalizeUrl(UrlInput.Text);
         }
         finally
@@ -401,33 +430,77 @@ public sealed partial class ReminderDetailPaneControl : UserControl
         }
 
         MoreInfoSection.Visibility = Visibility.Visible;
-        if (viewModel.DetailUrgent)
-            AddReadOnlyRow("\uE7BA", viewModel.Text("UrgentBadge"));
         if (viewModel.DetailLocationText.Length > 0)
             AddReadOnlyRow("\uE707", viewModel.DetailLocationText);
         if (viewModel.DetailMessagingText.Length > 0)
             AddReadOnlyRow("\uE8BD", viewModel.DetailMessagingText);
-        if (viewModel.DetailTimeZoneText.Length > 0)
-            AddReadOnlyRow("\uE909", viewModel.DetailTimeZoneText);
+    }
+
+    private void SyncTimeZoneCombo()
+    {
+        if (viewModel is null)
+            return;
+
+        string rawTz = viewModel.SelectedReminder?.TimeZone ?? string.Empty;
+        string display;
+        if (!string.IsNullOrWhiteSpace(rawTz) && TimeZoneInfo.TryFindSystemTimeZoneById(rawTz, out TimeZoneInfo? tz))
+            display = FormatTimeZoneDisplay(rawTz, tz);
+        else
+            display = FormatTimeZoneDisplay(
+                TimeZoneInfo.TryConvertWindowsIdToIanaId(TimeZoneInfo.Local.Id, out string? iana) ? iana : TimeZoneInfo.Local.Id,
+                TimeZoneInfo.Local);
+
+        TimeZoneCombo.ItemsSource = new[] { display };
+        TimeZoneCombo.SelectedIndex = 0;
+    }
+
+    private static string FormatTimeZoneDisplay(string label, TimeZoneInfo tz)
+    {
+        TimeSpan offset = tz.GetUtcOffset(DateTimeOffset.Now);
+        string sign = offset >= TimeSpan.Zero ? "+" : "-";
+        TimeSpan abs = offset.Duration();
+        string gmt = abs == TimeSpan.Zero
+            ? "GMT"
+            : abs.Minutes == 0
+                ? $"GMT{sign}{(int)abs.TotalHours}"
+                : $"GMT{sign}{(int)abs.TotalHours}:{abs.Minutes:D2}";
+        return $"{label} ({gmt})";
     }
 
     private void AddReadOnlyRow(string glyph, string text)
     {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        row.Children.Add(new FontIcon
+        var grid = new Grid { ColumnSpacing = 10 };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+        var icon = new FontIcon
         {
             Glyph = glyph,
-            FontSize = 13,
-            Style = (Style)Resources["DetailSecondaryIconStyle"],
-        });
-        row.Children.Add(new TextBlock
+            VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(0, 2, 0, 0),
+            Style = (Style)Resources["DetailInfoCardIconStyle"],
+        };
+        Grid.SetColumn(icon, 0);
+        grid.Children.Add(icon);
+
+        var label = new TextBlock
         {
             Text = text,
-            FontSize = 12,
             TextWrapping = TextWrapping.Wrap,
-            Style = (Style)Resources["DetailSecondaryTextStyle"],
-        });
-        MoreInfoChipsPanel.Children.Add(row);
+            VerticalAlignment = VerticalAlignment.Center,
+            Style = (Style)Resources["DetailInfoCardTextStyle"],
+        };
+        Grid.SetColumn(label, 1);
+        grid.Children.Add(label);
+
+        var card = new Border
+        {
+            Style = (Style)Resources["DetailInfoCardBorderStyle"],
+            Child = grid,
+        };
+        if (viewModel is not null)
+            ToolTipService.SetToolTip(card, viewModel.Text("SdkReadOnlyHint"));
+        MoreInfoChipsPanel.Children.Add(card);
     }
 
     private async Task LoadImageThumbnailsAsync(IReadOnlyList<string> ids)
@@ -454,21 +527,41 @@ public sealed partial class ReminderDetailPaneControl : UserControl
             var img = new Image
             {
                 Source = bmp,
-                Width = 64,
-                Height = 64,
+                Width = 84,
+                Height = 84,
                 Stretch = Stretch.UniformToFill,
             };
+            var menu = new MenuFlyout();
+            var downloadItem = new MenuFlyoutItem
+            {
+                Text = viewModel.Text("AttachmentDownload"),
+                Icon = new FontIcon { Glyph = "\uE896" },
+            };
+            downloadItem.Click += async (_, _) => await SaveImageAttachmentAsync(id, bytes);
+            menu.Items.Add(downloadItem);
+
+            var openItem = new MenuFlyoutItem
+            {
+                Text = viewModel.Text("AttachmentOpen"),
+                Icon = new FontIcon { Glyph = "\uE8A7" },
+            };
+            openItem.Click += async (_, _) => await OpenImageAttachmentAsync(id, bytes);
+            menu.Items.Add(openItem);
+
             var btn = new Button
             {
                 Padding = new Thickness(0),
+                Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+                BorderThickness = new Thickness(0),
                 CornerRadius = new CornerRadius(6),
                 Content = img,
-                Tag = bytes,
+                ContextFlyout = menu,
+                Tag = (id, bytes),
             };
             btn.Click += async (s, _) =>
             {
-                if (s is Button { Tag: byte[] raw })
-                    await ShowImageLightboxAsync(raw);
+                if (s is Button { Tag: ValueTuple<string, byte[]> payload })
+                    await ShowImageLightboxAsync(payload.Item1, payload.Item2);
             };
             AttachmentsPanel.Children.Add(btn);
         }
@@ -477,21 +570,115 @@ public sealed partial class ReminderDetailPaneControl : UserControl
             AttachmentsSection.Visibility = Visibility.Collapsed;
     }
 
-    private async Task ShowImageLightboxAsync(byte[] bytes)
+    private async Task ShowImageLightboxAsync(string attachmentId, byte[] bytes)
     {
         var bmp = await DecodeBitmapAsync(bytes);
-        if (bmp is null || XamlRoot is null || viewModel is null)
+        if (bmp is null || XamlRoot is null || viewModel is null || bmp.PixelWidth <= 0 || bmp.PixelHeight <= 0)
             return;
+
+        double scale = XamlRoot.RasterizationScale > 0 ? XamlRoot.RasterizationScale : 1.0;
+        double naturalWidth = Math.Max(1, bmp.PixelWidth / scale);
+        double naturalHeight = Math.Max(1, bmp.PixelHeight / scale);
+
+        double viewportWidth = XamlRoot.Size.Width > 0 ? XamlRoot.Size.Width : 1200;
+        double viewportHeight = XamlRoot.Size.Height > 0 ? XamlRoot.Size.Height : 800;
+        double maxDialogWidth = Math.Max(420, viewportWidth * 0.90);
+        double maxDialogHeight = Math.Max(340, viewportHeight * 0.90);
+        double maxImageWidth = Math.Max(320, maxDialogWidth - 56);
+        double maxImageHeight = Math.Max(220, maxDialogHeight - 160);
+
+        double fit = Math.Min(1.0, Math.Min(maxImageWidth / naturalWidth, maxImageHeight / naturalHeight));
+        var image = new Image
+        {
+            Source = bmp,
+            Stretch = Stretch.Uniform,
+            Width = Math.Round(naturalWidth * fit),
+            Height = Math.Round(naturalHeight * fit),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+
+        var container = new Grid
+        {
+            MinWidth = 320,
+            MinHeight = 180,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            Children = { image },
+        };
 
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
             RequestedTheme = ActualTheme,
             Title = viewModel.Text("AttachmentsLabel"),
+            Content = container,
+            PrimaryButtonText = viewModel.Text("AttachmentOpen"),
+            SecondaryButtonText = viewModel.Text("AttachmentSaveCopy"),
             CloseButtonText = viewModel.Text("Close"),
-            Content = new Image { Source = bmp, MaxWidth = 640, MaxHeight = 480, Stretch = Stretch.Uniform },
+            DefaultButton = ContentDialogButton.Close,
         };
-        await dialog.ShowAsync();
+        dialog.Resources["ContentDialogMinWidth"] = 368.0;
+        dialog.Resources["ContentDialogMaxWidth"] = maxDialogWidth;
+        dialog.Resources["ContentDialogMaxHeight"] = maxDialogHeight;
+
+        var result = await dialog.ShowAsync();
+        if (result == ContentDialogResult.Primary)
+            await OpenImageAttachmentAsync(attachmentId, bytes);
+        else if (result == ContentDialogResult.Secondary)
+            await SaveImageAttachmentAsync(attachmentId, bytes);
+    }
+
+    private async Task OpenImageAttachmentAsync(string attachmentId, byte[] bytes)
+    {
+        try
+        {
+            string ext = DetectImageExtension(bytes);
+            string folderPath = Path.Combine(Path.GetTempPath(), "Floud", "ReminderAttachments", attachmentId);
+            Directory.CreateDirectory(folderPath);
+            string fullPath = Path.Combine(folderPath, "attachment" + ext);
+            await File.WriteAllBytesAsync(fullPath, bytes);
+            StorageFile storageFile = await StorageFile.GetFileFromPathAsync(fullPath);
+            await Launcher.LaunchFileAsync(storageFile);
+        }
+        catch
+        {
+        }
+    }
+
+    private async Task SaveImageAttachmentAsync(string attachmentId, byte[] bytes)
+    {
+        if (XamlRoot is null)
+            return;
+
+        try
+        {
+            string ext = DetectImageExtension(bytes);
+            var picker = new FileSavePicker(XamlRoot.ContentIslandEnvironment.AppWindowId)
+            {
+                SuggestedFileName = "reminder-image",
+            };
+            picker.FileTypeChoices.Add(ext.TrimStart('.').ToUpperInvariant(), [ext]);
+            PickFileResult? destination = await picker.PickSaveFileAsync();
+            if (destination is not null && !string.IsNullOrWhiteSpace(destination.Path))
+                await File.WriteAllBytesAsync(destination.Path, bytes);
+        }
+        catch
+        {
+        }
+    }
+
+    private static string DetectImageExtension(byte[] bytes)
+    {
+        if (bytes.Length >= 8 && bytes[0] == 0x89 && bytes[1] == 0x50 && bytes[2] == 0x4E && bytes[3] == 0x47)
+            return ".png";
+        if (bytes.Length >= 3 && bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF)
+            return ".jpg";
+        if (bytes.Length >= 4 && bytes[0] == 0x47 && bytes[1] == 0x49 && bytes[2] == 0x46)
+            return ".gif";
+        if (bytes.Length >= 12 && bytes[0] == 0x52 && bytes[1] == 0x49 && bytes[2] == 0x46 && bytes[3] == 0x46)
+            return ".webp";
+        return ".jpg";
     }
 
     private static async Task<BitmapImage?> DecodeBitmapAsync(byte[] bytes)
@@ -524,8 +711,10 @@ public sealed partial class ReminderDetailPaneControl : UserControl
     private void UpdateDateTimeEnabled()
     {
         bool hasDate = DatePicker.Date.HasValue;
+        bool hasTime = hasDate && AllDayCheck.IsChecked == false;
         AllDayCheck.IsEnabled = hasDate;
-        DueTimePicker.IsEnabled = hasDate && AllDayCheck.IsChecked == false;
+        DueTimePicker.IsEnabled = hasTime;
+        TimeZoneCombo.Visibility = hasTime ? Visibility.Visible : Visibility.Collapsed;
         ClearDateButton.IsEnabled = hasDate;
         EarlyAlertCombo.IsEnabled = hasDate;
         if (!hasDate)

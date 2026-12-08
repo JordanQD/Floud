@@ -287,4 +287,10 @@
   <data name="ReaderLink" xml:space="preserve"><value>网页链接</value></data>
   <data name="SharedNoteBanner" xml:space="preserve"><value>他人共享的备忘录（只读，请在 Apple 设备上编辑）。</value></data>
   <data name="SharedNoteByBanner" xml:space="preserve"><value>由 {0} 共享（只读，请在 Apple 设备上编辑）。</value></data>
+  <data name="CloudBackgroundSyncHeader" xml:space="preserve"><value>关闭窗口后继续后台同步</value></data>
+  <data name="CloudReminderNotificationsHeader" xml:space="preserve"><value>提醒事项到期通知</value></data>
+  <data name="CloudStartupSyncHeader" xml:space="preserve"><value>开机静默启动后台同步</value></data>
+  <data name="CloudStartupDisabledBySystem" xml:space="preserve"><value>已被 Windows 启动项设置禁用，请在“任务管理器 → 启动应用”中重新启用。</value></data>
+  <data name="CloudToggleOn" xml:space="preserve"><value>开</value></data>
+  <data name="CloudToggleOff" xml:space="preserve"><value>关</value></data>
 </root>

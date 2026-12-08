@@ -37,7 +37,7 @@
   <data name="ReminderCount" xml:space="preserve"><value>{0:N0} 条提醒事项</value></data>
   <data name="CompleteNamed" xml:space="preserve"><value>完成「{0}」</value></data>
   <data name="ReopenNamed" xml:space="preserve"><value>取消完成「{0}」</value></data>
-  <data name="Details" xml:space="preserve"><value>提醒事项详情</value></data>
+  <data name="Details" xml:space="preserve"><value>详细信息</value></data>
   <data name="Complete" xml:space="preserve"><value>标记为已完成</value></data>
   <data name="Reopen" xml:space="preserve"><value>标记为未完成</value></data>
   <data name="Flag" xml:space="preserve"><value>添加旗标</value></data>
@@ -220,7 +220,7 @@
   <data name="UrlPlaceholder" xml:space="preserve"><value>https://example.com</value></data>
   <data name="OpenUrl" xml:space="preserve"><value>打开链接</value></data>
   <data name="AttachmentsLabel" xml:space="preserve"><value>图片附件</value></data>
-  <data name="MoreInfoLabel" xml:space="preserve"><value>触发条件与元信息</value></data>
+  <data name="MoreInfoLabel" xml:space="preserve"><value>地点与人物</value></data>
   <data name="UrgentBadge" xml:space="preserve"><value>紧急提醒</value></data>
   <data name="LocationArriving" xml:space="preserve"><value>到达：{0}</value></data>
   <data name="LocationLeaving" xml:space="preserve"><value>离开：{0}</value></data>
@@ -307,4 +307,17 @@
   <data name="SortByTitleDesc" xml:space="preserve"><value>标题（Z → A）</value></data>
   <data name="UndoAction" xml:space="preserve"><value>撤销</value></data>
   <data name="DeletedReminderNotice" xml:space="preserve"><value>已删除“{0}”</value></data>
+  <data name="CloudBackgroundSyncHeader" xml:space="preserve"><value>关闭窗口后继续后台同步</value></data>
+  <data name="CloudReminderNotificationsHeader" xml:space="preserve"><value>提醒事项到期通知</value></data>
+  <data name="CloudStartupSyncHeader" xml:space="preserve"><value>开机静默启动后台同步</value></data>
+  <data name="CloudStartupDisabledBySystem" xml:space="preserve"><value>已被 Windows 启动项设置禁用，请在“任务管理器 → 启动应用”中重新启用。</value></data>
+  <data name="CloudToggleOn" xml:space="preserve"><value>开</value></data>
+  <data name="CloudToggleOff" xml:space="preserve"><value>关</value></data>
+  <data name="TimeZoneLabel" xml:space="preserve"><value>时区</value></data>
+  <data name="FlagLabel" xml:space="preserve"><value>旗标</value></data>
+  <data name="UrgentLabel" xml:space="preserve"><value>紧急</value></data>
+  <data name="SdkReadOnlyHint" xml:space="preserve"><value>当前 iCloud 引擎暂仅支持读取 Apple 设备上的设置。</value></data>
+  <data name="AttachmentDownload" xml:space="preserve"><value>下载</value></data>
+  <data name="AttachmentOpen" xml:space="preserve"><value>打开</value></data>
+  <data name="AttachmentSaveCopy" xml:space="preserve"><value>保存副本</value></data>
 </root>

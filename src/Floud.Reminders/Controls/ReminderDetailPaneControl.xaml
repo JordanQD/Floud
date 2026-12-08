@@ -4,10 +4,10 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <UserControl.Resources>
         <Style x:Key="DetailPropertyLabelStyle" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="FontSize" Value="12" />
-            <Setter Property="Margin" Value="0,0,0,6" />
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+            <Setter Property="FontWeight" Value="Normal" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Margin" Value="0,0,0,4" />
         </Style>
         <Style x:Key="DetailSectionBorderStyle" TargetType="Border">
             <Setter Property="Padding" Value="0,10" />
@@ -18,11 +18,20 @@
             <Setter Property="Background" Value="{ThemeResource SubtleFillColorSecondaryBrush}" />
             <Setter Property="BorderBrush" Value="{ThemeResource ControlStrokeColorDefaultBrush}" />
         </Style>
-        <Style x:Key="DetailSecondaryIconStyle" TargetType="FontIcon">
-            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+        <Style x:Key="DetailInfoCardBorderStyle" TargetType="Border">
+            <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
+            <Setter Property="BorderBrush" Value="{ThemeResource ControlStrokeColorDefaultBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="Padding" Value="10,8" />
         </Style>
-        <Style x:Key="DetailSecondaryTextStyle" TargetType="TextBlock">
+        <Style x:Key="DetailInfoCardIconStyle" TargetType="FontIcon">
             <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+            <Setter Property="FontSize" Value="14" />
+        </Style>
+        <Style x:Key="DetailInfoCardTextStyle" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+            <Setter Property="FontSize" Value="13" />
         </Style>
     </UserControl.Resources>
 
@@ -96,6 +105,8 @@
                 x:Name="EditorScroll"
                 Grid.Row="1"
                 Padding="16,4,16,16"
+                BringIntoViewOnFocusChange="False"
+                IsTabStop="False"
                 HorizontalScrollBarVisibility="Disabled"
                 VerticalScrollBarVisibility="Auto">
                 <StackPanel Spacing="0">
@@ -144,6 +155,11 @@
                                 x:Name="DueTimePicker"
                                 HorizontalAlignment="Stretch"
                                 AutomationProperties.AutomationId="DetailTime" />
+                            <ComboBox
+                                x:Name="TimeZoneCombo"
+                                HorizontalAlignment="Stretch"
+                                IsEnabled="False"
+                                AutomationProperties.AutomationId="DetailTimeZone" />
                             <ComboBox
                                 x:Name="EarlyAlertCombo"
                                 HorizontalAlignment="Stretch"
@@ -199,7 +215,7 @@
                         </StackPanel>
                     </Border>
 
-                    <!-- Organization: List, Section, Priority, Flag -->
+                    <!-- Organization: List, Section, Tags, Priority, Flag, Urgent -->
                     <Border Style="{StaticResource DetailSectionBorderStyle}">
                         <StackPanel Spacing="8">
                             <ComboBox
@@ -212,33 +228,33 @@
                                 HorizontalAlignment="Stretch"
                                 AutomationProperties.AutomationId="DetailSection"
                                 Visibility="Collapsed" />
+                            <StackPanel Spacing="6" Margin="0,2,0,2">
+                                <TextBlock x:Name="TagsLabel" Style="{StaticResource DetailPropertyLabelStyle}" Margin="0" />
+                                <StackPanel x:Name="TagChipsPanel" Orientation="Horizontal" Spacing="6" />
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                    <AutoSuggestBox
+                                        x:Name="NewTagBox"
+                                        AutomationProperties.AutomationId="DetailNewTag"
+                                        TextChanged="NewTagBox_TextChanged"
+                                        QuerySubmitted="NewTagBox_QuerySubmitted" />
+                                    <Button
+                                        x:Name="AddTagButton"
+                                        Grid.Column="1"
+                                        AutomationProperties.AutomationId="DetailAddTag"
+                                        Click="AddTagButton_Click" />
+                                </Grid>
+                            </StackPanel>
                             <ComboBox
                                 x:Name="PriorityCombo"
                                 HorizontalAlignment="Stretch"
                                 AutomationProperties.AutomationId="DetailPriority" />
-                            <CheckBox
-                                x:Name="FlagCheck"
+                            <ToggleSwitch
+                                x:Name="FlagToggle"
                                 AutomationProperties.AutomationId="DetailFlag" />
-                        </StackPanel>
-                    </Border>
-
-                    <!-- Tags -->
-                    <Border Style="{StaticResource DetailSectionBorderStyle}">
-                        <StackPanel Spacing="8">
-                            <TextBlock x:Name="TagsLabel" Style="{StaticResource DetailPropertyLabelStyle}" Margin="0" />
-                            <StackPanel x:Name="TagChipsPanel" Orientation="Horizontal" Spacing="6" />
-                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
-                                <AutoSuggestBox
-                                    x:Name="NewTagBox"
-                                    AutomationProperties.AutomationId="DetailNewTag"
-                                    TextChanged="NewTagBox_TextChanged"
-                                    QuerySubmitted="NewTagBox_QuerySubmitted" />
-                                <Button
-                                    x:Name="AddTagButton"
-                                    Grid.Column="1"
-                                    AutomationProperties.AutomationId="DetailAddTag"
-                                    Click="AddTagButton_Click" />
-                            </Grid>
+                            <ToggleSwitch
+                                x:Name="UrgentToggle"
+                                IsEnabled="False"
+                                AutomationProperties.AutomationId="DetailUrgent" />
                         </StackPanel>
                     </Border>
 
@@ -284,7 +300,7 @@
             <Border
                 x:Name="FooterBorder"
                 Grid.Row="2"
-                Padding="16,10"
+                Padding="16,12"
                 BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
                 BorderThickness="0,1,0,0">
                 <StackPanel Spacing="8">
@@ -296,13 +312,25 @@
                     <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                         <Button
                             x:Name="DeleteButton"
+                            Height="32"
+                            Padding="10,0"
+                            VerticalAlignment="Center"
+                            Background="Transparent"
+                            BorderThickness="0"
+                            Foreground="{ThemeResource SystemFillColorCriticalBrush}"
                             AutomationProperties.AutomationId="DetailDelete"
                             Click="DeleteButton_Click">
-                            <FontIcon FontSize="14" Glyph="&#xE74D;" />
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon FontSize="13" Glyph="&#xE74D;" />
+                                <TextBlock x:Name="DeleteButtonText" VerticalAlignment="Center" />
+                            </StackPanel>
                         </Button>
                         <Button
                             x:Name="SaveButton"
                             Grid.Column="2"
+                            Height="32"
+                            MinWidth="88"
+                            VerticalAlignment="Center"
                             Style="{StaticResource AccentButtonStyle}"
                             AutomationProperties.AutomationId="DetailSave"
                             Click="SaveButton_Click" />

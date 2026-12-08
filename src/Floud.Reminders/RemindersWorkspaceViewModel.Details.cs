@@ -146,8 +146,7 @@ public sealed partial class RemindersWorkspaceViewModel
     public bool HasRepeatRule => EditRepeatPresetKey != "never";
     public bool IsWeeklyCustomRepeat => IsCustomRepeat && EditCustomFrequency == 1;
     public bool HasDetailImages => DetailImageAttachmentIds.Count > 0;
-    public bool HasReadOnlyMoreInfo => DetailUrgent || DetailTimeZoneText.Length > 0
-        || DetailLocationText.Length > 0 || DetailMessagingText.Length > 0;
+    public bool HasReadOnlyMoreInfo => DetailLocationText.Length > 0 || DetailMessagingText.Length > 0;
 
     public IReadOnlyList<ReminderSectionInfo> DetailSections =>
         sections.Where(s => s.ListId == EditListId).ToArray();

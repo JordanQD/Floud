@@ -499,6 +499,18 @@ public sealed class CloudSession : IAsyncDisposable
         ? hostClient.CallAsync<SyncResult>("Sync.Full", new SyncRequest(library, uploadPendingChanges))
         : localBackend!.SyncAsync(library, uploadPendingChanges);
 
+    public Task<HostSettings> GetHostSettingsAsync() => hostClient is not null
+        ? hostClient.CallAsync<HostSettings>("Host.GetSettings")
+        : Task.FromResult(HostSettingsStore.Load());
+
+    public Task SetHostSettingsAsync(HostSettings settings)
+    {
+        HostSettingsStore.Save(settings);
+        return hostClient is not null
+            ? hostClient.CallVoidAsync("Host.SetSettings", settings)
+            : Task.CompletedTask;
+    }
+
     public async ValueTask DisposeAsync()
     {
         if (hostClient is not null)

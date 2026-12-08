@@ -407,20 +407,21 @@ Floud 基于 WinUI 3 和 Fluent Design，为 Apple iCloud 备忘录（`Floud.Not
 
 ### 阶段 5.2 · 后台同步与电源管理
 
-- [ ] 由 `Floud.Host` 支持关闭应用窗口后继续排空待上传队列与接收推送
-- [ ] 增量同步调度与窗口焦点感知降频（聚焦高频、后台低频、电池模式降频，对齐 Skykeep `push.rs` + `power.rs`）
-- [ ] 处理网络可用性变化、系统休眠／唤醒恢复与指数退避重试
-- [ ] 可选开机启动（MSIX `StartupTask`）与托盘静默启动、后台资源占用控制
+- [x] 由 `Floud.Host` 支持关闭应用窗口后继续排空待上传队列与接收推送（`HostBackgroundSyncWorker` + `HostPushHub` 后台保活与静默增量拉取）
+- [x] 增量同步调度与窗口焦点感知降频（聚焦高频、后台低频、电池／节能模式降频，通过 `WM_POWERBROADCAST` + `GetSystemPowerStatus` 对齐 Skykeep `push.rs` + `power.rs`）
+- [x] 处理网络可用性变化（`NetworkChange` 防抖）、系统休眠／唤醒恢复（`PBT_APMSUSPEND` / `PBT_APMRESUMEAUTOMATIC`）与电池感知指数退避重试
+- [x] 可选开机静默启动（MSIX `StartupTask` `FloudBackgroundHost`）与设置页开关（`CloudSettings`）、后台无窗口时自动内存整理（`GCCollectionMode.Optimized`）；托盘图标随 5.4 补齐
 
 ### 阶段 5.3 · Windows 通知（Reminders 闹钟）
 
-- [ ] 基于 `Floud.Host` 与 `quince_core::alarms` 实现本地精确提醒调度（单定时器唤醒，处理休眠补发窗口与去重记录）
-- [ ] 接入 Windows App Notifications（Toast），区分应用图标并支持操作按钮：**完成**、**1 小时后提醒（Snooze）**、**打开提醒**
-- [ ] 通过自定义协议激活（如 `floud-alert:`）处理进程已关闭或重启后的通知中心按钮回调
-- [ ] 通知偏好设置、时区与夏令时边界处理
+- [x] 基于 `Floud.Host` 与 `quince_core::alarms` 实现本地精确提醒调度（`HostAlarmScheduler` 单定时器唤醒、24 小时休眠补发窗口与 `MarkAlarmFiredAsync` SQLite 去重）
+- [x] 接入 Windows App Notifications（`ToastNotificationManager` 按 `Floud.Reminders` AUMID 归属应用图标与名称，点击通知正文直接打开定位，操作按钮支持：**完成**、**1 小时后提醒**）
+- [x] 通过自定义协议激活（`floud-alert:`）与单实例路由（`AppInstance.FindOrRegisterForKey`）处理进程已运行、已关闭或重启后的通知中心按钮回调（后台静默完成/稍后提醒，点击打开定位并展开详情）
+- [x] 通知偏好设置（`CloudSettings`「提醒事项到期通知」开关）、`WM_TIMECHANGE` 时区监听与 1 小时最大步长夏令时边界重算
 
-### 阶段 5.4 · 原生效率功能
+### 阶段 5.4 · 原生效率功能与设置页重构
 
+- [ ] **设置页重构（`Floud.UI`）**：将现有 `CloudSettings` 弹窗重构为 WinUI 3 原生全页设置视图（点击侧栏「设置」在主内容区切换，采用 Windows 11 `SettingsCard` / `SettingsExpander` 分组呈现：账户与 iCloud 同步、外观、后台与通知、待同步队列管理、关于与许可证），双应用共享并按需展示各自专属设置项
 - [ ] 任务栏跳转列表（快速新建备忘录／快速新建提醒）与深度链接（跨应用打开指定笔记或提醒）
 - [ ] 可选系统托盘图标与全局快速捕捉窗口（Quick Capture）
 - [ ] Notes / Reminders 各自独立多窗口支持（如将单条备忘录置顶浮窗）

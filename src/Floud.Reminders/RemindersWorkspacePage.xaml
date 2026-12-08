@@ -24,8 +24,6 @@
 
         <Style x:Key="ReminderListViewItemStyle" TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-            <Setter Property="Margin" Value="0,1" />
-            <Setter Property="Padding" Value="8,0,8,0" />
         </Style>
 
         <Style x:Key="SmartListGearBadgeStyle" TargetType="Border">
@@ -38,28 +36,12 @@
 
         <DataTemplate x:Key="ReminderRowTemplate" x:DataType="library:ReminderRow">
             <Grid
-                ColumnDefinitions="Auto,Auto,*,Auto,Auto"
+                ColumnDefinitions="Auto,*,Auto,Auto,Auto"
                 ColumnSpacing="6"
                 Padding="{x:Bind RowPadding, Mode=OneTime}">
-                <!-- Subtask expand/collapse chevron -->
-                <Button
-                    Grid.Column="0"
-                    Width="26"
-                    Height="26"
-                    Padding="0"
-                    VerticalAlignment="Top"
-                    Margin="0,3,0,0"
-                    Background="Transparent"
-                    BorderThickness="0"
-                    Tag="{x:Bind Id, Mode=OneTime}"
-                    Visibility="{x:Bind local:RemindersWorkspacePage.Show(HasSubtasks), Mode=OneTime}"
-                    Click="ToggleSubtasks_Click">
-                    <FontIcon FontSize="10" Glyph="{x:Bind SubtaskChevronGlyph, Mode=OneTime}" />
-                </Button>
-
                 <!-- Completion checkbox -->
                 <CheckBox
-                    Grid.Column="1"
+                    Grid.Column="0"
                     Width="32"
                     MinWidth="0"
                     VerticalAlignment="Top"
@@ -70,7 +52,7 @@
                     Click="CompleteReminder_Click" />
 
                 <!-- Main content -->
-                <StackPanel Grid.Column="2" Spacing="3" VerticalAlignment="Center">
+                <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <TextBlock
                             Style="{StaticResource BodyStrongTextBlockStyle}"
@@ -92,22 +74,27 @@
                         </Border>
                     </StackPanel>
 
-                    <!-- Metadata & overdue date -->
-                    <StackPanel Orientation="Horizontal" Spacing="8"
-                        Visibility="{x:Bind local:RemindersWorkspacePage.Show(HasMetadata), Mode=OneTime}">
-                        <TextBlock
-                            FontSize="12"
-                            Foreground="{x:Bind local:RemindersWorkspacePage.DueBrush(IsOverdue), Mode=OneTime}"
-                            Text="{x:Bind Metadata, Mode=OneTime}" />
-                    </StackPanel>
-
-                    <!-- Extra chips (repeat, tags, url, urgent, location, messaging, timezone) -->
+                    <!-- Date/time, repeat, urgent, tags & URL on the same line -->
                     <StackPanel
                         Orientation="Horizontal"
-                        Spacing="6"
-                        Visibility="{x:Bind local:RemindersWorkspacePage.Show(HasExtraChips), Mode=OneTime}">
+                        Spacing="8"
+                        Visibility="{x:Bind local:RemindersWorkspacePage.Show(HasMetaLine), Mode=OneTime}">
+                        <TextBlock
+                            FontSize="12"
+                            VerticalAlignment="Center"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Text="{x:Bind Metadata, Mode=OneTime}"
+                            Visibility="{x:Bind local:RemindersWorkspacePage.Show(HasNormalMetadata), Mode=OneTime}" />
+                        <TextBlock
+                            FontSize="12"
+                            VerticalAlignment="Center"
+                            Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                            Text="{x:Bind Metadata, Mode=OneTime}"
+                            Visibility="{x:Bind local:RemindersWorkspacePage.Show(HasOverdueMetadata), Mode=OneTime}" />
+
                         <Border
                             Padding="6,1"
+                            VerticalAlignment="Center"
                             CornerRadius="8"
                             Background="{ThemeResource SubtleFillColorSecondaryBrush}"
                             Visibility="{x:Bind local:RemindersWorkspacePage.Show(HasRepeat), Mode=OneTime}">
@@ -119,6 +106,7 @@
 
                         <Border
                             Padding="6,1"
+                            VerticalAlignment="Center"
                             CornerRadius="8"
                             Background="{ThemeResource SystemFillColorCriticalBackgroundBrush}"
                             Visibility="{x:Bind local:RemindersWorkspacePage.Show(IsUrgent), Mode=OneTime}">
@@ -126,7 +114,7 @@
                         </Border>
 
                         <TextBlock
-                            FontSize="11"
+                            FontSize="12"
                             VerticalAlignment="Center"
                             Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
                             Text="{x:Bind TagsSummary, Mode=OneTime}"
@@ -134,7 +122,8 @@
 
                         <HyperlinkButton
                             Padding="4,0"
-                            FontSize="11"
+                            FontSize="12"
+                            VerticalAlignment="Center"
                             Tag="{x:Bind Url, Mode=OneTime}"
                             Click="RowUrl_Click"
                             Visibility="{x:Bind local:RemindersWorkspacePage.Show(HasUrl), Mode=OneTime}">
@@ -143,27 +132,42 @@
                                 <TextBlock Text="{x:Bind UrlDisplay, Mode=OneTime}" MaxWidth="160" TextTrimming="CharacterEllipsis" />
                             </StackPanel>
                         </HyperlinkButton>
+                    </StackPanel>
 
-                        <TextBlock
+                    <!-- Location trigger line -->
+                    <StackPanel
+                        Orientation="Horizontal"
+                        Spacing="6"
+                        Visibility="{x:Bind local:RemindersWorkspacePage.Show(HasLocation), Mode=OneTime}">
+                        <FontIcon
                             FontSize="11"
+                            VerticalAlignment="Center"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Glyph="&#xE707;" />
+                        <TextBlock
+                            FontSize="12"
                             VerticalAlignment="Center"
                             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                             Text="{x:Bind LocationText, Mode=OneTime}"
-                            Visibility="{x:Bind local:RemindersWorkspacePage.Show(HasLocation), Mode=OneTime}" />
+                            TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
 
-                        <TextBlock
+                    <!-- Messaging trigger line -->
+                    <StackPanel
+                        Orientation="Horizontal"
+                        Spacing="6"
+                        Visibility="{x:Bind local:RemindersWorkspacePage.Show(HasMessaging), Mode=OneTime}">
+                        <FontIcon
                             FontSize="11"
                             VerticalAlignment="Center"
                             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                            Text="{x:Bind MessagingText, Mode=OneTime}"
-                            Visibility="{x:Bind local:RemindersWorkspacePage.Show(HasMessaging), Mode=OneTime}" />
-
+                            Glyph="&#xE8BD;" />
                         <TextBlock
-                            FontSize="11"
+                            FontSize="12"
                             VerticalAlignment="Center"
-                            Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-                            Text="{x:Bind TimeZoneText, Mode=OneTime}"
-                            Visibility="{x:Bind local:RemindersWorkspacePage.Show(HasTimeZone), Mode=OneTime}" />
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Text="{x:Bind MessagingText, Mode=OneTime}"
+                            TextTrimming="CharacterEllipsis" />
                     </StackPanel>
 
                     <!-- Notes preview -->
@@ -178,13 +182,29 @@
                 <!-- Flag indicator -->
                 <FontIcon
                     x:Uid="FlagIcon"
-                    Grid.Column="3"
+                    Grid.Column="2"
                     VerticalAlignment="Top"
                     Margin="0,6,0,0"
                     FontSize="13"
                     Foreground="#FF9500"
                     Glyph="&#xE7C1;"
                     Visibility="{x:Bind local:RemindersWorkspacePage.Show(IsFlagged), Mode=OneTime}" />
+
+                <!-- Subtask expand/collapse chevron (placed to the left of the details button) -->
+                <Button
+                    Grid.Column="3"
+                    Width="28"
+                    Height="28"
+                    Padding="0"
+                    VerticalAlignment="Top"
+                    Margin="0,2,0,0"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    Tag="{x:Bind Id, Mode=OneTime}"
+                    Visibility="{x:Bind local:RemindersWorkspacePage.Show(HasSubtasks), Mode=OneTime}"
+                    Click="ToggleSubtasks_Click">
+                    <FontIcon FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Glyph="{x:Bind SubtaskChevronGlyph, Mode=OneTime}" />
+                </Button>
 
                 <!-- Quick details button -->
                 <Button
@@ -564,7 +584,7 @@
                         Grid.Row="2"
                         AutomationProperties.AutomationId="ReminderList"
                         IsItemClickEnabled="True"
-                        SelectionMode="None"
+                        SelectionMode="Single"
                         CanDragItems="{x:Bind ViewModel.CanReorderCurrentList, Mode=OneWay}"
                         CanReorderItems="{x:Bind ViewModel.CanReorderCurrentList, Mode=OneWay}"
                         AllowDrop="{x:Bind ViewModel.CanReorderCurrentList, Mode=OneWay}"
@@ -582,7 +602,7 @@
                         Grid.Row="2"
                         AutomationProperties.AutomationId="GroupedReminderList"
                         IsItemClickEnabled="True"
-                        SelectionMode="None"
+                        SelectionMode="Single"
                         ItemContainerStyle="{StaticResource ReminderListViewItemStyle}"
                         ItemTemplate="{StaticResource ReminderRowTemplate}"
                         ItemsSource="{x:Bind GroupedRemindersSource.View, Mode=OneWay}"

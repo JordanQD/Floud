@@ -287,4 +287,10 @@
   <data name="ReaderLink" xml:space="preserve"><value>Web Link</value></data>
   <data name="SharedNoteBanner" xml:space="preserve"><value>Shared note (read-only; edit on an Apple device).</value></data>
   <data name="SharedNoteByBanner" xml:space="preserve"><value>Shared by {0} (read-only; edit on an Apple device).</value></data>
+  <data name="CloudBackgroundSyncHeader" xml:space="preserve"><value>Keep syncing in background when closed</value></data>
+  <data name="CloudReminderNotificationsHeader" xml:space="preserve"><value>Reminders due notifications</value></data>
+  <data name="CloudStartupSyncHeader" xml:space="preserve"><value>Start background sync silently at sign-in</value></data>
+  <data name="CloudStartupDisabledBySystem" xml:space="preserve"><value>Disabled in Windows Startup settings. Re-enable it in Task Manager → Startup apps.</value></data>
+  <data name="CloudToggleOn" xml:space="preserve"><value>On</value></data>
+  <data name="CloudToggleOff" xml:space="preserve"><value>Off</value></data>
 </root>

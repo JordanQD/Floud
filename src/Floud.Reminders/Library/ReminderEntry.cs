@@ -76,8 +76,10 @@ public sealed record ReminderRow(
     public bool HasLocation => !string.IsNullOrWhiteSpace(LocationText);
     public bool HasMessaging => !string.IsNullOrWhiteSpace(MessagingText);
     public bool HasTimeZone => !string.IsNullOrWhiteSpace(TimeZoneText);
-    public bool HasExtraChips => HasRepeat || HasTags || HasUrl || IsUrgent || HasLocation || HasMessaging || HasTimeZone;
+    public bool HasMetaLine => HasMetadata || HasRepeat || HasTags || HasUrl || IsUrgent;
     public bool HasMetadata => Metadata.Length > 0;
+    public bool HasNormalMetadata => HasMetadata && !IsOverdue;
+    public bool HasOverdueMetadata => HasMetadata && IsOverdue;
     public override string ToString() => Title;
 
     private static string FormatUrlHost(string? url)

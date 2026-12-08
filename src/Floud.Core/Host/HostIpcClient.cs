@@ -435,6 +435,7 @@ internal sealed class HostIpcClient : IAsyncDisposable
         var startInfo = new ProcessStartInfo
         {
             FileName = exe,
+            Arguments = "--ipc",
             WorkingDirectory = AppContext.BaseDirectory,
             UseShellExecute = false,
             CreateNoWindow = true,

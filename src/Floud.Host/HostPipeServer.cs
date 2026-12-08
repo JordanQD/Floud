@@ -10,27 +10,81 @@ namespace Floud.Host;
 internal sealed class HostPipeServer : IAsyncDisposable
 {
     private static readonly TimeSpan IdleShutdownDelay = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan ExitDrainTimeout = TimeSpan.FromSeconds(30);
 
     private readonly LocalCloudBackend backend = new();
+    private readonly HostPowerAndNetworkMonitor powerMonitor = new();
     private readonly HostPushHub pushHub;
+    private readonly HostBackgroundSyncWorker backgroundWorker;
+    private readonly HostAlarmScheduler alarmScheduler;
     private readonly HostRpcDispatcher dispatcher;
     private readonly ConcurrentDictionary<long, ClientConnection> clients = new();
     private readonly CancellationTokenSource serverCts = new();
     private readonly object idleLock = new();
 
+    private HostSettings settings;
     private CancellationTokenSource? idleShutdownCts;
     private long nextClientId;
 
     public HostPipeServer()
     {
-        pushHub = new HostPushHub(backend, SendPushEventAsync);
-        dispatcher = new HostRpcDispatcher(backend, pushHub, BroadcastAccountStateAsync);
+        settings = HostSettingsStore.Load();
+        alarmScheduler = new HostAlarmScheduler(backend, powerMonitor, () => settings);
+        pushHub = new HostPushHub(
+            backend,
+            powerMonitor,
+            SendPushEventAsync,
+            target => backgroundWorker!.TriggerBackgroundPull(target),
+            settings.KeepRunningInBackground);
+        backgroundWorker = new HostBackgroundSyncWorker(
+            backend,
+            powerMonitor,
+            () => !clients.IsEmpty,
+            pushHub.HasSubscriber,
+            () => alarmScheduler.RefreshSchedule());
+        dispatcher = new HostRpcDispatcher(
+            backend,
+            pushHub,
+            BroadcastAccountStateAsync,
+            () => settings,
+            UpdateSettingsAsync,
+            () => alarmScheduler.RefreshSchedule());
+
+        powerMonitor.PowerStateChanged += (_, _) => pushHub.RefreshPresenceForPowerChange();
+        powerMonitor.SystemSuspending += (_, _) =>
+        {
+            pushHub.RefreshPresenceForPowerChange();
+            backgroundWorker.OnSystemSuspending();
+            alarmScheduler.OnSystemSuspending();
+        };
+        powerMonitor.SystemResumed += (_, _) =>
+        {
+            pushHub.RefreshPresenceForPowerChange();
+            pushHub.Wake();
+            backgroundWorker.OnSystemResumed();
+            alarmScheduler.OnSystemResumed();
+        };
+        powerMonitor.NetworkRestored += (_, _) =>
+        {
+            pushHub.Wake();
+            backgroundWorker.OnNetworkRestored();
+        };
+        powerMonitor.TimeChanged += (_, _) => alarmScheduler.OnTimeChanged();
     }
 
-    public async Task RunAsync()
+    public async Task RunAsync(bool backgroundLaunch = false)
     {
-        // If no client connects within 15 seconds after initial spawn, exit cleanly.
-        ScheduleIdleShutdown(TimeSpan.FromSeconds(15));
+        if (backgroundLaunch)
+        {
+            bool stayedResident = await TryStartBackgroundSessionAsync().ConfigureAwait(false);
+            if (!stayedResident)
+                ScheduleIdleShutdown(TimeSpan.FromSeconds(15));
+        }
+        else
+        {
+            // If no client connects within 15 seconds after initial IPC spawn, exit cleanly.
+            ScheduleIdleShutdown(TimeSpan.FromSeconds(15));
+        }
 
         try
         {
@@ -106,7 +160,17 @@ internal sealed class HostPipeServer : IAsyncDisposable
             await connection.DisposeAsync().ConfigureAwait(false);
 
             if (clients.IsEmpty && !serverCts.IsCancellationRequested)
-                ScheduleIdleShutdown(IdleShutdownDelay);
+            {
+                if (ShouldStayResidentInBackground())
+                {
+                    await pushHub.EnsureBackgroundWatcherAsync().ConfigureAwait(false);
+                    backgroundWorker.TriggerOutboxDrain();
+                }
+                else
+                {
+                    ScheduleIdleShutdown(IdleShutdownDelay);
+                }
+            }
         }
     }
 
@@ -169,29 +233,59 @@ internal sealed class HostPipeServer : IAsyncDisposable
         }
     }
 
-    private async Task DrainPendingBeforeExitAsync()
+    private bool ShouldStayResidentInBackground() =>
+        settings.KeepRunningInBackground && backend.IsOpen && backend.IsLibraryReady;
+
+    private async Task<bool> TryStartBackgroundSessionAsync()
     {
-        if (!backend.IsOpen || !backend.IsLibraryReady)
-            return;
+        if (!settings.KeepRunningInBackground)
+            return false;
 
         try
         {
-            uint notesPending = await backend.PendingAsync(CloudLibrary.Notes).ConfigureAwait(false);
-            uint remindersPending = await backend.PendingAsync(CloudLibrary.Reminders).ConfigureAwait(false);
-            if (notesPending == 0 && remindersPending == 0)
-                return;
+            if (!await backend.OpenAsync().ConfigureAwait(false))
+                return false;
+            if (!await backend.HasSessionAsync().ConfigureAwait(false))
+                return false;
 
-            var tasks = new List<Task>(2);
-            if (notesPending > 0)
-                tasks.Add(backend.DrainOutboxAsync(CloudLibrary.Notes));
-            if (remindersPending > 0)
-                tasks.Add(backend.DrainOutboxAsync(CloudLibrary.Reminders));
+            Skykeep.Sdk.SessionRoute route = await backend.RestoreAsync().ConfigureAwait(false);
+            if (route != Skykeep.Sdk.SessionRoute.Library)
+                return false;
 
-            await Task.WhenAll(tasks).WaitAsync(TimeSpan.FromSeconds(4)).ConfigureAwait(false);
+            await pushHub.EnsureBackgroundWatcherAsync().ConfigureAwait(false);
+            backgroundWorker.TriggerOutboxDrain(resetBackoff: true);
+            alarmScheduler.RefreshSchedule();
+            return true;
         }
         catch
         {
+            return false;
         }
+    }
+
+    private async Task UpdateSettingsAsync(HostSettings updated)
+    {
+        string? aumid = !string.IsNullOrWhiteSpace(updated.RemindersAumid)
+            ? updated.RemindersAumid
+            : settings.RemindersAumid;
+        settings = updated with { RemindersAumid = aumid };
+        HostSettingsStore.Save(settings);
+        await pushHub.SetKeepAliveInBackgroundAsync(settings.KeepRunningInBackground).ConfigureAwait(false);
+        alarmScheduler.RefreshSchedule();
+
+        if (ShouldStayResidentInBackground())
+        {
+            CancelIdleShutdown();
+        }
+        else if (clients.IsEmpty && !serverCts.IsCancellationRequested)
+        {
+            ScheduleIdleShutdown(IdleShutdownDelay);
+        }
+    }
+
+    private async Task DrainPendingBeforeExitAsync()
+    {
+        await backgroundWorker.DrainAllWithTimeoutAsync(ExitDrainTimeout).ConfigureAwait(false);
     }
 
     private static NamedPipeServerStream CreateCurrentUserPipe()
@@ -221,6 +315,9 @@ internal sealed class HostPipeServer : IAsyncDisposable
     {
         CancelIdleShutdown();
         serverCts.Cancel();
+        powerMonitor.Dispose();
+        await alarmScheduler.DisposeAsync().ConfigureAwait(false);
+        await backgroundWorker.DisposeAsync().ConfigureAwait(false);
         foreach (var pair in clients)
         {
             try

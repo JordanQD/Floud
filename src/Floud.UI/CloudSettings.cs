@@ -1,8 +1,10 @@
 using System.Globalization;
 using Floud.Core;
+using Floud.Core.Host;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Skykeep.Sdk;
+using Windows.ApplicationModel;
 using Windows.Storage;
 
 namespace Floud.UI;
@@ -10,6 +12,7 @@ namespace Floud.UI;
 public static class CloudSettings
 {
     private const string AppearanceKey = "CloudAppearance";
+    private const string StartupTaskId = "FloudBackgroundHost";
 
     public static void RestoreAppearance(FrameworkElement root)
     {
@@ -84,7 +87,73 @@ public static class CloudSettings
             content.Children.Add(queueBtn);
         }
 
+        HostSettings hostSettings = HostSettingsStore.Load();
+        try
+        {
+            hostSettings = await account.Session.GetHostSettingsAsync();
+        }
+        catch
+        {
+        }
+
+        var backgroundSyncToggle = new ToggleSwitch
+        {
+            Header = account.Text("CloudBackgroundSyncHeader"),
+            IsOn = hostSettings.KeepRunningInBackground,
+            OnContent = account.Text("CloudToggleOn"),
+            OffContent = account.Text("CloudToggleOff"),
+        };
+
+        var notificationsToggle = new ToggleSwitch
+        {
+            Header = account.Text("CloudReminderNotificationsHeader"),
+            IsOn = hostSettings.RemindersNotificationsEnabled,
+            OnContent = account.Text("CloudToggleOn"),
+            OffContent = account.Text("CloudToggleOff"),
+        };
+
+        StartupTask? startupTask = null;
+        try
+        {
+            startupTask = await StartupTask.GetAsync(StartupTaskId);
+        }
+        catch
+        {
+        }
+
+        ToggleSwitch? startupToggle = null;
+        TextBlock? startupHint = null;
+        if (startupTask is not null)
+        {
+            bool isEnabled = startupTask.State is StartupTaskState.Enabled or StartupTaskState.EnabledByPolicy;
+            bool isBlocked = startupTask.State is StartupTaskState.DisabledByUser or StartupTaskState.DisabledByPolicy;
+            startupToggle = new ToggleSwitch
+            {
+                Header = account.Text("CloudStartupSyncHeader"),
+                IsOn = isEnabled,
+                IsEnabled = !isBlocked && startupTask.State != StartupTaskState.EnabledByPolicy,
+                OnContent = account.Text("CloudToggleOn"),
+                OffContent = account.Text("CloudToggleOff"),
+            };
+            if (isBlocked)
+            {
+                startupHint = new TextBlock
+                {
+                    Text = account.Text("CloudStartupDisabledBySystem"),
+                    Opacity = 0.75,
+                    FontSize = 12,
+                    TextWrapping = TextWrapping.Wrap,
+                };
+            }
+        }
+
         content.Children.Add(appearance);
+        content.Children.Add(backgroundSyncToggle);
+        content.Children.Add(notificationsToggle);
+        if (startupToggle is not null)
+            content.Children.Add(startupToggle);
+        if (startupHint is not null)
+            content.Children.Add(startupHint);
         content.Children.Add(new TextBlock
         {
             Text = string.Format(account.Text("CloudVersion"),
@@ -115,10 +184,44 @@ public static class CloudSettings
             return;
         }
 
-        if (result == ContentDialogResult.Primary && appearance.SelectedIndex >= 0)
+        if (result == ContentDialogResult.Primary)
         {
-            root.RequestedTheme = themes[appearance.SelectedIndex];
-            ApplicationData.Current.LocalSettings.Values[AppearanceKey] = (int)root.RequestedTheme;
+            if (appearance.SelectedIndex >= 0)
+            {
+                root.RequestedTheme = themes[appearance.SelectedIndex];
+                ApplicationData.Current.LocalSettings.Values[AppearanceKey] = (int)root.RequestedTheme;
+            }
+
+            if (backgroundSyncToggle.IsOn != hostSettings.KeepRunningInBackground
+                || notificationsToggle.IsOn != hostSettings.RemindersNotificationsEnabled)
+            {
+                var updated = hostSettings with
+                {
+                    KeepRunningInBackground = backgroundSyncToggle.IsOn,
+                    RemindersNotificationsEnabled = notificationsToggle.IsOn,
+                };
+                try
+                {
+                    await account.Session.SetHostSettingsAsync(updated);
+                }
+                catch
+                {
+                    HostSettingsStore.Save(updated);
+                }
+            }
+
+            if (startupTask is not null && startupToggle is not null && startupToggle.IsEnabled)
+            {
+                bool wasEnabled = startupTask.State == StartupTaskState.Enabled;
+                if (startupToggle.IsOn && !wasEnabled)
+                {
+                    try { await startupTask.RequestEnableAsync(); } catch { }
+                }
+                else if (!startupToggle.IsOn && wasEnabled)
+                {
+                    try { startupTask.Disable(); } catch { }
+                }
+            }
         }
         else if (result == ContentDialogResult.Secondary)
         {
