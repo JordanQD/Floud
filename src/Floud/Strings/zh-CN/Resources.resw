@@ -1,0 +1,325 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <data name="AppTitle" xml:space="preserve"><value>Floud 备忘录</value></data>
+  <data name="NotesAppDisplayName" xml:space="preserve"><value>Floud 备忘录</value></data>
+  <data name="NotesAppDescription" xml:space="preserve"><value>适用于 Windows 的原生 iCloud 备忘录客户端</value></data>
+  <data name="RemindersAppDisplayName" xml:space="preserve"><value>Floud 提醒事项</value></data>
+  <data name="RemindersAppDescription" xml:space="preserve"><value>适用于 Windows 的原生 iCloud 提醒事项客户端</value></data>
+  <data name="StartupTaskDisplayName" xml:space="preserve"><value>Floud 后台同步</value></data>
+  <data name="AlertProtocolDisplayName" xml:space="preserve"><value>Floud 提醒通知</value></data>
+  <data name="SearchBox.PlaceholderText" xml:space="preserve"><value>搜索备忘录</value></data>
+  <data name="SearchBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>搜索备忘录</value></data>
+  <data name="NotesList.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>备忘录</value></data>
+  <data name="LockedShort.Text" xml:space="preserve"><value>已锁定</value></data>
+  <data name="LockedNote.Text" xml:space="preserve"><value>此备忘录已锁定，内容已隐藏。</value></data>
+  <data name="NoNoteSelected.Text" xml:space="preserve"><value>选择一条备忘录阅读。</value></data>
+  <data name="DraftTitle.Header" xml:space="preserve"><value>标题</value></data>
+  <data name="DraftBody.Header" xml:space="preserve"><value>正文</value></data>
+  <data name="SaveDraft.Content" xml:space="preserve"><value>保存</value></data>
+  <data name="CancelDraft.Content" xml:space="preserve"><value>取消</value></data>
+  <data name="UnconnectedTitle.Text" xml:space="preserve"><value>尚未连接 iCloud</value></data>
+  <data name="UnconnectedMessage.Text" xml:space="preserve"><value>此构建暂未提供账户接入。</value></data>
+  <data name="PreviewLoading.Text" xml:space="preserve"><value>正在加载资料…</value></data>
+  <data name="PreviewLoadError.Title" xml:space="preserve"><value>无法加载资料</value></data>
+  <data name="PreviewLoadError.Message" xml:space="preserve"><value>请重试。</value></data>
+  <data name="RetryLoad.Content" xml:space="preserve"><value>重试</value></data>
+  <data name="AllNotes" xml:space="preserve"><value>所有备忘录</value></data>
+  <data name="RecentlyDeleted" xml:space="preserve"><value>最近删除</value></data>
+  <data name="PinnedNotes" xml:space="preserve"><value>置顶</value></data>
+  <data name="NotesGroup" xml:space="preserve"><value>备忘录</value></data>
+  <data name="EmptyFolder" xml:space="preserve"><value>此文件夹为空。</value></data>
+  <data name="NoResults" xml:space="preserve"><value>没有符合搜索条件的备忘录。</value></data>
+  <data name="NewFolderText" xml:space="preserve"><value>新建文件夹</value></data>
+  <data name="RenameFolderText" xml:space="preserve"><value>重命名文件夹</value></data>
+  <data name="DeleteFolderText" xml:space="preserve"><value>删除文件夹</value></data>
+  <data name="DeleteFolderMessage" xml:space="preserve"><value>从示例资料库移除此空文件夹？</value></data>
+  <data name="FolderName" xml:space="preserve"><value>名称</value></data>
+  <data name="DestinationFolder" xml:space="preserve"><value>目标文件夹</value></data>
+  <data name="PinNoteText" xml:space="preserve"><value>置顶备忘录</value></data>
+  <data name="UnpinNoteText" xml:space="preserve"><value>取消置顶</value></data>
+  <data name="MoveNoteText" xml:space="preserve"><value>移动备忘录</value></data>
+  <data name="DeleteNoteText" xml:space="preserve"><value>删除备忘录</value></data>
+  <data name="DeleteNoteMessage" xml:space="preserve"><value>将这条示例备忘录移至“最近删除”？</value></data>
+  <data name="RestoreNoteText" xml:space="preserve"><value>恢复备忘录</value></data>
+  <data name="DeleteText" xml:space="preserve"><value>删除</value></data>
+  <data name="MoveText" xml:space="preserve"><value>移动</value></data>
+  <data name="SaveText" xml:space="preserve"><value>保存</value></data>
+  <data name="CancelText" xml:space="preserve"><value>取消</value></data>
+  <data name="NewNote.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>新建备忘录</value></data>
+  <data name="NewNote.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>新建备忘录</value></data>
+  <data name="EditNote.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>编辑备忘录</value></data>
+  <data name="EditNote.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>编辑备忘录</value></data>
+  <data name="NewFolder.Content" xml:space="preserve"><value>新建文件夹</value></data>
+  <data name="FolderNavigation.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>备忘录文件夹</value></data>
+  <data name="PreviewLabel" xml:space="preserve"><value>示例资料库</value></data>
+  <data name="SettingsText" xml:space="preserve"><value>设置</value></data>
+  <data name="AppearanceText" xml:space="preserve"><value>外观</value></data>
+  <data name="ThemeSystem" xml:space="preserve"><value>跟随系统</value></data>
+  <data name="ThemeLight" xml:space="preserve"><value>浅色</value></data>
+  <data name="ThemeDark" xml:space="preserve"><value>深色</value></data>
+  <data name="ApplyText" xml:space="preserve"><value>应用</value></data>
+  <data name="CloudTitleWelcome" xml:space="preserve"><value>连接 iCloud</value></data>
+  <data name="CloudDescriptionWelcome" xml:space="preserve"><value>使用 Apple 账户在这台电脑上打开 iCloud 资料库。</value></data>
+  <data name="CloudTitleSignIn" xml:space="preserve"><value>登录 Apple 账户</value></data>
+  <data name="CloudDescriptionSignIn" xml:space="preserve"><value>请输入与 Apple 账户关联的电子邮件地址或电话号码。</value></data>
+  <data name="CloudTitleCode" xml:space="preserve"><value>验证 Apple 账户</value></data>
+  <data name="CloudDescriptionCode" xml:space="preserve"><value>如果 iPhone 等受信任设备已弹出验证码，可以直接输入。要用短信，请先选择电话号码并发送验证码。</value></data>
+  <data name="CloudTitleAccessNeeded" xml:space="preserve"><value>批准访问 iCloud 数据</value></data>
+  <data name="CloudDescriptionAccessNeeded" xml:space="preserve"><value>发起请求后，请在受信任的 Apple 设备上确认。</value></data>
+  <data name="CloudTitleAccessWaiting" xml:space="preserve"><value>正在等待 Apple 设备批准</value></data>
+  <data name="CloudDescriptionAccessWaiting" xml:space="preserve"><value>在设备上批准后，返回这里检查状态。</value></data>
+  <data name="CloudTitleLibrary" xml:space="preserve"><value>已连接 iCloud</value></data>
+  <data name="CloudDescriptionLibrary" xml:space="preserve"><value>资料库已就绪。</value></data>
+  <data name="CloudConnect" xml:space="preserve"><value>继续连接</value></data>
+  <data name="CloudAppleId" xml:space="preserve"><value>电子邮件地址或电话号码</value></data>
+  <data name="CloudPassword" xml:space="preserve"><value>密码</value></data>
+  <data name="CloudSignIn" xml:space="preserve"><value>登录</value></data>
+  <data name="CloudDelivery" xml:space="preserve"><value>验证方式</value></data>
+  <data name="CloudCode" xml:space="preserve"><value>验证码</value></data>
+  <data name="CloudVerify" xml:space="preserve"><value>验证</value></data>
+  <data name="CloudSend" xml:space="preserve"><value>发送验证码</value></data>
+  <data name="CloudReloadOptions" xml:space="preserve"><value>重新加载验证方式</value></data>
+  <data name="CloudTrustedDevice" xml:space="preserve"><value>受信任的 Apple 设备</value></data>
+  <data name="CloudSms" xml:space="preserve"><value>短信发送至 {0}</value></data>
+  <data name="CloudCodeSent" xml:space="preserve"><value>已请求新的验证码。</value></data>
+  <data name="CloudSecurityKey" xml:space="preserve"><value>此账户需要安全密钥。当前 SDK 版本无法完成这种验证。</value></data>
+  <data name="CloudCodeLimited" xml:space="preserve"><value>Apple 已限制请求新验证码。请使用现有设备验证码，或稍后重试。</value></data>
+  <data name="CloudRequestApproval" xml:space="preserve"><value>请求批准</value></data>
+  <data name="CloudCheckApproval" xml:space="preserve"><value>检查批准状态</value></data>
+  <data name="CloudApprovalFailed" xml:space="preserve"><value>无法检查数据访问权限，请重试。</value></data>
+  <data name="CloudEnterCredentials" xml:space="preserve"><value>请输入 Apple 账户和密码。</value></data>
+  <data name="CloudEnterCode" xml:space="preserve"><value>请选择验证方式并输入六位数字验证码。</value></data>
+  <data name="CloudOpenFailed" xml:space="preserve"><value>无法打开 iCloud 资料。请检查本地 SDK 或重试。</value></data>
+  <data name="CloudSignInFailed" xml:space="preserve"><value>登录失败。请检查 Apple 账户、密码和网络连接。</value></data>
+  <data name="CloudCodeSendFailed" xml:space="preserve"><value>无法发送验证码，请稍后重试。</value></data>
+  <data name="CloudCodeFailed" xml:space="preserve"><value>验证未能完成，请检查验证码和验证方式。</value></data>
+  <data name="CloudSignOutFailed" xml:space="preserve"><value>无法退出登录，请重试。</value></data>
+  <data name="CloudReadFailed" xml:space="preserve"><value>无法读取此 iCloud 内容，请刷新或重试。</value></data>
+  <data name="CloudSyncRunning" xml:space="preserve"><value>正在同步 iCloud…</value></data>
+  <data name="CloudSyncPending" xml:space="preserve"><value>共用资料中仍有 {0} 项待提交更改。</value></data>
+  <data name="CloudOffline" xml:space="preserve"><value>暂时无法连接 Apple 服务，请检查网络。</value></data>
+  <data name="CloudSyncFailed" xml:space="preserve"><value>同步失败。请检查网络，或重新连接账户。</value></data>
+  <data name="CloudSyncIncomplete" xml:space="preserve"><value>同步已暂停，或有部分更改未能提交。</value></data>
+  <data name="CloudSyncComplete" xml:space="preserve"><value>上次同步 {0:g}</value></data>
+  <data name="CloudSyncFooter.Content" xml:space="preserve"><value>同步并上传更改</value></data>
+  <data name="CloudWriteFailed" xml:space="preserve"><value>无法保存此更改。请检查连接，刷新后确认资料的最新状态。</value></data>
+  <data name="CloudWriteQueued" xml:space="preserve"><value>已保存到本地，等待上传。</value></data>
+  <data name="CloudWriteComplete" xml:space="preserve"><value>已更新 iCloud 资料。</value></data>
+  <data name="CloudTrashNoteMessage" xml:space="preserve"><value>将此备忘录移至最近删除？下次同步会提交此更改。</value></data>
+  <data name="CloudDeleteFolderMessage" xml:space="preserve"><value>从 iCloud 删除这个空文件夹？</value></data>
+  <data name="CloudAppearance" xml:space="preserve"><value>外观</value></data>
+  <data name="CloudSystem" xml:space="preserve"><value>跟随系统</value></data>
+  <data name="CloudLight" xml:space="preserve"><value>浅色</value></data>
+  <data name="CloudDark" xml:space="preserve"><value>深色</value></data>
+  <data name="CloudSignedIn" xml:space="preserve"><value>Apple 账户已连接</value></data>
+  <data name="CloudVersion" xml:space="preserve"><value>Floud {0} · Skykeep {1}</value></data>
+  <data name="CloudSettings" xml:space="preserve"><value>设置</value></data>
+  <data name="CloudApply" xml:space="preserve"><value>应用</value></data>
+  <data name="CloudSignOut" xml:space="preserve"><value>退出登录</value></data>
+  <data name="CloudClose" xml:space="preserve"><value>关闭</value></data>
+  <data name="CloudCancel" xml:space="preserve"><value>取消</value></data>
+  <data name="CloudConfirmSignOut" xml:space="preserve"><value>退出共用的 Floud 账户？退出会清除本机会话、缓存和还没有上传的更改。</value></data>
+  <data name="LockedNoteText" xml:space="preserve"><value>此备忘录已锁定。</value></data>
+  <data name="CloudBack" xml:space="preserve"><value>返回</value></data>
+  <data name="CloudSdkSource" xml:space="preserve"><value>Skykeep SDK · 源码与许可证</value></data>
+  <data name="CloudTitleProfileBusy" xml:space="preserve"><value>iCloud 正由另一应用使用</value></data>
+  <data name="CloudDescriptionProfileBusy" xml:space="preserve"><value>另一个 Floud 应用已连接这份 iCloud 资料。关闭它可以保留登录会话，然后在这里重试。</value></data>
+  <data name="CloudRetryConnection" xml:space="preserve"><value>重试</value></data>
+  <data name="ReaderAttachmentUnavailable" xml:space="preserve"><value>附件暂不可用</value></data>
+  <data name="ReaderTableUnavailable" xml:space="preserve"><value>表格暂不可用</value></data>
+  <data name="ReaderPreviewTitle" xml:space="preserve"><value>富文本与表格预览</value></data>
+  <data name="ReaderPreviewHeading" xml:space="preserve"><value>工作坊准备</value></data>
+  <data name="ReaderPreviewBold" xml:space="preserve"><value>资料已确认。</value></data>
+  <data name="ReaderPreviewItalic" xml:space="preserve"><value>等待最终复核。</value></data>
+  <data name="ReaderPreviewColItem" xml:space="preserve"><value>项目</value></data>
+  <data name="ReaderPreviewColStatus" xml:space="preserve"><value>状态</value></data>
+  <data name="ReaderPreviewRowFirst" xml:space="preserve"><value>讲义</value></data>
+  <data name="ReaderPreviewRowFirstStatus" xml:space="preserve"><value>已就绪</value></data>
+  <data name="ReaderPreviewRowSecond" xml:space="preserve"><value>场地布置</value></data>
+  <data name="ReaderPreviewRowSecondStatus" xml:space="preserve"><value>待复核</value></data>
+  <data name="ReaderPreviewFooter" xml:space="preserve"><value>多带一份打印稿。</value></data>
+  <data name="RichFormatPreviewTitle" xml:space="preserve"><value>富文本编辑预览</value></data>
+  <data name="RichDraftUnsupported" xml:space="preserve"><value>当前内容含无法安全保存的格式。</value></data>
+  <data name="RichDraftEmpty" xml:space="preserve"><value>请输入备忘录正文。</value></data>
+  <data name="EditTableCell.Content" xml:space="preserve"><value>编辑单元格</value></data>
+  <data name="EditTableCellText" xml:space="preserve"><value>编辑表格单元格</value></data>
+  <data name="TablePickerText" xml:space="preserve"><value>表格</value></data>
+  <data name="TableNumberText" xml:space="preserve"><value>表格 {0}</value></data>
+  <data name="TableRowText" xml:space="preserve"><value>行</value></data>
+  <data name="TableColumnText" xml:space="preserve"><value>列</value></data>
+  <data name="TableCellText" xml:space="preserve"><value>单元格内容</value></data>
+  <data name="TableCellSaveFailed" xml:space="preserve"><value>未能保存这个单元格，可重试。</value></data>
+  <data name="FormatBoldText" xml:space="preserve"><value>粗体</value></data>
+  <data name="FormatItalicText" xml:space="preserve"><value>斜体</value></data>
+  <data name="FormatUnderlineText" xml:space="preserve"><value>下划线</value></data>
+  <data name="FormatStrikeText" xml:space="preserve"><value>删除线</value></data>
+  <data name="ReaderChecklistItem" xml:space="preserve"><value>清单项目</value></data>
+  <data name="ReaderDrawing" xml:space="preserve"><value>绘图</value></data>
+  <data name="ReaderPhoto" xml:space="preserve"><value>照片</value></data>
+  <data name="ReaderRecording" xml:space="preserve"><value>录音</value></data>
+  <data name="ReaderFile" xml:space="preserve"><value>文件</value></data>
+  <data name="ReaderPlayRecordingName" xml:space="preserve"><value>播放录音 {0}</value></data>
+  <data name="ReaderSaveAttachmentName" xml:space="preserve"><value>保存 {0} 的副本</value></data>
+  <data name="BodyAutoSaveFailed" xml:space="preserve"><value>未能保存这条备忘录。当前编辑仍保留，请重试。</value></data>
+  <data name="UnsavedBodyCloseTitle" xml:space="preserve"><value>有未保存的编辑</value></data>
+  <data name="DiscardAndClose" xml:space="preserve"><value>放弃编辑并关闭</value></data>
+  <data name="MixedBodyEditorName" xml:space="preserve"><value>备忘录正文段落</value></data>
+  <data name="ReaderTableCellName" xml:space="preserve"><value>单元格，第 {0} 行，第 {1} 列</value></data>
+  <data name="FormatStyleText" xml:space="preserve"><value>段落样式</value></data>
+  <data name="FormatStyleTitleText" xml:space="preserve"><value>标题</value></data>
+  <data name="FormatStyleHeadingText" xml:space="preserve"><value>小标题</value></data>
+  <data name="FormatStyleSubheadingText" xml:space="preserve"><value>副标题</value></data>
+  <data name="FormatStyleBodyText" xml:space="preserve"><value>正文</value></data>
+  <data name="FormatStyleBulletListText" xml:space="preserve"><value>项目符号列表</value></data>
+  <data name="FormatStyleDashListText" xml:space="preserve"><value>短划线列表</value></data>
+  <data name="FormatStyleNumberedListText" xml:space="preserve"><value>编号列表</value></data>
+  <data name="FormatColorText" xml:space="preserve"><value>强调色</value></data>
+  <data name="FormatColorDefaultText" xml:space="preserve"><value>默认颜色</value></data>
+  <data name="FormatColorPurpleText" xml:space="preserve"><value>紫色</value></data>
+  <data name="FormatColorPinkText" xml:space="preserve"><value>粉色</value></data>
+  <data name="FormatColorOrangeText" xml:space="preserve"><value>橙色</value></data>
+  <data name="FormatColorMintText" xml:space="preserve"><value>薄荷绿</value></data>
+  <data name="FormatColorBlueText" xml:space="preserve"><value>蓝色</value></data>
+  <data name="FormatLinkText" xml:space="preserve"><value>链接</value></data>
+  <data name="LinkUrlLabel" xml:space="preserve"><value>链接地址</value></data>
+  <data name="LinkUrlInvalid" xml:space="preserve"><value>请输入有效的 http、https 或 mailto 链接。</value></data>
+  <data name="RemoveLinkText" xml:space="preserve"><value>移除链接</value></data>
+  <data name="FormatQuoteText" xml:space="preserve"><value>引用</value></data>
+  <data name="FormatIndentIncreaseText" xml:space="preserve"><value>增加缩进</value></data>
+  <data name="FormatIndentDecreaseText" xml:space="preserve"><value>减少缩进</value></data>
+  <data name="FormatClearText" xml:space="preserve"><value>清除字符格式</value></data>
+  <data name="NoteAttachFileText" xml:space="preserve"><value>添加附件…</value></data>
+  <data name="NoteExportMarkdownText" xml:space="preserve"><value>导出 Markdown…</value></data>
+  <data name="SortOptions.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>排序与分组选项</value></data>
+  <data name="SortOptions.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>排序与分组</value></data>
+  <data name="SortByModifiedText" xml:space="preserve"><value>按修改时间排序</value></data>
+  <data name="SortByTitleText" xml:space="preserve"><value>按标题排序</value></data>
+  <data name="GroupByDateText" xml:space="preserve"><value>按日期分组</value></data>
+  <data name="DateGroupToday" xml:space="preserve"><value>今天</value></data>
+  <data name="DateGroupYesterday" xml:space="preserve"><value>昨天</value></data>
+  <data name="DateGroupPrevious7Days" xml:space="preserve"><value>过去 7 天</value></data>
+  <data name="DateGroupPrevious30Days" xml:space="preserve"><value>过去 30 天</value></data>
+  <data name="TrashBanner.Title" xml:space="preserve"><value>最近删除</value></data>
+  <data name="TrashBanner.Message" xml:space="preserve"><value>此备忘录位于“最近删除”，可恢复或永久删除。</value></data>
+  <data name="RestoreBannerButton.Content" xml:space="preserve"><value>恢复</value></data>
+  <data name="DeletePermanentlyBannerButton.Content" xml:space="preserve"><value>永久删除</value></data>
+  <data name="DeletePermanentlyText" xml:space="preserve"><value>永久删除</value></data>
+  <data name="DeletePermanentlyAction" xml:space="preserve"><value>永久删除</value></data>
+  <data name="DeletePermanentlyPreviewMessage" xml:space="preserve"><value>从示例资料库永久删除“{0}”？此操作无法撤销。</value></data>
+  <data name="DeletePermanentlyCloudMessage" xml:space="preserve"><value>从 iCloud 永久删除“{0}”？同步后将无法撤销。</value></data>
+  <data name="LockedNoteTitle.Text" xml:space="preserve"><value>此备忘录已锁定</value></data>
+  <data name="LockedPasswordBox.PlaceholderText" xml:space="preserve"><value>输入备忘录密码</value></data>
+  <data name="UnlockNoteButton.Content" xml:space="preserve"><value>解锁查看</value></data>
+  <data name="ShowPasswordHint.Content" xml:space="preserve"><value>显示密码提示</value></data>
+  <data name="UnlockedBanner.Title" xml:space="preserve"><value>已解锁（只读）</value></data>
+  <data name="UnlockedBanner.Message" xml:space="preserve"><value>解密内容仅保存在当前会话内存中，退出或锁定后会立即清除。</value></data>
+  <data name="LockNoteNow.Content" xml:space="preserve"><value>立即锁定</value></data>
+  <data name="LockedEnterPassword" xml:space="preserve"><value>请输入密码。</value></data>
+  <data name="LockedWrongPassword" xml:space="preserve"><value>密码不正确，或当前版本不支持该锁定方式。</value></data>
+  <data name="LockedPasswordIncorrect" xml:space="preserve"><value>密码不正确，请重试。</value></data>
+  <data name="LockedUnsupportedScheme" xml:space="preserve"><value>当前版本的 iCloud 引擎暂不支持解锁此加密格式的备忘录（请在 Apple 设备上查看）。</value></data>
+  <data name="LockedNoteTooLong" xml:space="preserve"><value>此锁定备忘录体积过大，当前版本暂不支持解锁查看。</value></data>
+  <data name="LockedNoteDeleted" xml:space="preserve"><value>此备忘录已在 iCloud 中删除，正在刷新列表。</value></data>
+  <data name="LockedUnlockFailedDetail" xml:space="preserve"><value>未能解锁此备忘录：{0}</value></data>
+  <data name="LockedNoHint" xml:space="preserve"><value>此备忘录未设置密码提示。</value></data>
+  <data name="PreviewPasswordHint" xml:space="preserve"><value>示例资料库：输入任意内容即可预览只读解锁效果。</value></data>
+  <data name="PreviewUnlockedBody" xml:space="preserve"><value>这是示例锁定备忘录的只读内容。点击上方“立即锁定”可重新隐藏。</value></data>
+  <data name="ReaderPreviewAccent" xml:space="preserve"><value>带引用与强调色的示例段落。</value></data>
+  <data name="ReaderVideo" xml:space="preserve"><value>视频</value></data>
+  <data name="ReaderViewPreviewName" xml:space="preserve"><value>查看大图预览 {0}</value></data>
+  <data name="ReaderViewPreviewHint" xml:space="preserve"><value>点击查看大图</value></data>
+  <data name="ReaderOpenAttachment" xml:space="preserve"><value>打开</value></data>
+  <data name="ReaderDownloadAttachment" xml:space="preserve"><value>下载</value></data>
+  <data name="ReaderOpenAttachmentName" xml:space="preserve"><value>使用默认应用打开 {0}</value></data>
+  <data name="ReaderSaveCopy" xml:space="preserve"><value>保存副本</value></data>
+  <data name="RemoveAttachmentText" xml:space="preserve"><value>移除附件</value></data>
+  <data name="RemoveAttachmentName" xml:space="preserve"><value>移除附件 {0}</value></data>
+  <data name="RemoveAttachmentMessage" xml:space="preserve"><value>从此备忘录中移除附件“{0}”？</value></data>
+  <data name="AttachmentAddedNotice" xml:space="preserve"><value>附件已添加到备忘录。</value></data>
+  <data name="AttachmentAddFailed" xml:space="preserve"><value>未能添加此附件，请检查网络后重试。</value></data>
+  <data name="ExportMarkdownSuccess" xml:space="preserve"><value>已导出 Markdown 文件（不包含图片或文件附件）。</value></data>
+  <data name="ExportMarkdownFailed" xml:space="preserve"><value>未能导出此备忘录的 Markdown 内容。</value></data>
+  <data name="NewNotePlaceholderTitle" xml:space="preserve"><value>新建备忘录</value></data>
+  <data name="NewNotePlaceholderSummary" xml:space="preserve"><value>无附加文本</value></data>
+  <data name="CloudChannelLive" xml:space="preserve"><value>实时推送已连接</value></data>
+  <data name="CloudChannelPolling" xml:space="preserve"><value>自动轮询</value></data>
+  <data name="CloudRegionChina" xml:space="preserve"><value>中国区 iCloud</value></data>
+  <data name="CloudAdpOpen" xml:space="preserve"><value>数据访问已就绪</value></data>
+  <data name="CloudAdpWaiting" xml:space="preserve"><value>等待设备批准</value></data>
+  <data name="CloudAdpNeeded" xml:space="preserve"><value>需要设备批准</value></data>
+  <data name="CloudSyncClosing" xml:space="preserve"><value>正在上传更改后关闭…</value></data>
+  <data name="CloudSessionExpired" xml:space="preserve"><value>iCloud 会话已过期，请重新验证。</value></data>
+  <data name="CloudRefusedBannerTitle" xml:space="preserve"><value>有 {0} 项更改未被 iCloud 接受</value></data>
+  <data name="CloudManageQueueButton" xml:space="preserve"><value>管理同步队列（待上传 {0} · 失败 {1}）</value></data>
+  <data name="CloudManageButton" xml:space="preserve"><value>管理</value></data>
+  <data name="CloudQueueDialogTitle" xml:space="preserve"><value>待同步与失败更改</value></data>
+  <data name="CloudUploadNow" xml:space="preserve"><value>立即上传</value></data>
+  <data name="CloudQueueEmpty" xml:space="preserve"><value>所有本地更改均已同步到 iCloud。</value></data>
+  <data name="CloudRefusedSectionTitle" xml:space="preserve"><value>被 iCloud 拒绝的更改（{0}）</value></data>
+  <data name="CloudPendingSectionTitle" xml:space="preserve"><value>等待上传的更改（{0}）</value></data>
+  <data name="CloudPendingItemDetail" xml:space="preserve"><value>操作：{0} · 已尝试 {1} 次</value></data>
+  <data name="CloudQueueRetry" xml:space="preserve"><value>重试</value></data>
+  <data name="CloudQueueDiscard" xml:space="preserve"><value>放弃</value></data>
+  <data name="CloudQueueConfirmDiscard" xml:space="preserve"><value>确认放弃（保留 iCloud 版本）</value></data>
+  <data name="CloudSignOutPendingWarning" xml:space="preserve"><value>仍有 {0} 项更改尚未上传到 iCloud。建议先同步上传再退出，避免未提交更改无法发出。</value></data>
+  <data name="CloudForgetLocalCopy" xml:space="preserve"><value>同时清除本机缓存的 iCloud 资料库副本</value></data>
+  <data name="CloudUploadAndSignOut" xml:space="preserve"><value>先上传再退出</value></data>
+  <data name="CloudSignOutAnyway" xml:space="preserve"><value>仍然退出</value></data>
+  <data name="CloudSyncTooltip" xml:space="preserve"><value>立即与 iCloud 同步</value></data>
+  <data name="SearchPlaceholder" xml:space="preserve"><value>搜索备忘录</value></data>
+  <data name="SearchScopeTooltip" xml:space="preserve"><value>选择搜索范围</value></data>
+  <data name="SearchFilterTooltip" xml:space="preserve"><value>筛选与排序条件</value></data>
+  <data name="SearchClearTooltip" xml:space="preserve"><value>清除搜索内容</value></data>
+  <data name="SearchScopeCurrentFolder" xml:space="preserve"><value>当前文件夹</value></data>
+  <data name="SearchScopeAllFolders" xml:space="preserve"><value>所有文件夹</value></data>
+  <data name="SearchScopeIncludeTrash" xml:space="preserve"><value>包含最近删除</value></data>
+  <data name="FilterFlyoutTitle" xml:space="preserve"><value>筛选条件</value></data>
+  <data name="FilterScopeLabel" xml:space="preserve"><value>搜索范围</value></data>
+  <data name="FilterSortLabel" xml:space="preserve"><value>排序方式</value></data>
+  <data name="FilterDateLabel" xml:space="preserve"><value>修改日期</value></data>
+  <data name="FilterDateAny" xml:space="preserve"><value>任意时间</value></data>
+  <data name="FilterDateToday" xml:space="preserve"><value>今天</value></data>
+  <data name="FilterDateLast7Days" xml:space="preserve"><value>过去 7 天</value></data>
+  <data name="FilterDateLast30Days" xml:space="preserve"><value>过去 30 天</value></data>
+  <data name="FilterOnlyShowLabel" xml:space="preserve"><value>仅显示</value></data>
+  <data name="FilterPinnedOnly" xml:space="preserve"><value>已置顶</value></data>
+  <data name="FilterLockedOnly" xml:space="preserve"><value>已锁定</value></data>
+  <data name="FilterReset" xml:space="preserve"><value>重置筛选条件</value></data>
+  <data name="FilterDone" xml:space="preserve"><value>完成</value></data>
+  <data name="DefaultNotesFolder" xml:space="preserve"><value>备忘录</value></data>
+  <data name="SortByCreatedText" xml:space="preserve"><value>按创建时间</value></data>
+  <data name="ReaderLink" xml:space="preserve"><value>网页链接</value></data>
+  <data name="SharedNoteBanner" xml:space="preserve"><value>他人共享的备忘录（只读，请在 Apple 设备上编辑）。</value></data>
+  <data name="SharedNoteByBanner" xml:space="preserve"><value>由 {0} 共享（只读，请在 Apple 设备上编辑）。</value></data>
+  <data name="CloudBackgroundSyncHeader" xml:space="preserve"><value>关闭窗口后继续后台同步</value></data>
+  <data name="CloudReminderNotificationsHeader" xml:space="preserve"><value>提醒事项到期通知</value></data>
+  <data name="CloudStartupSyncHeader" xml:space="preserve"><value>开机静默启动后台同步</value></data>
+  <data name="CloudStartupDisabledBySystem" xml:space="preserve"><value>已被 Windows 启动项设置禁用，请在“任务管理器 → 启动应用”中重新启用。</value></data>
+  <data name="CloudToggleOn" xml:space="preserve"><value>开</value></data>
+  <data name="CloudToggleOff" xml:space="preserve"><value>关</value></data>
+  <data name="SettingsAccountSection" xml:space="preserve"><value>账户</value></data>
+  <data name="SettingsAppearanceSection" xml:space="preserve"><value>外观</value></data>
+  <data name="SettingsBackgroundSection" xml:space="preserve"><value>后台</value></data>
+  <data name="SettingsBackgroundNotificationsSection" xml:space="preserve"><value>后台与通知</value></data>
+  <data name="SettingsAboutSection" xml:space="preserve"><value>关于</value></data>
+  <data name="SettingsSyncQueueHeader" xml:space="preserve"><value>同步队列</value></data>
+  <data name="SettingsSyncQueueDescription" xml:space="preserve"><value>查看待上传或失败的更改</value></data>
+  <data name="SettingsSyncQueueCounts" xml:space="preserve"><value>待上传 {0} · 失败 {1}</value></data>
+  <data name="SettingsSyncQueueClean" xml:space="preserve"><value>已同步</value></data>
+  <data name="SettingsThemeHeader" xml:space="preserve"><value>应用主题</value></data>
+  <data name="SettingsThemeDescription" xml:space="preserve"><value>选择应用显示的外观主题</value></data>
+  <data name="SettingsBackgroundSyncHeader" xml:space="preserve"><value>后台同步</value></data>
+  <data name="SettingsBackgroundSyncDescription" xml:space="preserve"><value>关闭窗口后继续保持同步</value></data>
+  <data name="SettingsReminderNotificationsHeader" xml:space="preserve"><value>到期通知</value></data>
+  <data name="SettingsReminderNotificationsDescription" xml:space="preserve"><value>提醒到期时发送系统通知</value></data>
+  <data name="SettingsStartupSyncHeader" xml:space="preserve"><value>开机自启</value></data>
+  <data name="SettingsStartupSyncDescription" xml:space="preserve"><value>登录系统时静默启动</value></data>
+  <data name="SettingsCloneRepoHeader" xml:space="preserve"><value>克隆此仓库</value></data>
+  <data name="SettingsReportBugHeader" xml:space="preserve"><value>报告问题或提出建议</value></data>
+  <data name="SettingsDependenciesHeader" xml:space="preserve"><value>依赖与参考</value></data>
+  <data name="SettingsDisclaimerText" xml:space="preserve"><value>Floud 是独立的第三方开源客户端，与 Apple Inc. 无隶属、背书或赞助关系。iCloud、Apple Notes 与 Apple Reminders 为 Apple Inc. 的注册商标。</value></data>
+  <data name="SettingsPrivacyPolicy" xml:space="preserve"><value>隐私政策</value></data>
+  <data name="SettingsThirdPartyNotices" xml:space="preserve"><value>开源许可证与第三方声明</value></data>
+</root>

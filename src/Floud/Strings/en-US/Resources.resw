@@ -1,0 +1,325 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <data name="AppTitle" xml:space="preserve"><value>Floud Notes</value></data>
+  <data name="NotesAppDisplayName" xml:space="preserve"><value>Floud Notes</value></data>
+  <data name="NotesAppDescription" xml:space="preserve"><value>Native Windows client for iCloud Notes</value></data>
+  <data name="RemindersAppDisplayName" xml:space="preserve"><value>Floud Reminders</value></data>
+  <data name="RemindersAppDescription" xml:space="preserve"><value>Native Windows client for iCloud Reminders</value></data>
+  <data name="StartupTaskDisplayName" xml:space="preserve"><value>Floud Background Sync</value></data>
+  <data name="AlertProtocolDisplayName" xml:space="preserve"><value>Floud Alert</value></data>
+  <data name="SearchBox.PlaceholderText" xml:space="preserve"><value>Search notes</value></data>
+  <data name="SearchBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Search notes</value></data>
+  <data name="NotesList.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Notes</value></data>
+  <data name="LockedShort.Text" xml:space="preserve"><value>Locked</value></data>
+  <data name="LockedNote.Text" xml:space="preserve"><value>This note is locked. Its contents are hidden.</value></data>
+  <data name="NoNoteSelected.Text" xml:space="preserve"><value>Select a note to read it.</value></data>
+  <data name="DraftTitle.Header" xml:space="preserve"><value>Title</value></data>
+  <data name="DraftBody.Header" xml:space="preserve"><value>Note</value></data>
+  <data name="SaveDraft.Content" xml:space="preserve"><value>Save</value></data>
+  <data name="CancelDraft.Content" xml:space="preserve"><value>Cancel</value></data>
+  <data name="UnconnectedTitle.Text" xml:space="preserve"><value>iCloud is not connected</value></data>
+  <data name="UnconnectedMessage.Text" xml:space="preserve"><value>Account connection is not available in this build.</value></data>
+  <data name="PreviewLoading.Text" xml:space="preserve"><value>Loading the library…</value></data>
+  <data name="PreviewLoadError.Title" xml:space="preserve"><value>Could not load the library</value></data>
+  <data name="PreviewLoadError.Message" xml:space="preserve"><value>Try again.</value></data>
+  <data name="RetryLoad.Content" xml:space="preserve"><value>Retry</value></data>
+  <data name="AllNotes" xml:space="preserve"><value>All notes</value></data>
+  <data name="RecentlyDeleted" xml:space="preserve"><value>Recently deleted</value></data>
+  <data name="PinnedNotes" xml:space="preserve"><value>Pinned</value></data>
+  <data name="NotesGroup" xml:space="preserve"><value>Notes</value></data>
+  <data name="EmptyFolder" xml:space="preserve"><value>This folder is empty.</value></data>
+  <data name="NoResults" xml:space="preserve"><value>No notes match your search.</value></data>
+  <data name="NewFolderText" xml:space="preserve"><value>New folder</value></data>
+  <data name="RenameFolderText" xml:space="preserve"><value>Rename folder</value></data>
+  <data name="DeleteFolderText" xml:space="preserve"><value>Delete folder</value></data>
+  <data name="DeleteFolderMessage" xml:space="preserve"><value>Remove this empty folder from the sample library?</value></data>
+  <data name="FolderName" xml:space="preserve"><value>Name</value></data>
+  <data name="DestinationFolder" xml:space="preserve"><value>Destination folder</value></data>
+  <data name="PinNoteText" xml:space="preserve"><value>Pin note</value></data>
+  <data name="UnpinNoteText" xml:space="preserve"><value>Unpin note</value></data>
+  <data name="MoveNoteText" xml:space="preserve"><value>Move note</value></data>
+  <data name="DeleteNoteText" xml:space="preserve"><value>Delete note</value></data>
+  <data name="DeleteNoteMessage" xml:space="preserve"><value>Move this note to Recently deleted in the sample library?</value></data>
+  <data name="RestoreNoteText" xml:space="preserve"><value>Restore</value></data>
+  <data name="DeleteText" xml:space="preserve"><value>Delete</value></data>
+  <data name="MoveText" xml:space="preserve"><value>Move</value></data>
+  <data name="SaveText" xml:space="preserve"><value>Save</value></data>
+  <data name="CancelText" xml:space="preserve"><value>Cancel</value></data>
+  <data name="NewNote.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>New note</value></data>
+  <data name="NewNote.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>New note</value></data>
+  <data name="EditNote.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Edit note</value></data>
+  <data name="EditNote.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Edit note</value></data>
+  <data name="NewFolder.Content" xml:space="preserve"><value>New folder</value></data>
+  <data name="FolderNavigation.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Note folders</value></data>
+  <data name="PreviewLabel" xml:space="preserve"><value>Sample library</value></data>
+  <data name="SettingsText" xml:space="preserve"><value>Settings</value></data>
+  <data name="AppearanceText" xml:space="preserve"><value>Appearance</value></data>
+  <data name="ThemeSystem" xml:space="preserve"><value>Use system setting</value></data>
+  <data name="ThemeLight" xml:space="preserve"><value>Light</value></data>
+  <data name="ThemeDark" xml:space="preserve"><value>Dark</value></data>
+  <data name="ApplyText" xml:space="preserve"><value>Apply</value></data>
+  <data name="CloudTitleWelcome" xml:space="preserve"><value>Connect to iCloud</value></data>
+  <data name="CloudDescriptionWelcome" xml:space="preserve"><value>Use your Apple Account to open your iCloud library on this PC.</value></data>
+  <data name="CloudTitleSignIn" xml:space="preserve"><value>Sign in with your Apple Account</value></data>
+  <data name="CloudDescriptionSignIn" xml:space="preserve"><value>Use the email address or phone number associated with your Apple Account.</value></data>
+  <data name="CloudTitleCode" xml:space="preserve"><value>Verify your Apple Account</value></data>
+  <data name="CloudDescriptionCode" xml:space="preserve"><value>If a trusted device such as your iPhone already shows a code, enter it here. For SMS, select a phone number and request a code.</value></data>
+  <data name="CloudTitleAccessNeeded" xml:space="preserve"><value>Approve iCloud data access</value></data>
+  <data name="CloudDescriptionAccessNeeded" xml:space="preserve"><value>Request approval and confirm it on a trusted Apple device.</value></data>
+  <data name="CloudTitleAccessWaiting" xml:space="preserve"><value>Waiting for your Apple device</value></data>
+  <data name="CloudDescriptionAccessWaiting" xml:space="preserve"><value>After approving the request on your device, check the approval status here.</value></data>
+  <data name="CloudTitleLibrary" xml:space="preserve"><value>iCloud connected</value></data>
+  <data name="CloudDescriptionLibrary" xml:space="preserve"><value>Your library is available.</value></data>
+  <data name="CloudConnect" xml:space="preserve"><value>Continue with iCloud</value></data>
+  <data name="CloudAppleId" xml:space="preserve"><value>Email address or phone number</value></data>
+  <data name="CloudPassword" xml:space="preserve"><value>Password</value></data>
+  <data name="CloudSignIn" xml:space="preserve"><value>Sign in</value></data>
+  <data name="CloudDelivery" xml:space="preserve"><value>Verification method</value></data>
+  <data name="CloudCode" xml:space="preserve"><value>Verification code</value></data>
+  <data name="CloudVerify" xml:space="preserve"><value>Verify</value></data>
+  <data name="CloudSend" xml:space="preserve"><value>Send a code</value></data>
+  <data name="CloudReloadOptions" xml:space="preserve"><value>Reload verification methods</value></data>
+  <data name="CloudTrustedDevice" xml:space="preserve"><value>Trusted Apple device</value></data>
+  <data name="CloudSms" xml:space="preserve"><value>SMS to {0}</value></data>
+  <data name="CloudCodeSent" xml:space="preserve"><value>A new code was requested.</value></data>
+  <data name="CloudSecurityKey" xml:space="preserve"><value>This account requires a security key. This SDK version cannot complete that verification.</value></data>
+  <data name="CloudCodeLimited" xml:space="preserve"><value>Apple has limited new code requests. Use an existing trusted-device code or try again later.</value></data>
+  <data name="CloudRequestApproval" xml:space="preserve"><value>Request approval</value></data>
+  <data name="CloudCheckApproval" xml:space="preserve"><value>Check approval</value></data>
+  <data name="CloudApprovalFailed" xml:space="preserve"><value>Couldn't check data access. Try again.</value></data>
+  <data name="CloudEnterCredentials" xml:space="preserve"><value>Enter your Apple Account and password.</value></data>
+  <data name="CloudEnterCode" xml:space="preserve"><value>Choose a delivery method and enter a six-digit code.</value></data>
+  <data name="CloudOpenFailed" xml:space="preserve"><value>Couldn't open the iCloud profile. Check the local SDK or try again.</value></data>
+  <data name="CloudSignInFailed" xml:space="preserve"><value>Sign-in failed. Check your Apple Account, password and connection.</value></data>
+  <data name="CloudCodeSendFailed" xml:space="preserve"><value>Couldn't send a verification code. Try again later.</value></data>
+  <data name="CloudCodeFailed" xml:space="preserve"><value>Verification could not be completed. Check the code and verification method.</value></data>
+  <data name="CloudSignOutFailed" xml:space="preserve"><value>Couldn't sign out. Try again.</value></data>
+  <data name="CloudReadFailed" xml:space="preserve"><value>Couldn't read this iCloud content. Refresh or try again.</value></data>
+  <data name="CloudSyncRunning" xml:space="preserve"><value>Syncing iCloud…</value></data>
+  <data name="CloudSyncPending" xml:space="preserve"><value>The shared profile still has {0} pending changes.</value></data>
+  <data name="CloudOffline" xml:space="preserve"><value>Apple services are unreachable. Check your connection.</value></data>
+  <data name="CloudSyncFailed" xml:space="preserve"><value>Sync failed. Check your connection or reopen the account.</value></data>
+  <data name="CloudSyncIncomplete" xml:space="preserve"><value>Sync paused or some changes could not be delivered.</value></data>
+  <data name="CloudSyncComplete" xml:space="preserve"><value>Last synced {0:g}</value></data>
+  <data name="CloudSyncFooter.Content" xml:space="preserve"><value>Sync and upload changes</value></data>
+  <data name="CloudWriteFailed" xml:space="preserve"><value>Could not save this change. Check your connection and refresh to confirm the current state.</value></data>
+  <data name="CloudWriteQueued" xml:space="preserve"><value>Saved locally. Waiting to upload.</value></data>
+  <data name="CloudWriteComplete" xml:space="preserve"><value>Updated in iCloud.</value></data>
+  <data name="CloudTrashNoteMessage" xml:space="preserve"><value>Move this note to Recently Deleted? The change will be sent on the next sync.</value></data>
+  <data name="CloudDeleteFolderMessage" xml:space="preserve"><value>Delete this empty folder from iCloud?</value></data>
+  <data name="CloudAppearance" xml:space="preserve"><value>Appearance</value></data>
+  <data name="CloudSystem" xml:space="preserve"><value>Use system setting</value></data>
+  <data name="CloudLight" xml:space="preserve"><value>Light</value></data>
+  <data name="CloudDark" xml:space="preserve"><value>Dark</value></data>
+  <data name="CloudSignedIn" xml:space="preserve"><value>Apple Account connected</value></data>
+  <data name="CloudVersion" xml:space="preserve"><value>Floud {0} · Skykeep {1}</value></data>
+  <data name="CloudSettings" xml:space="preserve"><value>Settings</value></data>
+  <data name="CloudApply" xml:space="preserve"><value>Apply</value></data>
+  <data name="CloudSignOut" xml:space="preserve"><value>Sign out</value></data>
+  <data name="CloudClose" xml:space="preserve"><value>Close</value></data>
+  <data name="CloudCancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="CloudConfirmSignOut" xml:space="preserve"><value>Sign out of the shared Floud account? This clears the local session, cache, and changes that haven't been uploaded.</value></data>
+  <data name="LockedNoteText" xml:space="preserve"><value>This note is locked.</value></data>
+  <data name="CloudBack" xml:space="preserve"><value>Back</value></data>
+  <data name="CloudSdkSource" xml:space="preserve"><value>Skykeep SDK · Source and license</value></data>
+  <data name="CloudTitleProfileBusy" xml:space="preserve"><value>iCloud is in use</value></data>
+  <data name="CloudDescriptionProfileBusy" xml:space="preserve"><value>Another Floud app is connected to this iCloud profile. Close that app to keep your session, then try again here.</value></data>
+  <data name="CloudRetryConnection" xml:space="preserve"><value>Try again</value></data>
+  <data name="ReaderAttachmentUnavailable" xml:space="preserve"><value>Attachment unavailable</value></data>
+  <data name="ReaderTableUnavailable" xml:space="preserve"><value>Table unavailable</value></data>
+  <data name="ReaderPreviewTitle" xml:space="preserve"><value>Rich text and table preview</value></data>
+  <data name="ReaderPreviewHeading" xml:space="preserve"><value>Workshop preparation</value></data>
+  <data name="ReaderPreviewBold" xml:space="preserve"><value>Materials confirmed.</value></data>
+  <data name="ReaderPreviewItalic" xml:space="preserve"><value>Awaiting final review.</value></data>
+  <data name="ReaderPreviewColItem" xml:space="preserve"><value>Item</value></data>
+  <data name="ReaderPreviewColStatus" xml:space="preserve"><value>Status</value></data>
+  <data name="ReaderPreviewRowFirst" xml:space="preserve"><value>Handouts</value></data>
+  <data name="ReaderPreviewRowFirstStatus" xml:space="preserve"><value>Ready</value></data>
+  <data name="ReaderPreviewRowSecond" xml:space="preserve"><value>Room layout</value></data>
+  <data name="ReaderPreviewRowSecondStatus" xml:space="preserve"><value>Needs review</value></data>
+  <data name="ReaderPreviewFooter" xml:space="preserve"><value>Bring an extra printed copy.</value></data>
+  <data name="RichFormatPreviewTitle" xml:space="preserve"><value>Rich text editing preview</value></data>
+  <data name="RichDraftUnsupported" xml:space="preserve"><value>This draft contains formatting that cannot be saved safely.</value></data>
+  <data name="RichDraftEmpty" xml:space="preserve"><value>Enter some note text.</value></data>
+  <data name="EditTableCell.Content" xml:space="preserve"><value>Edit cell</value></data>
+  <data name="EditTableCellText" xml:space="preserve"><value>Edit table cell</value></data>
+  <data name="TablePickerText" xml:space="preserve"><value>Table</value></data>
+  <data name="TableNumberText" xml:space="preserve"><value>Table {0}</value></data>
+  <data name="TableRowText" xml:space="preserve"><value>Row</value></data>
+  <data name="TableColumnText" xml:space="preserve"><value>Column</value></data>
+  <data name="TableCellText" xml:space="preserve"><value>Cell text</value></data>
+  <data name="TableCellSaveFailed" xml:space="preserve"><value>The cell could not be saved. You can try again.</value></data>
+  <data name="FormatBoldText" xml:space="preserve"><value>Bold</value></data>
+  <data name="FormatItalicText" xml:space="preserve"><value>Italic</value></data>
+  <data name="FormatUnderlineText" xml:space="preserve"><value>Underline</value></data>
+  <data name="FormatStrikeText" xml:space="preserve"><value>Strikethrough</value></data>
+  <data name="ReaderChecklistItem" xml:space="preserve"><value>Checklist item</value></data>
+  <data name="ReaderDrawing" xml:space="preserve"><value>Drawing</value></data>
+  <data name="ReaderPhoto" xml:space="preserve"><value>Photo</value></data>
+  <data name="ReaderRecording" xml:space="preserve"><value>Recording</value></data>
+  <data name="ReaderFile" xml:space="preserve"><value>File</value></data>
+  <data name="ReaderPlayRecordingName" xml:space="preserve"><value>Play recording {0}</value></data>
+  <data name="ReaderSaveAttachmentName" xml:space="preserve"><value>Save a copy of {0}</value></data>
+  <data name="BodyAutoSaveFailed" xml:space="preserve"><value>Could not save this note. Your edits are still here. Try again.</value></data>
+  <data name="UnsavedBodyCloseTitle" xml:space="preserve"><value>Unsaved changes</value></data>
+  <data name="DiscardAndClose" xml:space="preserve"><value>Discard edits and close</value></data>
+  <data name="MixedBodyEditorName" xml:space="preserve"><value>Note body paragraph</value></data>
+  <data name="ReaderTableCellName" xml:space="preserve"><value>Cell, row {0}, column {1}</value></data>
+  <data name="FormatStyleText" xml:space="preserve"><value>Paragraph style</value></data>
+  <data name="FormatStyleTitleText" xml:space="preserve"><value>Title</value></data>
+  <data name="FormatStyleHeadingText" xml:space="preserve"><value>Heading</value></data>
+  <data name="FormatStyleSubheadingText" xml:space="preserve"><value>Subheading</value></data>
+  <data name="FormatStyleBodyText" xml:space="preserve"><value>Body</value></data>
+  <data name="FormatStyleBulletListText" xml:space="preserve"><value>Bulleted list</value></data>
+  <data name="FormatStyleDashListText" xml:space="preserve"><value>Dashed list</value></data>
+  <data name="FormatStyleNumberedListText" xml:space="preserve"><value>Numbered list</value></data>
+  <data name="FormatColorText" xml:space="preserve"><value>Emphasis color</value></data>
+  <data name="FormatColorDefaultText" xml:space="preserve"><value>Default color</value></data>
+  <data name="FormatColorPurpleText" xml:space="preserve"><value>Purple</value></data>
+  <data name="FormatColorPinkText" xml:space="preserve"><value>Pink</value></data>
+  <data name="FormatColorOrangeText" xml:space="preserve"><value>Orange</value></data>
+  <data name="FormatColorMintText" xml:space="preserve"><value>Mint</value></data>
+  <data name="FormatColorBlueText" xml:space="preserve"><value>Blue</value></data>
+  <data name="FormatLinkText" xml:space="preserve"><value>Link</value></data>
+  <data name="LinkUrlLabel" xml:space="preserve"><value>Address</value></data>
+  <data name="LinkUrlInvalid" xml:space="preserve"><value>Enter a valid http, https, or mailto URL.</value></data>
+  <data name="RemoveLinkText" xml:space="preserve"><value>Remove link</value></data>
+  <data name="FormatQuoteText" xml:space="preserve"><value>Quote</value></data>
+  <data name="FormatIndentIncreaseText" xml:space="preserve"><value>Increase indent</value></data>
+  <data name="FormatIndentDecreaseText" xml:space="preserve"><value>Decrease indent</value></data>
+  <data name="FormatClearText" xml:space="preserve"><value>Clear formatting</value></data>
+  <data name="NoteAttachFileText" xml:space="preserve"><value>Attach file…</value></data>
+  <data name="NoteExportMarkdownText" xml:space="preserve"><value>Export Markdown…</value></data>
+  <data name="SortOptions.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Sort and group options</value></data>
+  <data name="SortOptions.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve"><value>Sort and group</value></data>
+  <data name="SortByModifiedText" xml:space="preserve"><value>Sort by date modified</value></data>
+  <data name="SortByTitleText" xml:space="preserve"><value>Sort by title</value></data>
+  <data name="GroupByDateText" xml:space="preserve"><value>Group by date</value></data>
+  <data name="DateGroupToday" xml:space="preserve"><value>Today</value></data>
+  <data name="DateGroupYesterday" xml:space="preserve"><value>Yesterday</value></data>
+  <data name="DateGroupPrevious7Days" xml:space="preserve"><value>Previous 7 days</value></data>
+  <data name="DateGroupPrevious30Days" xml:space="preserve"><value>Previous 30 days</value></data>
+  <data name="TrashBanner.Title" xml:space="preserve"><value>Recently deleted</value></data>
+  <data name="TrashBanner.Message" xml:space="preserve"><value>This note is in Recently Deleted. You can restore it or delete it permanently.</value></data>
+  <data name="RestoreBannerButton.Content" xml:space="preserve"><value>Restore</value></data>
+  <data name="DeletePermanentlyBannerButton.Content" xml:space="preserve"><value>Delete permanently</value></data>
+  <data name="DeletePermanentlyText" xml:space="preserve"><value>Delete permanently</value></data>
+  <data name="DeletePermanentlyAction" xml:space="preserve"><value>Delete permanently</value></data>
+  <data name="DeletePermanentlyPreviewMessage" xml:space="preserve"><value>Permanently delete "{0}" from the sample library? This cannot be undone.</value></data>
+  <data name="DeletePermanentlyCloudMessage" xml:space="preserve"><value>Permanently delete "{0}" from iCloud? Once synced, this cannot be undone.</value></data>
+  <data name="LockedNoteTitle.Text" xml:space="preserve"><value>This note is locked</value></data>
+  <data name="LockedPasswordBox.PlaceholderText" xml:space="preserve"><value>Enter notes password</value></data>
+  <data name="UnlockNoteButton.Content" xml:space="preserve"><value>Unlock</value></data>
+  <data name="ShowPasswordHint.Content" xml:space="preserve"><value>Show password hint</value></data>
+  <data name="UnlockedBanner.Title" xml:space="preserve"><value>Unlocked (read-only)</value></data>
+  <data name="UnlockedBanner.Message" xml:space="preserve"><value>Decrypted contents stay in memory for this session only and are cleared when locked or closed.</value></data>
+  <data name="LockNoteNow.Content" xml:space="preserve"><value>Lock now</value></data>
+  <data name="LockedEnterPassword" xml:space="preserve"><value>Enter a password.</value></data>
+  <data name="LockedWrongPassword" xml:space="preserve"><value>Incorrect password, or this lock type is not supported yet.</value></data>
+  <data name="LockedPasswordIncorrect" xml:space="preserve"><value>Incorrect password. Please try again.</value></data>
+  <data name="LockedUnsupportedScheme" xml:space="preserve"><value>This note's lock format is not supported by the current iCloud engine yet. Open it on an Apple device.</value></data>
+  <data name="LockedNoteTooLong" xml:space="preserve"><value>This locked note is too large to unlock in this version.</value></data>
+  <data name="LockedNoteDeleted" xml:space="preserve"><value>This note has been deleted from iCloud. Refreshing the list.</value></data>
+  <data name="LockedUnlockFailedDetail" xml:space="preserve"><value>Could not unlock this note: {0}</value></data>
+  <data name="LockedNoHint" xml:space="preserve"><value>No password hint is set for this note.</value></data>
+  <data name="PreviewPasswordHint" xml:space="preserve"><value>Sample library: enter any password to preview read-only unlock.</value></data>
+  <data name="PreviewUnlockedBody" xml:space="preserve"><value>This is the read-only content of the sample locked note. Click "Lock now" above to hide it again.</value></data>
+  <data name="ReaderPreviewAccent" xml:space="preserve"><value>Sample quoted paragraph with emphasis color.</value></data>
+  <data name="ReaderVideo" xml:space="preserve"><value>Video</value></data>
+  <data name="ReaderViewPreviewName" xml:space="preserve"><value>View full preview of {0}</value></data>
+  <data name="ReaderViewPreviewHint" xml:space="preserve"><value>Click to view larger preview</value></data>
+  <data name="ReaderOpenAttachment" xml:space="preserve"><value>Open</value></data>
+  <data name="ReaderDownloadAttachment" xml:space="preserve"><value>Download</value></data>
+  <data name="ReaderOpenAttachmentName" xml:space="preserve"><value>Open {0} in default app</value></data>
+  <data name="ReaderSaveCopy" xml:space="preserve"><value>Save copy</value></data>
+  <data name="RemoveAttachmentText" xml:space="preserve"><value>Remove attachment</value></data>
+  <data name="RemoveAttachmentName" xml:space="preserve"><value>Remove attachment {0}</value></data>
+  <data name="RemoveAttachmentMessage" xml:space="preserve"><value>Remove attachment "{0}" from this note?</value></data>
+  <data name="AttachmentAddedNotice" xml:space="preserve"><value>Attachment added to this note.</value></data>
+  <data name="AttachmentAddFailed" xml:space="preserve"><value>Could not attach this file. Check your connection and try again.</value></data>
+  <data name="ExportMarkdownSuccess" xml:space="preserve"><value>Exported Markdown file (image and file attachments are not included).</value></data>
+  <data name="ExportMarkdownFailed" xml:space="preserve"><value>Could not export Markdown for this note.</value></data>
+  <data name="NewNotePlaceholderTitle" xml:space="preserve"><value>New note</value></data>
+  <data name="NewNotePlaceholderSummary" xml:space="preserve"><value>No additional text</value></data>
+  <data name="CloudChannelLive" xml:space="preserve"><value>Live push connected</value></data>
+  <data name="CloudChannelPolling" xml:space="preserve"><value>Auto polling</value></data>
+  <data name="CloudRegionChina" xml:space="preserve"><value>China iCloud</value></data>
+  <data name="CloudAdpOpen" xml:space="preserve"><value>Data access ready</value></data>
+  <data name="CloudAdpWaiting" xml:space="preserve"><value>Waiting for device approval</value></data>
+  <data name="CloudAdpNeeded" xml:space="preserve"><value>Approval required</value></data>
+  <data name="CloudSyncClosing" xml:space="preserve"><value>Uploading changes before closing…</value></data>
+  <data name="CloudSessionExpired" xml:space="preserve"><value>Your iCloud session expired. Please verify again.</value></data>
+  <data name="CloudRefusedBannerTitle" xml:space="preserve"><value>{0} changes were refused by iCloud</value></data>
+  <data name="CloudManageQueueButton" xml:space="preserve"><value>Manage sync queue ({0} pending · {1} refused)</value></data>
+  <data name="CloudManageButton" xml:space="preserve"><value>Manage</value></data>
+  <data name="CloudQueueDialogTitle" xml:space="preserve"><value>Pending &amp; refused changes</value></data>
+  <data name="CloudUploadNow" xml:space="preserve"><value>Upload now</value></data>
+  <data name="CloudQueueEmpty" xml:space="preserve"><value>All local changes are synced with iCloud.</value></data>
+  <data name="CloudRefusedSectionTitle" xml:space="preserve"><value>Refused by iCloud ({0})</value></data>
+  <data name="CloudPendingSectionTitle" xml:space="preserve"><value>Waiting to upload ({0})</value></data>
+  <data name="CloudPendingItemDetail" xml:space="preserve"><value>Action: {0} · Attempts: {1}</value></data>
+  <data name="CloudQueueRetry" xml:space="preserve"><value>Retry</value></data>
+  <data name="CloudQueueDiscard" xml:space="preserve"><value>Discard</value></data>
+  <data name="CloudQueueConfirmDiscard" xml:space="preserve"><value>Confirm discard (keep iCloud copy)</value></data>
+  <data name="CloudSignOutPendingWarning" xml:space="preserve"><value>You still have {0} unsent changes not uploaded to iCloud. Upload them first so nothing is left behind.</value></data>
+  <data name="CloudForgetLocalCopy" xml:space="preserve"><value>Also delete the cached local iCloud library on this PC</value></data>
+  <data name="CloudUploadAndSignOut" xml:space="preserve"><value>Upload and sign out</value></data>
+  <data name="CloudSignOutAnyway" xml:space="preserve"><value>Sign out anyway</value></data>
+  <data name="CloudSyncTooltip" xml:space="preserve"><value>Sync with iCloud now</value></data>
+  <data name="SearchPlaceholder" xml:space="preserve"><value>Search notes</value></data>
+  <data name="SearchScopeTooltip" xml:space="preserve"><value>Choose search scope</value></data>
+  <data name="SearchFilterTooltip" xml:space="preserve"><value>Filter and sort options</value></data>
+  <data name="SearchClearTooltip" xml:space="preserve"><value>Clear search</value></data>
+  <data name="SearchScopeCurrentFolder" xml:space="preserve"><value>Current folder</value></data>
+  <data name="SearchScopeAllFolders" xml:space="preserve"><value>All folders</value></data>
+  <data name="SearchScopeIncludeTrash" xml:space="preserve"><value>Include trash</value></data>
+  <data name="FilterFlyoutTitle" xml:space="preserve"><value>Filter options</value></data>
+  <data name="FilterScopeLabel" xml:space="preserve"><value>Scope</value></data>
+  <data name="FilterSortLabel" xml:space="preserve"><value>Sort by</value></data>
+  <data name="FilterDateLabel" xml:space="preserve"><value>Modified</value></data>
+  <data name="FilterDateAny" xml:space="preserve"><value>Any time</value></data>
+  <data name="FilterDateToday" xml:space="preserve"><value>Today</value></data>
+  <data name="FilterDateLast7Days" xml:space="preserve"><value>Last 7 days</value></data>
+  <data name="FilterDateLast30Days" xml:space="preserve"><value>Last 30 days</value></data>
+  <data name="FilterOnlyShowLabel" xml:space="preserve"><value>Only show</value></data>
+  <data name="FilterPinnedOnly" xml:space="preserve"><value>Pinned</value></data>
+  <data name="FilterLockedOnly" xml:space="preserve"><value>Locked</value></data>
+  <data name="FilterReset" xml:space="preserve"><value>Reset filters</value></data>
+  <data name="FilterDone" xml:space="preserve"><value>Done</value></data>
+  <data name="DefaultNotesFolder" xml:space="preserve"><value>Notes</value></data>
+  <data name="SortByCreatedText" xml:space="preserve"><value>Date Created</value></data>
+  <data name="ReaderLink" xml:space="preserve"><value>Web Link</value></data>
+  <data name="SharedNoteBanner" xml:space="preserve"><value>Shared note (read-only; edit on an Apple device).</value></data>
+  <data name="SharedNoteByBanner" xml:space="preserve"><value>Shared by {0} (read-only; edit on an Apple device).</value></data>
+  <data name="CloudBackgroundSyncHeader" xml:space="preserve"><value>Keep syncing in background when closed</value></data>
+  <data name="CloudReminderNotificationsHeader" xml:space="preserve"><value>Reminders due notifications</value></data>
+  <data name="CloudStartupSyncHeader" xml:space="preserve"><value>Start background sync silently at sign-in</value></data>
+  <data name="CloudStartupDisabledBySystem" xml:space="preserve"><value>Disabled in Windows Startup settings. Re-enable it in Task Manager → Startup apps.</value></data>
+  <data name="CloudToggleOn" xml:space="preserve"><value>On</value></data>
+  <data name="CloudToggleOff" xml:space="preserve"><value>Off</value></data>
+  <data name="SettingsAccountSection" xml:space="preserve"><value>Account</value></data>
+  <data name="SettingsAppearanceSection" xml:space="preserve"><value>Appearance</value></data>
+  <data name="SettingsBackgroundSection" xml:space="preserve"><value>Background</value></data>
+  <data name="SettingsBackgroundNotificationsSection" xml:space="preserve"><value>Background &amp; notifications</value></data>
+  <data name="SettingsAboutSection" xml:space="preserve"><value>About</value></data>
+  <data name="SettingsSyncQueueHeader" xml:space="preserve"><value>Sync queue</value></data>
+  <data name="SettingsSyncQueueDescription" xml:space="preserve"><value>View pending or failed changes</value></data>
+  <data name="SettingsSyncQueueCounts" xml:space="preserve"><value>{0} pending · {1} failed</value></data>
+  <data name="SettingsSyncQueueClean" xml:space="preserve"><value>Up to date</value></data>
+  <data name="SettingsThemeHeader" xml:space="preserve"><value>App theme</value></data>
+  <data name="SettingsThemeDescription" xml:space="preserve"><value>Select which app theme to display</value></data>
+  <data name="SettingsBackgroundSyncHeader" xml:space="preserve"><value>Background sync</value></data>
+  <data name="SettingsBackgroundSyncDescription" xml:space="preserve"><value>Keep syncing after closing windows</value></data>
+  <data name="SettingsReminderNotificationsHeader" xml:space="preserve"><value>Due notifications</value></data>
+  <data name="SettingsReminderNotificationsDescription" xml:space="preserve"><value>Show notifications when reminders are due</value></data>
+  <data name="SettingsStartupSyncHeader" xml:space="preserve"><value>Start at sign-in</value></data>
+  <data name="SettingsStartupSyncDescription" xml:space="preserve"><value>Start silently when you sign in</value></data>
+  <data name="SettingsCloneRepoHeader" xml:space="preserve"><value>To clone this repository</value></data>
+  <data name="SettingsReportBugHeader" xml:space="preserve"><value>File a bug or request a feature</value></data>
+  <data name="SettingsDependenciesHeader" xml:space="preserve"><value>Dependencies &amp; references</value></data>
+  <data name="SettingsDisclaimerText" xml:space="preserve"><value>Floud is an independent third-party open-source client and is not affiliated with, endorsed by, or sponsored by Apple Inc. iCloud, Apple Notes, and Apple Reminders are trademarks of Apple Inc.</value></data>
+  <data name="SettingsPrivacyPolicy" xml:space="preserve"><value>Privacy policy</value></data>
+  <data name="SettingsThirdPartyNotices" xml:space="preserve"><value>Open-source licenses &amp; third-party notices</value></data>
+</root>

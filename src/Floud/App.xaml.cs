@@ -1,5 +1,7 @@
 using Floud.Core;
 using Floud.Core.Host;
+using Floud.Notes;
+using Floud.Reminders;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.Windows.AppLifecycle;
@@ -9,14 +11,15 @@ using Windows.ApplicationModel.Activation;
 using Windows.UI.Notifications;
 using AppLifecycleInstance = Microsoft.Windows.AppLifecycle.AppInstance;
 
-namespace Floud.Reminders;
+namespace Floud;
 
 public partial class App : Application
 {
-    private const string SingleInstanceKey = "Floud.Reminders.Main";
+    private const string NotesInstanceKey = "Floud.Notes.Main";
+    private const string RemindersInstanceKey = "Floud.Reminders.Main";
 
-    private MainWindow? window;
-    private RemindersWorkspaceViewModel? viewModel;
+    private Window? window;
+    private RemindersWorkspaceViewModel? remindersViewModel;
     private DispatcherQueue? uiDispatcher;
 
     public App()
@@ -38,12 +41,46 @@ public partial class App : Application
 
     private async Task OnLaunchedCoreAsync(Microsoft.UI.Xaml.LaunchActivatedEventArgs args)
     {
-        PersistRemindersAumid();
-
         AppActivationArguments activationArgs = AppLifecycleInstance.GetCurrent().GetActivatedEventArgs();
         Uri? alertUri = TryGetAlertUri(activationArgs);
+        bool isReminders = ResolveIsReminders(args.Arguments, alertUri);
 
-        AppLifecycleInstance mainInstance = AppLifecycleInstance.FindOrRegisterForKey(SingleInstanceKey);
+        if (isReminders)
+            await LaunchRemindersAsync(args, activationArgs, alertUri);
+        else
+            await LaunchNotesAsync(args, activationArgs);
+    }
+
+    private static bool ResolveIsReminders(string launchArguments, Uri? alertUri)
+    {
+        if (alertUri is not null)
+            return true;
+
+        try
+        {
+            string? id = AppInfo.Current?.Id;
+            if (string.Equals(id, "Reminders", StringComparison.OrdinalIgnoreCase))
+                return true;
+            if (string.Equals(id, "Notes", StringComparison.OrdinalIgnoreCase))
+                return false;
+        }
+        catch
+        {
+        }
+
+        string[] cli = Environment.GetCommandLineArgs().Skip(1).ToArray();
+        if (cli.Any(a => a.Equals("--reminders", StringComparison.OrdinalIgnoreCase))
+            || launchArguments.Contains("--reminders", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        return false;
+    }
+
+    private async Task LaunchNotesAsync(Microsoft.UI.Xaml.LaunchActivatedEventArgs args, AppActivationArguments activationArgs)
+    {
+        AppLifecycleInstance mainInstance = AppLifecycleInstance.FindOrRegisterForKey(NotesInstanceKey);
         if (!mainInstance.IsCurrent)
         {
             try
@@ -57,7 +94,33 @@ public partial class App : Application
             return;
         }
 
-        mainInstance.Activated += OnRedirectedActivation;
+        uiDispatcher = DispatcherQueue.GetForCurrentThread();
+        mainInstance.Activated += (_, _) => uiDispatcher?.TryEnqueue(() => window?.Activate());
+
+        bool preview = IsPreviewRequested(args.Arguments);
+        window = new Floud.Notes.MainWindow(new NotesWorkspaceViewModel(preview));
+        window.Activate();
+    }
+
+    private async Task LaunchRemindersAsync(Microsoft.UI.Xaml.LaunchActivatedEventArgs args, AppActivationArguments activationArgs, Uri? alertUri)
+    {
+        PersistRemindersAumid();
+
+        AppLifecycleInstance mainInstance = AppLifecycleInstance.FindOrRegisterForKey(RemindersInstanceKey);
+        if (!mainInstance.IsCurrent)
+        {
+            try
+            {
+                await mainInstance.RedirectActivationToAsync(activationArgs);
+            }
+            catch
+            {
+            }
+            Exit();
+            return;
+        }
+
+        mainInstance.Activated += OnRemindersRedirectedActivation;
 
         // Cold-launched directly from a Toast action button (Complete / Snooze): execute quietly without flashing a window.
         if (alertUri is not null && TryParseAlertUri(alertUri, out string action, out string reminderId, out string? listId, out int snoozeMinutes))
@@ -70,22 +133,24 @@ public partial class App : Application
             }
         }
 
-        bool preview = args.Arguments.Trim().Equals("--preview", StringComparison.Ordinal)
-            || Environment.GetCommandLineArgs().Skip(1).Contains("--preview", StringComparer.Ordinal);
-
+        bool preview = IsPreviewRequested(args.Arguments);
         uiDispatcher = DispatcherQueue.GetForCurrentThread();
-        viewModel = new RemindersWorkspaceViewModel(preview);
+        remindersViewModel = new RemindersWorkspaceViewModel(preview);
         if (alertUri is not null && TryParseAlertUri(alertUri, out string openAction, out string openId, out string? openListId, out _)
             && openAction == "open")
         {
-            viewModel.QueueAlertFocus(openId, openListId);
+            remindersViewModel.QueueAlertFocus(openId, openListId);
         }
 
-        window = new MainWindow(viewModel);
+        window = new Floud.Reminders.MainWindow(remindersViewModel);
         window.Activate();
     }
 
-    private void OnRedirectedActivation(object? sender, AppActivationArguments args)
+    private static bool IsPreviewRequested(string launchArguments) =>
+        launchArguments.Trim().Equals("--preview", StringComparison.Ordinal)
+        || Environment.GetCommandLineArgs().Skip(1).Contains("--preview", StringComparer.Ordinal);
+
+    private void OnRemindersRedirectedActivation(object? sender, AppActivationArguments args)
     {
         Uri? alertUri = TryGetAlertUri(args);
         uiDispatcher?.TryEnqueue(async () =>
@@ -93,19 +158,19 @@ public partial class App : Application
             if (alertUri is not null && TryParseAlertUri(alertUri, out string action, out string reminderId, out string? listId, out int snoozeMinutes))
             {
                 DismissToast(reminderId);
-                if (action == "complete" && viewModel is not null)
+                if (action == "complete" && remindersViewModel is not null)
                 {
-                    await viewModel.CompleteFromAlertAsync(reminderId);
+                    await remindersViewModel.CompleteFromAlertAsync(reminderId);
                     return;
                 }
-                if (action == "snooze" && viewModel is not null)
+                if (action == "snooze" && remindersViewModel is not null)
                 {
-                    await viewModel.SnoozeFromAlertAsync(reminderId, snoozeMinutes);
+                    await remindersViewModel.SnoozeFromAlertAsync(reminderId, snoozeMinutes);
                     return;
                 }
-                if (action == "open" && viewModel is not null)
+                if (action == "open" && remindersViewModel is not null)
                 {
-                    viewModel.QueueAlertFocus(reminderId, listId);
+                    remindersViewModel.QueueAlertFocus(reminderId, listId);
                 }
             }
 
@@ -177,20 +242,24 @@ public partial class App : Application
 
     private static Uri? TryGetAlertUri(AppActivationArguments args)
     {
-        if (args.Kind == ExtendedActivationKind.Protocol && args.Data is IProtocolActivatedEventArgs protocolArgs
-            && string.Equals(protocolArgs.Uri.Scheme, "floud-alert", StringComparison.OrdinalIgnoreCase))
-        {
-            return protocolArgs.Uri;
-        }
+        if (args.Kind == ExtendedActivationKind.Protocol && args.Data is IProtocolActivatedEventArgs proto)
+            return proto.Uri;
         return null;
     }
 
     private static bool TryParseAlertUri(Uri uri, out string action, out string reminderId, out string? listId, out int snoozeMinutes)
     {
-        action = uri.Host.ToLowerInvariant();
+        action = string.Empty;
         reminderId = string.Empty;
         listId = null;
         snoozeMinutes = 60;
+
+        if (!string.Equals(uri.Scheme, "floud-alert", StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        action = uri.Host.ToLowerInvariant();
+        if (action is not ("open" or "complete" or "snooze"))
+            return false;
 
         string query = uri.Query.TrimStart('?');
         foreach (string part in query.Split('&', StringSplitOptions.RemoveEmptyEntries))
@@ -200,14 +269,14 @@ public partial class App : Application
                 continue;
             string key = Uri.UnescapeDataString(part[..eq]);
             string val = Uri.UnescapeDataString(part[(eq + 1)..]);
-            if (string.Equals(key, "id", StringComparison.OrdinalIgnoreCase))
+            if (key == "id")
                 reminderId = val;
-            else if (string.Equals(key, "list", StringComparison.OrdinalIgnoreCase))
+            else if (key == "list" && !string.IsNullOrWhiteSpace(val))
                 listId = val;
-            else if (string.Equals(key, "minutes", StringComparison.OrdinalIgnoreCase) && int.TryParse(val, out int parsed))
-                snoozeMinutes = parsed;
+            else if (key == "minutes" && int.TryParse(val, out int mins))
+                snoozeMinutes = mins;
         }
 
-        return action is "open" or "complete" or "snooze" && reminderId.Length > 0;
+        return !string.IsNullOrWhiteSpace(reminderId);
     }
 }

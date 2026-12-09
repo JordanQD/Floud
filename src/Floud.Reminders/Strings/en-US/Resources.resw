@@ -320,4 +320,24 @@
   <data name="AttachmentDownload" xml:space="preserve"><value>Download</value></data>
   <data name="AttachmentOpen" xml:space="preserve"><value>Open</value></data>
   <data name="AttachmentSaveCopy" xml:space="preserve"><value>Save copy</value></data>
+  <data name="SettingsAccountSection" xml:space="preserve"><value>Account</value></data>
+  <data name="SettingsAppearanceSection" xml:space="preserve"><value>Appearance</value></data>
+  <data name="SettingsBackgroundSection" xml:space="preserve"><value>Background</value></data>
+  <data name="SettingsBackgroundNotificationsSection" xml:space="preserve"><value>Background &amp; notifications</value></data>
+  <data name="SettingsAboutSection" xml:space="preserve"><value>About</value></data>
+  <data name="SettingsSyncQueueHeader" xml:space="preserve"><value>Sync queue</value></data>
+  <data name="SettingsSyncQueueDescription" xml:space="preserve"><value>View pending or failed changes</value></data>
+  <data name="SettingsSyncQueueCounts" xml:space="preserve"><value>{0} pending · {1} failed</value></data>
+  <data name="SettingsSyncQueueClean" xml:space="preserve"><value>Up to date</value></data>
+  <data name="SettingsThemeHeader" xml:space="preserve"><value>App theme</value></data>
+  <data name="SettingsThemeDescription" xml:space="preserve"><value>Select which app theme to display</value></data>
+  <data name="SettingsBackgroundSyncHeader" xml:space="preserve"><value>Background sync</value></data>
+  <data name="SettingsBackgroundSyncDescription" xml:space="preserve"><value>Keep syncing after closing windows</value></data>
+  <data name="SettingsReminderNotificationsHeader" xml:space="preserve"><value>Due notifications</value></data>
+  <data name="SettingsReminderNotificationsDescription" xml:space="preserve"><value>Show notifications when reminders are due</value></data>
+  <data name="SettingsStartupSyncHeader" xml:space="preserve"><value>Start at sign-in</value></data>
+  <data name="SettingsStartupSyncDescription" xml:space="preserve"><value>Start silently when you sign in</value></data>
+  <data name="SettingsCloneRepoHeader" xml:space="preserve"><value>To clone this repository</value></data>
+  <data name="SettingsReportBugHeader" xml:space="preserve"><value>File a bug or request a feature</value></data>
+  <data name="SettingsDependenciesHeader" xml:space="preserve"><value>Dependencies &amp; references</value></data>
 </root>

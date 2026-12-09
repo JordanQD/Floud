@@ -1,0 +1,191 @@
+<UserControl
+    x:Class="Floud.UI.CloudSettingsView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:toolkit="using:CommunityToolkit.WinUI.Controls">
+    <UserControl.Resources>
+        <x:Double x:Key="SettingsCardSpacing">4</x:Double>
+        <Style
+            x:Key="SettingsSectionHeaderTextBlockStyle"
+            BasedOn="{StaticResource BodyStrongTextBlockStyle}"
+            TargetType="TextBlock">
+            <Setter Property="Margin" Value="1,28,0,6" />
+        </Style>
+    </UserControl.Resources>
+
+    <ScrollViewer
+        x:Name="SettingsScroll"
+        Padding="36,0,36,0"
+        HorizontalScrollBarVisibility="Disabled"
+        VerticalScrollBarVisibility="Auto"
+        SizeChanged="SettingsScroll_SizeChanged">
+        <StackPanel
+            x:Name="SettingsContent"
+            MaxWidth="1064"
+            HorizontalAlignment="Center"
+            Margin="0,24,0,36"
+            Spacing="{StaticResource SettingsCardSpacing}">
+            <StackPanel.ChildrenTransitions>
+                <RepositionThemeTransition />
+            </StackPanel.ChildrenTransitions>
+
+            <TextBlock
+                x:Name="PageHeader"
+                Margin="0,0,0,12"
+                AutomationProperties.HeadingLevel="Level1"
+                Style="{StaticResource TitleTextBlockStyle}" />
+
+                <!-- Account & Sync -->
+                <StackPanel x:Name="AccountSectionPanel" Spacing="{StaticResource SettingsCardSpacing}">
+                    <TextBlock
+                        x:Name="AccountSectionHeader"
+                        Margin="1,12,0,6"
+                        Style="{StaticResource SettingsSectionHeaderTextBlockStyle}" />
+
+                    <toolkit:SettingsCard x:Name="AccountCard">
+                        <toolkit:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE77B;" />
+                        </toolkit:SettingsCard.HeaderIcon>
+                        <Button
+                            x:Name="SignOutButton"
+                            AutomationProperties.AutomationId="SettingsSignOut"
+                            Click="SignOutButton_Click" />
+                    </toolkit:SettingsCard>
+
+                    <toolkit:SettingsCard
+                        x:Name="SyncQueueCard"
+                        AutomationProperties.AutomationId="SettingsSyncQueue"
+                        Click="SyncQueueCard_Click"
+                        IsClickEnabled="True">
+                        <toolkit:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE895;" />
+                        </toolkit:SettingsCard.HeaderIcon>
+                        <TextBlock
+                            x:Name="SyncQueueStatusText"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    </toolkit:SettingsCard>
+                </StackPanel>
+
+                <!-- Appearance -->
+                <TextBlock
+                    x:Name="AppearanceSectionHeader"
+                    Style="{StaticResource SettingsSectionHeaderTextBlockStyle}" />
+
+                <toolkit:SettingsCard x:Name="ThemeCard">
+                    <toolkit:SettingsCard.HeaderIcon>
+                        <FontIcon Glyph="&#xE790;" />
+                    </toolkit:SettingsCard.HeaderIcon>
+                    <ComboBox
+                        x:Name="ThemeCombo"
+                        MinWidth="160"
+                        AutomationProperties.AutomationId="SettingsThemeCombo"
+                        SelectionChanged="ThemeCombo_SelectionChanged" />
+                </toolkit:SettingsCard>
+
+                <!-- Background & Notifications -->
+                <StackPanel x:Name="BackgroundSectionPanel" Spacing="{StaticResource SettingsCardSpacing}">
+                    <TextBlock
+                        x:Name="BackgroundSectionHeader"
+                        Style="{StaticResource SettingsSectionHeaderTextBlockStyle}" />
+
+                    <toolkit:SettingsCard x:Name="BackgroundSyncCard">
+                        <toolkit:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE753;" />
+                        </toolkit:SettingsCard.HeaderIcon>
+                        <ToggleSwitch
+                            x:Name="BackgroundSyncToggle"
+                            AutomationProperties.AutomationId="SettingsBackgroundSync"
+                            Toggled="BackgroundSyncToggle_Toggled" />
+                    </toolkit:SettingsCard>
+
+                    <toolkit:SettingsCard x:Name="NotificationsCard" Visibility="Collapsed">
+                        <toolkit:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xEA8F;" />
+                        </toolkit:SettingsCard.HeaderIcon>
+                        <ToggleSwitch
+                            x:Name="NotificationsToggle"
+                            AutomationProperties.AutomationId="SettingsReminderNotifications"
+                            Toggled="NotificationsToggle_Toggled" />
+                    </toolkit:SettingsCard>
+
+                    <toolkit:SettingsCard x:Name="StartupSyncCard" Visibility="Collapsed">
+                        <toolkit:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE7E8;" />
+                        </toolkit:SettingsCard.HeaderIcon>
+                        <ToggleSwitch
+                            x:Name="StartupSyncToggle"
+                            AutomationProperties.AutomationId="SettingsStartupSync"
+                            Toggled="StartupSyncToggle_Toggled" />
+                    </toolkit:SettingsCard>
+                </StackPanel>
+
+                <!-- About -->
+                <TextBlock
+                    x:Name="AboutSectionHeader"
+                    Style="{StaticResource SettingsSectionHeaderTextBlockStyle}" />
+
+                <toolkit:SettingsExpander x:Name="AboutExpander">
+                    <toolkit:SettingsExpander.HeaderIcon>
+                        <ImageIcon x:Name="AboutAppIcon" Source="ms-appx:///Assets/Notes/AppIcon.ico" />
+                    </toolkit:SettingsExpander.HeaderIcon>
+                    <TextBlock
+                        x:Name="VersionSummaryText"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        IsTextSelectionEnabled="True" />
+                    <toolkit:SettingsExpander.Items>
+                        <toolkit:SettingsCard
+                            x:Name="CloneRepoCard"
+                            Click="CloneRepoCard_Click"
+                            IsClickEnabled="True">
+                            <TextBlock
+                                x:Name="CloneCommandText"
+                                FontFamily="Consolas"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                IsTextSelectionEnabled="True"
+                                Text="git clone https://github.com/JordanQD/Floud" />
+                            <toolkit:SettingsCard.ActionIcon>
+                                <FontIcon Glyph="&#xE8C8;" />
+                            </toolkit:SettingsCard.ActionIcon>
+                        </toolkit:SettingsCard>
+
+                        <toolkit:SettingsCard
+                            x:Name="ReportBugCard"
+                            Click="ReportBugCard_Click"
+                            IsClickEnabled="True">
+                            <toolkit:SettingsCard.ActionIcon>
+                                <FontIcon Glyph="&#xE8A7;" />
+                            </toolkit:SettingsCard.ActionIcon>
+                        </toolkit:SettingsCard>
+
+                        <toolkit:SettingsCard
+                            x:Name="DependenciesCard"
+                            ContentAlignment="Vertical"
+                            HorizontalContentAlignment="Left">
+                            <StackPanel Margin="-12,0,0,0" Orientation="Vertical">
+                                <HyperlinkButton Content="Skykeep" NavigateUri="https://github.com/YashwanthKamireddi/Skykeep" />
+                                <HyperlinkButton Content="Skykeep Windows SDK" NavigateUri="https://github.com/JordanQD/iCloud-Windows-SDK" />
+                                <HyperlinkButton Content="WinUI 3 Gallery" NavigateUri="https://github.com/microsoft/WinUI-Gallery" />
+                                <HyperlinkButton Content="Windows Community Toolkit" NavigateUri="https://github.com/CommunityToolkit/Windows" />
+                                <HyperlinkButton Content="Wino Mail" NavigateUri="https://github.com/bkaankose/Wino-Mail/" />
+                                <HyperlinkButton Content="Windows App SDK &amp; WinUI 3" NavigateUri="https://github.com/microsoft/WindowsAppSDK" />
+                                <HyperlinkButton Content="CommunityToolkit.Mvvm" NavigateUri="https://github.com/CommunityToolkit/dotnet" />
+                                <HyperlinkButton Content="WinUIRichEditor" NavigateUri="https://github.com/centwon/WinUIRichEditor" />
+                                <HyperlinkButton Content="Files" NavigateUri="https://github.com/files-community/Files" />
+                                <HyperlinkButton Content="FluentIcons.WinUI" NavigateUri="https://github.com/davidxuang/FluentIcons" />
+                            </StackPanel>
+                        </toolkit:SettingsCard>
+
+                        <toolkit:SettingsCard
+                            x:Name="DisclaimerCard"
+                            ContentAlignment="Vertical"
+                            HorizontalContentAlignment="Left">
+                            <StackPanel Margin="-12,0,0,0" Orientation="Vertical">
+                                <HyperlinkButton x:Name="PrivacyPolicyLink" NavigateUri="https://github.com/JordanQD/Floud/blob/main/PRIVACY.md" />
+                                <HyperlinkButton x:Name="ThirdPartyNoticesLink" NavigateUri="https://github.com/JordanQD/Floud/blob/main/THIRD-PARTY-NOTICES.md" />
+                            </StackPanel>
+                        </toolkit:SettingsCard>
+                    </toolkit:SettingsExpander.Items>
+                </toolkit:SettingsExpander>
+            </StackPanel>
+        </ScrollViewer>
+</UserControl>

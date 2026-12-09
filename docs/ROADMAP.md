@@ -421,7 +421,7 @@ Floud 基于 WinUI 3 和 Fluent Design，为 Apple iCloud 备忘录（`Floud.Not
 
 ### 阶段 5.4 · 原生效率功能与设置页重构
 
-- [ ] **设置页重构（`Floud.UI`）**：将现有 `CloudSettings` 弹窗重构为 WinUI 3 原生全页设置视图（点击侧栏「设置」在主内容区切换，采用 Windows 11 `SettingsCard` / `SettingsExpander` 分组呈现：账户与 iCloud 同步、外观、后台与通知、待同步队列管理、关于与许可证），双应用共享并按需展示各自专属设置项
+- [x] **设置页重构（`Floud.UI`）**：将现有 `CloudSettings` 弹窗重构为 WinUI 3 原生全页设置视图（点击侧栏「设置」在主内容区切换，采用 Windows 11 `SettingsCard` / `SettingsExpander` 分组呈现：账户与 iCloud 同步、外观、后台与通知、待同步队列管理、关于与许可证），双应用共享并按需展示各自专属设置项
 - [ ] 任务栏跳转列表（快速新建备忘录／快速新建提醒）与深度链接（跨应用打开指定笔记或提醒）
 - [ ] 可选系统托盘图标与全局快速捕捉窗口（Quick Capture）
 - [ ] Notes / Reminders 各自独立多窗口支持（如将单条备忘录置顶浮窗）
@@ -437,16 +437,16 @@ Floud 基于 WinUI 3 和 Fluent Design，为 Apple iCloud 备忘录（`Floud.Not
 
 ### 阶段 6.1 · 应用打包
 
-- [ ] 独立的 `Floud.Notes` 与 `Floud.Reminders` 安装包（MSIX / 套包或共享 `Floud.Host` 策略）
-- [ ] 验证独立安装、共存、升级与卸载流程
-- [ ] 正式应用标识、Visual C++ 运行库依赖策略与代码签名方案
+- [x] 统一单包 MSIX 安装包（`src/Floud/Floud.csproj` + `scripts/package-msix.ps1`）：单一 `Floud_0.1.0.0_x64.msix` 自包含打包 `Floud Notes`、`Floud Reminders` 与唯一共享 `Floud.Host`，双独立开始菜单入口，移除受限权限 `unvirtualizedResources`
+- [x] 验证统一安装包打包（107.53 MB 自包含 `.msix`）及双应用入口同时并行启动
+- [ ] 正式 Partner Center 应用标识、代码签名证书与卸载/升级全流程回归
 
 ### 阶段 6.2 · 品牌与本地化
 
-- [ ] 正式 Fluent Design 应用图标（全尺寸与单色托盘／通知图标）
-- [ ] 简体中文与英文完整本地化覆盖（含所有新增编辑器、提醒详情与错误提示）
-- [ ] 辅助功能评审（讲述人完整流程、高对比度主题、键盘全可达性）
-- [ ] 应用截图与用户文档
+- [x] 正式 Fluent Design 应用图标（Notes / Reminders 全尺寸 `StoreLogo`、`Square150x150Logo`、`Square44x44Logo` 及 unplated 变体）
+- [x] 简体中文与英文完整本地化覆盖（`Floud` / `Floud.Notes` / `Floud.Reminders` 键对齐 `diff=0`，含设置页、关于页与非隶属声明）
+- [x] 合规文档与隐私声明（`PRIVACY.md`、`THIRD-PARTY-NOTICES.md`、`docs/STORE-COMPLIANCE.md`）
+- [ ] 辅助功能评审（讲述人完整流程、高对比度主题、键盘全可达性）与商店截图
 
 ### 阶段 6.3 · 发行工程
 

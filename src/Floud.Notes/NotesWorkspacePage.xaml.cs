@@ -21,6 +21,7 @@ public sealed partial class NotesWorkspacePage : Page
     private const double ShellTitleSyncButtonInset = 50;
     private const double ShellTitleNoSyncInset = 10;
     private bool showCompactDetail;
+    private bool isSettingsOpen;
     private bool syncingListSelection;
     private bool syncingFilterControls;
     private float? shellTitleOpacity;
@@ -38,6 +39,7 @@ public sealed partial class NotesWorkspacePage : Page
         ManageRefusedButton.Content = ViewModel.Account.Text("CloudManageButton");
         ShellTitleText.Text = ViewModel.Text("AppTitle");
         TitleBarSyncButton.Description = ViewModel.Text("CloudSyncRunning");
+        SettingsView.Configure(this, ViewModel.Account, ViewModel.Text("AppTitle"), ViewModel.IsPreview);
         UpdateTitleHostSyncInset();
         SetShellTitleFaded(ViewModel.Account.IsSyncing);
         ConfigureSearchChrome();
@@ -247,8 +249,11 @@ public sealed partial class NotesWorkspacePage : Page
     private NavigationViewItem? FindFolderItem(string id) =>
         FolderNavigation.MenuItems.OfType<NavigationViewItem>().FirstOrDefault(item => Equals(item.Tag, id));
 
-    private void SelectCurrentFolderItem() =>
-        FolderNavigation.SelectedItem = FindFolderItem(ViewModel.SelectedFolder.Id);
+    private void SelectCurrentFolderItem()
+    {
+        if (!isSettingsOpen)
+            FolderNavigation.SelectedItem = FindFolderItem(ViewModel.SelectedFolder.Id);
+    }
 
     private NotesFolder? FolderForItem(NavigationViewItemBase? item) =>
         item?.Tag is string id ? ViewModel.Folders.FirstOrDefault(folder => folder.Id == id) : null;
@@ -267,7 +272,7 @@ public sealed partial class NotesWorkspacePage : Page
             : showList ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
         DetailColumn.Width = showDetail ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
         ListPane.BorderThickness = new Thickness(0, 0, sideBySide ? 1 : 0, 0);
-        WorkspaceTitleBar.IsBackButtonVisible = !sideBySide && showDetail && !ViewModel.IsComposing;
+        WorkspaceTitleBar.IsBackButtonVisible = !isSettingsOpen && !sideBySide && showDetail && !ViewModel.IsComposing;
         ShellSubtitleText.Visibility = Show(ActualWidth <= 0 || ActualWidth >= 640);
         ShellTitleHost.Visibility = Show(ActualWidth <= 0 || ActualWidth >= 480);
     }
@@ -285,17 +290,41 @@ public sealed partial class NotesWorkspacePage : Page
     private void TitleBar_PaneToggleRequested(TitleBar sender, object args) =>
         FolderNavigation.IsPaneOpen = !FolderNavigation.IsPaneOpen;
 
-    private void FolderNavigation_Loaded(object sender, RoutedEventArgs args)
+    private void SetSettingsOpen(bool open)
     {
-        if (FolderNavigation.SettingsItem is NavigationViewItem settings)
-            settings.SelectsOnInvoked = false;
+        if (isSettingsOpen == open)
+            return;
+
+        isSettingsOpen = open;
+        WorkspaceContentGrid.Visibility = Show(!open);
+        SettingsView.Visibility = Show(open);
+        UpdateLayoutForWidth();
+    }
+
+    private async Task OpenSettingsAsync()
+    {
+        if (!await FlushEditorAsync())
+        {
+            SelectCurrentFolderItem();
+            return;
+        }
+
+        SetSettingsOpen(true);
+        await SettingsView.RefreshAsync();
     }
 
     private async void FolderNavigation_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
+        if (args.IsSettingsSelected)
+        {
+            await OpenSettingsAsync();
+            return;
+        }
+
         if (!ViewModel.CanBrowse || FolderForItem(args.SelectedItemContainer) is not { } folder)
             return;
 
+        SetSettingsOpen(false);
         if (await FlushEditorAsync())
             await ViewModel.SelectFolderAsync(folder);
         if (ViewModel.SelectedFolder != folder)
@@ -316,27 +345,25 @@ public sealed partial class NotesWorkspacePage : Page
             return;
         }
 
-        if (args.IsSettingsInvoked && !ViewModel.IsPreview)
+        if (args.IsSettingsInvoked)
         {
-            await Task.Yield();
-            if (await FlushEditorAsync())
-                await CloudSettings.ShowAsync(this, ViewModel.Account);
+            if (!isSettingsOpen)
+                await OpenSettingsAsync();
             return;
         }
 
-        if (args.IsSettingsInvoked)
-        {
-            await Task.Yield();
-            await ShowAppearanceSettingsAsync();
-        }
-        else if (ViewModel.CanCreateFolder && args.InvokedItemContainer is { Tag: "new-folder" })
+        if (ViewModel.CanCreateFolder && args.InvokedItemContainer is { Tag: "new-folder" })
         {
             await AddFolderAsync();
         }
-        else if (ViewModel.CanBrowse && showCompactDetail && FolderForItem(args.InvokedItemContainer) is not null)
+        else if (ViewModel.CanBrowse && FolderForItem(args.InvokedItemContainer) is not null)
         {
-            showCompactDetail = false;
-            UpdateLayoutForWidth();
+            SetSettingsOpen(false);
+            if (showCompactDetail)
+            {
+                showCompactDetail = false;
+                UpdateLayoutForWidth();
+            }
         }
     }
 
@@ -453,6 +480,11 @@ public sealed partial class NotesWorkspacePage : Page
 
     private async void SearchBox_QuerySubmitted(object? sender, string query)
     {
+        if (isSettingsOpen)
+        {
+            SetSettingsOpen(false);
+            SelectCurrentFolderItem();
+        }
         if (await FlushEditorAsync())
             await ViewModel.CommitSearchAsync();
     }

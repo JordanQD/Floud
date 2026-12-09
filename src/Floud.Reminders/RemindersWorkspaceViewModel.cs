@@ -52,7 +52,7 @@ public sealed partial class RemindersWorkspaceViewModel(bool isPreview) : Observ
     internal const string TagPrefix = "tag:";
     internal const string PinnedPrefix = "pinned:";
 
-    private readonly ResourceLoader strings = new();
+    private readonly ResourceLoader strings = new(ResourceLoader.GetDefaultResourceFilePath(), "Floud.Reminders/Resources");
     private readonly List<PreviewGroup> groups = [];
     private readonly List<PreviewList> lists = [];
     private readonly List<ReminderSectionInfo> sections = [];

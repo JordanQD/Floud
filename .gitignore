@@ -17,3 +17,6 @@
 **/state/
 **/*.log
 **/*.nupkg
+**/*.pfx
+**/*.msix
+**/*.msixbundle

@@ -248,7 +248,7 @@
                             Width="16"
                             Height="16"
                             VerticalAlignment="Center"
-                            Source="ms-appx:///Assets/AppIcon.ico" />
+                            Source="ms-appx:///Assets/Reminders/AppIcon.ico" />
                         <TextBlock
                             x:Name="ShellTitleText"
                             HorizontalAlignment="Left"
@@ -430,7 +430,6 @@
             ExpandedModeThresholdWidth="850"
             CompactModeThresholdWidth="850"
             OpenPaneLength="242"
-            Loaded="ListNavigation_Loaded"
             SelectionChanged="ListNavigation_SelectionChanged"
             ItemInvoked="ListNavigation_ItemInvoked"
             Visibility="{x:Bind local:RemindersWorkspacePage.Show(ViewModel.IsReady), Mode=OneWay}">
@@ -446,12 +445,20 @@
 
             <!-- Content + OmniDown-style right Inspector host -->
             <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition x:Name="DetailsHostColumn" Width="0" />
-                </Grid.ColumnDefinitions>
+                <Grid x:Name="WorkspaceContentGrid">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition x:Name="DetailsHostColumn" Width="0" />
+                    </Grid.ColumnDefinitions>
 
-                <Grid Grid.Column="0" RowDefinitions="Auto,Auto,*,Auto" Padding="22,12,18,14" RowSpacing="4">
+                    <Grid
+                        x:Name="ListContentGrid"
+                        Grid.Column="0"
+                        MaxWidth="1064"
+                        HorizontalAlignment="Stretch"
+                        RowDefinitions="Auto,Auto,*,Auto"
+                        Padding="36,16,36,16"
+                        RowSpacing="4">
                     <!-- Header bar -->
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                         <TextBlock
@@ -771,6 +778,8 @@
                     Grid.Column="1"
                     Margin="0,12,12,12"
                     Visibility="Collapsed" />
+                </Grid>
+                <ui:CloudSettingsView x:Name="SettingsView" Visibility="Collapsed" />
             </Grid>
         </NavigationView>
 

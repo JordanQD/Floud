@@ -2,7 +2,7 @@
 <root>
   <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
   <resheader name="version"><value>2.0</value></resheader>
-  <data name="AppTitle" xml:space="preserve"><value>Floud Notes</value></data>
+  <data name="AppTitle" xml:space="preserve"><value>Floud 备忘录</value></data>
   <data name="SearchBox.PlaceholderText" xml:space="preserve"><value>搜索备忘录</value></data>
   <data name="SearchBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>搜索备忘录</value></data>
   <data name="NotesList.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>备忘录</value></data>
@@ -293,4 +293,24 @@
   <data name="CloudStartupDisabledBySystem" xml:space="preserve"><value>已被 Windows 启动项设置禁用，请在“任务管理器 → 启动应用”中重新启用。</value></data>
   <data name="CloudToggleOn" xml:space="preserve"><value>开</value></data>
   <data name="CloudToggleOff" xml:space="preserve"><value>关</value></data>
+  <data name="SettingsAccountSection" xml:space="preserve"><value>账户</value></data>
+  <data name="SettingsAppearanceSection" xml:space="preserve"><value>外观</value></data>
+  <data name="SettingsBackgroundSection" xml:space="preserve"><value>后台</value></data>
+  <data name="SettingsBackgroundNotificationsSection" xml:space="preserve"><value>后台与通知</value></data>
+  <data name="SettingsAboutSection" xml:space="preserve"><value>关于</value></data>
+  <data name="SettingsSyncQueueHeader" xml:space="preserve"><value>同步队列</value></data>
+  <data name="SettingsSyncQueueDescription" xml:space="preserve"><value>查看待上传或失败的更改</value></data>
+  <data name="SettingsSyncQueueCounts" xml:space="preserve"><value>待上传 {0} · 失败 {1}</value></data>
+  <data name="SettingsSyncQueueClean" xml:space="preserve"><value>已同步</value></data>
+  <data name="SettingsThemeHeader" xml:space="preserve"><value>应用主题</value></data>
+  <data name="SettingsThemeDescription" xml:space="preserve"><value>选择应用显示的外观主题</value></data>
+  <data name="SettingsBackgroundSyncHeader" xml:space="preserve"><value>后台同步</value></data>
+  <data name="SettingsBackgroundSyncDescription" xml:space="preserve"><value>关闭窗口后继续保持同步</value></data>
+  <data name="SettingsReminderNotificationsHeader" xml:space="preserve"><value>到期通知</value></data>
+  <data name="SettingsReminderNotificationsDescription" xml:space="preserve"><value>提醒到期时发送系统通知</value></data>
+  <data name="SettingsStartupSyncHeader" xml:space="preserve"><value>开机自启</value></data>
+  <data name="SettingsStartupSyncDescription" xml:space="preserve"><value>登录系统时静默启动</value></data>
+  <data name="SettingsCloneRepoHeader" xml:space="preserve"><value>克隆此仓库</value></data>
+  <data name="SettingsReportBugHeader" xml:space="preserve"><value>报告问题或提出建议</value></data>
+  <data name="SettingsDependenciesHeader" xml:space="preserve"><value>依赖与参考</value></data>
 </root>

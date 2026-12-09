@@ -20,6 +20,7 @@ public sealed partial class RemindersWorkspacePage : Page
     private const double ShellTitleNoSyncInset = 10;
     private bool syncingTargetList;
     private bool syncingFilterControls;
+    private bool isSettingsOpen;
     private float? shellTitleOpacity;
 
     public RemindersWorkspacePage(RemindersWorkspaceViewModel viewModel)
@@ -29,6 +30,7 @@ public sealed partial class RemindersWorkspacePage : Page
         InitializeComponent();
         ShellTitleText.Text = ViewModel.Text("AppTitle");
         TitleBarSyncButton.Description = ViewModel.Text("CloudSyncRunning");
+        SettingsView.Configure(this, ViewModel.Account, ViewModel.Text("AppTitle"), ViewModel.IsPreview);
         UpdateTitleHostSyncInset();
         SetShellTitleFaded(ViewModel.Account.IsSyncing);
 
@@ -127,12 +129,6 @@ public sealed partial class RemindersWorkspacePage : Page
     }
 
     private void Page_SizeChanged(object sender, SizeChangedEventArgs e) => UpdateInspectorLayout();
-
-    private void ListNavigation_Loaded(object sender, RoutedEventArgs args)
-    {
-        if (ListNavigation.SettingsItem is NavigationViewItem settings)
-            settings.SelectsOnInvoked = false;
-    }
 
     private void TitleBar_PaneToggleRequested(TitleBar sender, object args) =>
         ListNavigation.IsPaneOpen = !ListNavigation.IsPaneOpen;
@@ -251,6 +247,11 @@ public sealed partial class RemindersWorkspacePage : Page
 
     private async void Search_QuerySubmitted(object? sender, string query)
     {
+        if (isSettingsOpen)
+        {
+            SetSettingsOpen(false);
+            SelectCurrentDestination();
+        }
         await ViewModel.CommitSearchAsync();
         if (ListNavigation.DisplayMode != NavigationViewDisplayMode.Expanded)
             ListNavigation.IsPaneOpen = false;
@@ -316,6 +317,14 @@ public sealed partial class RemindersWorkspacePage : Page
         bool showInline = ViewModel.IsInspectorOpen && wide;
         DetailsHostColumn.Width = showInline ? new GridLength(348) : new GridLength(0);
         DetailPane.Visibility = showInline ? Visibility.Visible : Visibility.Collapsed;
+
+        double listAvailableWidth = ActualWidth > 0
+            ? ActualWidth - (ListNavigation.IsPaneOpen && ListNavigation.DisplayMode == NavigationViewDisplayMode.Expanded ? 242 : 0) - (showInline ? 348 : 0)
+            : 1000;
+        ListContentGrid.Padding = listAvailableWidth >= 720
+            ? new Thickness(36, 16, 36, 16)
+            : new Thickness(20, 12, 18, 14);
+
         ShellSubtitleText.Visibility = Show(ActualWidth <= 0 || ActualWidth >= 640);
         ShellTitleHost.Visibility = Show(ActualWidth <= 0 || ActualWidth >= 480);
     }
@@ -466,6 +475,9 @@ public sealed partial class RemindersWorkspacePage : Page
 
     private void SelectCurrentDestination()
     {
+        if (isSettingsOpen)
+            return;
+
         NavigationViewItem? match = FindNavItem(ListNavigation.MenuItems, ViewModel.SelectedId);
         if (match is not null && !ReferenceEquals(ListNavigation.SelectedItem, match))
             ListNavigation.SelectedItem = match;
@@ -485,11 +497,36 @@ public sealed partial class RemindersWorkspacePage : Page
         return null;
     }
 
-    private void ListNavigation_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
+    private void SetSettingsOpen(bool open)
     {
-        if (args.SelectedItemContainer is { Tag: string id } && id != ViewModel.SelectedId
-            && !id.StartsWith("group:", StringComparison.Ordinal))
-            ViewModel.Select(id);
+        if (isSettingsOpen == open)
+            return;
+
+        isSettingsOpen = open;
+        WorkspaceContentGrid.Visibility = Show(!open);
+        SettingsView.Visibility = Show(open);
+    }
+
+    private async Task OpenSettingsAsync()
+    {
+        SetSettingsOpen(true);
+        await SettingsView.RefreshAsync();
+    }
+
+    private async void ListNavigation_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
+    {
+        if (args.IsSettingsSelected)
+        {
+            await OpenSettingsAsync();
+            return;
+        }
+
+        if (args.SelectedItemContainer is { Tag: string id } && !id.StartsWith("group:", StringComparison.Ordinal))
+        {
+            SetSettingsOpen(false);
+            if (id != ViewModel.SelectedId)
+                ViewModel.Select(id);
+        }
     }
 
     private async void ListNavigation_ItemInvoked(NavigationView sender, NavigationViewItemInvokedEventArgs args)
@@ -500,21 +537,23 @@ public sealed partial class RemindersWorkspacePage : Page
             return;
         }
 
-        if (args.IsSettingsInvoked && !ViewModel.IsPreview)
+        if (args.IsSettingsInvoked)
         {
-            await Task.Yield();
-            await CloudSettings.ShowAsync(this, ViewModel.Account);
+            if (!isSettingsOpen)
+                await OpenSettingsAsync();
             return;
         }
 
-        if (args.IsSettingsInvoked)
-        {
-            await Task.Yield();
-            await ShowAppearanceAsync();
-        }
-        else if (ViewModel.Account.CanAct && args.InvokedItemContainer is { Tag: "new-list" })
+        if (ViewModel.Account.CanAct && args.InvokedItemContainer is { Tag: "new-list" })
         {
             await EditListAsync(null);
+            return;
+        }
+
+        if (isSettingsOpen && args.InvokedItemContainer is { Tag: string id } && !id.StartsWith("group:", StringComparison.Ordinal))
+        {
+            SetSettingsOpen(false);
+            SelectCurrentDestination();
         }
     }
 
@@ -761,6 +800,14 @@ public sealed partial class RemindersWorkspacePage : Page
 
     private void Escape_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
+        if (isSettingsOpen)
+        {
+            SetSettingsOpen(false);
+            SelectCurrentDestination();
+            args.Handled = true;
+            return;
+        }
+
         if (ViewModel.IsInspectorOpen)
         {
             ViewModel.CloseDetails();

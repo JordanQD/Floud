@@ -6,6 +6,8 @@
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
     <UseWinUI>false</UseWinUI>
+    <ApplicationIcon>..\Floud\Assets\AppIcon.ico</ApplicationIcon>
+    <SelfContained Condition="'$(FloudSelfContained)' == 'true'">true</SelfContained>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Floud.Core/Floud.Core.csproj" />

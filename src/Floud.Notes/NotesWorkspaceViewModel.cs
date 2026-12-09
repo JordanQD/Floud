@@ -39,7 +39,7 @@ public sealed partial class NotesWorkspaceViewModel : ObservableObject
     private const string DraftNoteId = "__floud_draft__";
     private const string SortOrderSettingKey = "NotesSortOrder";
     private const string GroupByDateSettingKey = "NotesGroupByDate";
-    private readonly ResourceLoader strings = new();
+    private readonly ResourceLoader strings = new(ResourceLoader.GetDefaultResourceFilePath(), "Floud.Notes/Resources");
     private readonly List<NoteEntry> notes = [];
     private NoteEntry? activeDraft;
     private string committedQuery = string.Empty;

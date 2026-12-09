@@ -12,6 +12,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Floud.Notes", "src\Floud.No
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Floud.Reminders", "src\Floud.Reminders\Floud.Reminders.csproj", "{7D0F28E3-9D29-42BB-B1D1-0A2686C16172}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Floud", "src\Floud\Floud.csproj", "{9C4A2F10-6E3B-4D82-A19F-8E7C5B3A1D04}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|x64 = Debug|x64
@@ -32,16 +34,18 @@ Global
 		{61F12BB7-A5EA-4A03-AB61-003319D17AFC}.Release|x64.Build.0 = Release|x64
 		{045B6364-6BB7-4786-89A3-34E8D3DF5860}.Debug|x64.ActiveCfg = Debug|x64
 		{045B6364-6BB7-4786-89A3-34E8D3DF5860}.Debug|x64.Build.0 = Debug|x64
-		{045B6364-6BB7-4786-89A3-34E8D3DF5860}.Debug|x64.Deploy.0 = Debug|x64
 		{045B6364-6BB7-4786-89A3-34E8D3DF5860}.Release|x64.ActiveCfg = Release|x64
 		{045B6364-6BB7-4786-89A3-34E8D3DF5860}.Release|x64.Build.0 = Release|x64
-		{045B6364-6BB7-4786-89A3-34E8D3DF5860}.Release|x64.Deploy.0 = Release|x64
 		{7D0F28E3-9D29-42BB-B1D1-0A2686C16172}.Debug|x64.ActiveCfg = Debug|x64
 		{7D0F28E3-9D29-42BB-B1D1-0A2686C16172}.Debug|x64.Build.0 = Debug|x64
-		{7D0F28E3-9D29-42BB-B1D1-0A2686C16172}.Debug|x64.Deploy.0 = Debug|x64
 		{7D0F28E3-9D29-42BB-B1D1-0A2686C16172}.Release|x64.ActiveCfg = Release|x64
 		{7D0F28E3-9D29-42BB-B1D1-0A2686C16172}.Release|x64.Build.0 = Release|x64
-		{7D0F28E3-9D29-42BB-B1D1-0A2686C16172}.Release|x64.Deploy.0 = Release|x64
+		{9C4A2F10-6E3B-4D82-A19F-8E7C5B3A1D04}.Debug|x64.ActiveCfg = Debug|x64
+		{9C4A2F10-6E3B-4D82-A19F-8E7C5B3A1D04}.Debug|x64.Build.0 = Debug|x64
+		{9C4A2F10-6E3B-4D82-A19F-8E7C5B3A1D04}.Debug|x64.Deploy.0 = Debug|x64
+		{9C4A2F10-6E3B-4D82-A19F-8E7C5B3A1D04}.Release|x64.ActiveCfg = Release|x64
+		{9C4A2F10-6E3B-4D82-A19F-8E7C5B3A1D04}.Release|x64.Build.0 = Release|x64
+		{9C4A2F10-6E3B-4D82-A19F-8E7C5B3A1D04}.Release|x64.Deploy.0 = Release|x64
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

@@ -89,7 +89,7 @@
                             Width="16"
                             Height="16"
                             VerticalAlignment="Center"
-                            Source="ms-appx:///Assets/AppIcon.ico" />
+                            Source="ms-appx:///Assets/Notes/AppIcon.ico" />
                         <TextBlock
                             x:Name="ShellTitleText"
                             HorizontalAlignment="Left"
@@ -265,7 +265,6 @@
             ExpandedModeThresholdWidth="1060"
             CompactModeThresholdWidth="1060"
             OpenPaneLength="208"
-            Loaded="FolderNavigation_Loaded"
             SelectionChanged="FolderNavigation_SelectionChanged"
             ItemInvoked="FolderNavigation_ItemInvoked"
             Visibility="{x:Bind local:NotesWorkspacePage.Show(ViewModel.IsReady), Mode=OneWay}">
@@ -280,10 +279,11 @@
             </NavigationView.FooterMenuItems>
 
             <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition x:Name="ListColumn" Width="320" />
-                    <ColumnDefinition x:Name="DetailColumn" Width="*" />
-                </Grid.ColumnDefinitions>
+                <Grid x:Name="WorkspaceContentGrid">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition x:Name="ListColumn" Width="320" />
+                        <ColumnDefinition x:Name="DetailColumn" Width="*" />
+                    </Grid.ColumnDefinitions>
                 <Border
                     x:Name="ListPane"
                     BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
@@ -643,6 +643,8 @@
                         </StackPanel>
                     </Grid>
                 </Grid>
+                </Grid>
+                <ui:CloudSettingsView x:Name="SettingsView" Visibility="Collapsed" />
             </Grid>
         </NavigationView>
 
