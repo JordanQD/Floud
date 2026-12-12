@@ -1,0 +1,15 @@
+{
+  "profiles": {
+    "Floud (Package)": {
+      "commandName": "MsixPackage"
+    },
+    "Floud Notes (Package)": {
+      "commandName": "MsixPackage",
+      "commandLineArgs": "--notes"
+    },
+    "Floud Reminders (Package)": {
+      "commandName": "MsixPackage",
+      "commandLineArgs": "--reminders"
+    }
+  }
+}

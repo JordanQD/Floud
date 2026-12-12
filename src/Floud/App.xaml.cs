@@ -56,9 +56,20 @@ public partial class App : Application
         if (alertUri is not null)
             return true;
 
+        bool remindersRequested = HasLaunchArgument(launchArguments, "--reminders");
         try
         {
             string? id = AppInfo.Current?.Id;
+
+            // Visual Studio starts the default MSIX entry and supplies the selected profile's arguments.
+            if (Package.Current.Id.Name == "Floud.Dev")
+            {
+                if (remindersRequested)
+                    return true;
+                if (HasLaunchArgument(launchArguments, "--notes"))
+                    return false;
+            }
+
             if (string.Equals(id, "Reminders", StringComparison.OrdinalIgnoreCase))
                 return true;
             if (string.Equals(id, "Notes", StringComparison.OrdinalIgnoreCase))
@@ -68,14 +79,7 @@ public partial class App : Application
         {
         }
 
-        string[] cli = Environment.GetCommandLineArgs().Skip(1).ToArray();
-        if (cli.Any(a => a.Equals("--reminders", StringComparison.OrdinalIgnoreCase))
-            || launchArguments.Contains("--reminders", StringComparison.OrdinalIgnoreCase))
-        {
-            return true;
-        }
-
-        return false;
+        return remindersRequested;
     }
 
     private async Task LaunchNotesAsync(Microsoft.UI.Xaml.LaunchActivatedEventArgs args, AppActivationArguments activationArgs)
@@ -147,8 +151,12 @@ public partial class App : Application
     }
 
     private static bool IsPreviewRequested(string launchArguments) =>
-        launchArguments.Trim().Equals("--preview", StringComparison.Ordinal)
-        || Environment.GetCommandLineArgs().Skip(1).Contains("--preview", StringComparer.Ordinal);
+        HasLaunchArgument(launchArguments, "--preview");
+
+    private static bool HasLaunchArgument(string launchArguments, string argument) =>
+        launchArguments.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
+            .Contains(argument, StringComparer.OrdinalIgnoreCase)
+        || Environment.GetCommandLineArgs().Skip(1).Contains(argument, StringComparer.OrdinalIgnoreCase);
 
     private void OnRemindersRedirectedActivation(object? sender, AppActivationArguments args)
     {
@@ -214,7 +222,12 @@ public partial class App : Application
     {
         try
         {
-            string? aumid = AppInfo.Current?.AppUserModelId;
+            AppInfo? appInfo = AppInfo.Current;
+            // A Reminders window opened through a Notes debugging activation still has the Notes AUMID.
+            if (!string.Equals(appInfo?.Id, "Reminders", StringComparison.OrdinalIgnoreCase))
+                return;
+
+            string? aumid = appInfo?.AppUserModelId;
             if (string.IsNullOrWhiteSpace(aumid))
                 return;
 

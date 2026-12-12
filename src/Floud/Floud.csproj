@@ -7,11 +7,35 @@
     <UseWinUI>true</UseWinUI>
     <WinUISDKReferences>false</WinUISDKReferences>
     <EnableMsixTooling>true</EnableMsixTooling>
+    <!-- Packaging commands and the VS packaging wizard select the production manifest. -->
+    <UseProductionPackageIdentity Condition="'$(UseProductionPackageIdentity)' == '' and ('$(GenerateAppxPackageOnBuild)' == 'true' or '$(PublishAppxPackage)' == 'true')">true</UseProductionPackageIdentity>
     <DefaultLanguage>en-US</DefaultLanguage>
-    <AppxPackageSigningEnabled>false</AppxPackageSigningEnabled>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\AppIcon.ico</ApplicationIcon>
   </PropertyGroup>
+
+  <PropertyGroup Condition="'$(UapAppxPackageBuildMode)' == 'SideloadOnly'">
+    <PackageCertificateThumbprint Condition="'$(PackageCertificateThumbprint)' == '' and '$(PackageCertificateKeyFile)' == ''">F22251E008DFF6CDBC87A826CCB806E2708379AE</PackageCertificateThumbprint>
+    <AppxPackageSigningEnabled Condition="'$(AppxPackageSigningEnabled)' == ''">true</AppxPackageSigningEnabled>
+    <GenerateTemporaryStoreCertificate>false</GenerateTemporaryStoreCertificate>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <AppxPackageSigningEnabled Condition="'$(AppxPackageSigningEnabled)' == ''">false</AppxPackageSigningEnabled>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(WindowsPackageType)' != 'None'">
+    <AppxManifest Include="Package.Dev.appxmanifest" Condition="'$(UseProductionPackageIdentity)' != 'true'" />
+    <AppxManifest Include="Package.appxmanifest" Condition="'$(UseProductionPackageIdentity)' == 'true'" />
+  </ItemGroup>
+  <PropertyGroup Condition="'$(DisableHasPackageAndPublishMenuAddedByProject)' != 'true' and '$(EnableMsixTooling)' == 'true'">
+    <HasPackageAndPublishMenu>true</HasPackageAndPublishMenu>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <FloudSelfContained Condition="'$(FloudSelfContained)' == '' and '$(UseProductionPackageIdentity)' == 'true'">true</FloudSelfContained>
+  </PropertyGroup>
+
   <PropertyGroup Condition="'$(FloudSelfContained)' == 'true'">
     <SelfContained>true</SelfContained>
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
@@ -31,12 +55,12 @@
     <ProjectReference Include="../Floud.Notes/Floud.Notes.csproj" />
     <ProjectReference Include="../Floud.Reminders/Floud.Reminders.csproj" />
     <ProjectReference Include="../Floud.UI/Floud.UI.csproj" />
-    <ProjectReference Include="../Floud.Host/Floud.Host.csproj" ReferenceOutputAssembly="false" Private="false" ExcludeAssets="all" />
+    <ProjectReference Include="../Floud.Host/Floud.Host.csproj" ReferenceOutputAssembly="false" OutputItemType="_FloudHostTargetPath" AdditionalProperties="FloudSelfContained=$(FloudSelfContained)" Private="false" ExcludeAssets="all" />
     <ProjectCapability Include="Msix" />
   </ItemGroup>
   <Target Name="BundleFloudHost" AfterTargets="ResolveProjectReferences" BeforeTargets="AssignTargetPaths;GetCopyToOutputDirectoryItems">
     <PropertyGroup>
-      <_FloudHostOutDir>..\Floud.Host\bin\$(Configuration)\$(FloudWindowsTargetFramework)\</_FloudHostOutDir>
+      <_FloudHostOutDir>@(_FloudHostTargetPath->'%(RootDir)%(Directory)')</_FloudHostOutDir>
     </PropertyGroup>
     <ItemGroup>
       <ContentWithTargetPath Include="$(_FloudHostOutDir)Floud.Host.exe" TargetPath="Floud.Host.exe" CopyToOutputDirectory="PreserveNewest" />

@@ -18,27 +18,48 @@ Floud Notes 和 Floud Reminders 是两个独立的 WinUI 3 应用。两个应用
 dotnet build ./Floud.sln -c Release -p:Platform=x64
 ```
 
-也可以单独构建任一应用。
+可以单独构建包含 Notes、Reminders 和后台宿主的应用项目。
 
 ```powershell
-dotnet build ./src/Floud.Notes/Floud.Notes.csproj -c Release -p:Platform=x64
-dotnet build ./src/Floud.Reminders/Floud.Reminders.csproj -c Release -p:Platform=x64
+dotnet build ./src/Floud/Floud.csproj -c Release -p:Platform=x64
 ```
 
-按需运行以下任一命令，注册并启动对应的开发包。
+在 VS 打开 `Floud.sln`，选 `x64`，并将 **Floud** 主项目设为启动项目。在运行下拉框选择启动配置：
+
+| 启动配置 | 打开的窗口 |
+| --- | --- |
+| **Floud (Package)** | 从整包的默认入口启动 Notes |
+| **Floud Notes (Package)** | Notes |
+| **Floud Reminders (Package)** | Reminders |
+
+**F5** 构建、部署并附加调试器，**Ctrl+F5** 启动开发包供手动测试，**Ctrl+Shift+B** 只执行生成。三个配置都部署同一个 `Floud.Dev` 包，Notes 和 Reminders 的开始菜单入口均隐藏。Reminders 调试项通过启动参数选择窗口。要验证系统从 Reminders 自身的应用标识激活，请使用正式安装包的 Reminders 入口。移动源码目录后，从新路径打开解决方案并重新部署开发包。
+
+也可以从 `Floud.App` 使用 WinApp CLI 启动开发包。
 
 ```powershell
-winapp run ./src/Floud.Notes -c Release --arch x64 --devtools off --detach
-winapp run ./src/Floud.Reminders -c Release --arch x64 --devtools off --detach
+winapp run ./src/Floud/Floud.csproj -c Release --arch x64 --devtools off --detach
+winapp run ./src/Floud/Floud.csproj -c Release --arch x64 --devtools off --detach -- --reminders
 ```
+
+## 生成并安装 MSIX
+
+在 Visual Studio 中选择 **Release | x64**，右键 **Floud → 打包和发布 → 创建应用程序包 → 旁加载**，选择 `CN=Jordan_QD` 签名证书。也可以在仓库根目录运行：
+
+```powershell
+.\scripts\package-msix.ps1 -Configuration Release -Architecture x64
+```
+
+脚本默认从当前用户证书库选用已有的 `CN=Jordan_QD` 证书。输出在 `artifacts/packages`，文件名结尾为 `_Jordan_QD.msix`。也可用 `-CertPath` 指定其他签名证书，或用 `-Unsigned` 生成供检查的未签名包。 正式包包含 Notes、Reminders、后台宿主和应用运行时。
+
+在已信任这张 `Jordan_QD` 证书的电脑上直接双击签名后的 `.msix` 或 `.msixbundle`。其他电脑首次安装时须信任对应的公钥证书 `.cer`。安装正式包后，分别从开始菜单打开 Notes 和 Reminders 验证两个入口。
 
 ## 应用界面预览
 
 从应用仓库启动带隔离示例数据的界面预览。
 
 ```powershell
-winapp run ./src/Floud.Notes -c Release --arch x64 --devtools off --detach -- --preview
-winapp run ./src/Floud.Reminders -c Release --arch x64 --devtools off --detach -- --preview
+winapp run ./src/Floud/Floud.csproj -c Release --arch x64 --devtools off --detach -- --preview
+winapp run ./src/Floud/Floud.csproj -c Release --arch x64 --devtools off --detach -- --reminders --preview
 ```
 
 Notes 预览支持浏览和搜索。打开普通示例或「富文本编辑预览」后，可以直接在正文区输入并格式化，停顿后更改会自动保存到当前预览。“富文本与表格预览”可通过“编辑单元格”试改已有表格。Reminders 预览支持智能列表、搜索、快速添加、完成和详情编辑。预览更改只保留在当前窗口内，重新启动即复原。
