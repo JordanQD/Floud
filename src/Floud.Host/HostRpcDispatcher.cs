@@ -132,6 +132,15 @@ internal sealed class HostRpcDispatcher
             }
             case "Session.AccountInfo":
                 return HostJson.ToElement(await backend.AccountInfoAsync().ConfigureAwait(false));
+            case "Session.Profile":
+                return HostJson.ToElement(await backend.AccountProfileAsync().ConfigureAwait(false));
+            case "Session.Resume":
+            {
+                bool resumed = await backend.ResumeSessionAsync().ConfigureAwait(false);
+                if (resumed)
+                    await broadcastAccountState(clientId, new HostAccountStateEvent(CloudAccountEventKind.SignedIn)).ConfigureAwait(false);
+                return HostJson.ToElement(resumed);
+            }
             case "Session.EnsureSession":
                 return HostJson.ToElement(await backend.EnsureSessionAsync().ConfigureAwait(false));
             case "Session.Disconnect":
@@ -232,6 +241,14 @@ internal sealed class HostRpcDispatcher
                 var req = HostJson.Deserialize<OpenLockedNoteRequest>(payload);
                 return HostJson.ToElement(await backend.OpenLockedNoteAsync(req.Id, req.Password).ConfigureAwait(false));
             }
+            case "Notes.Unlock":
+            {
+                var req = HostJson.Deserialize<UnlockNoteRequest>(payload);
+                return HostJson.ToElement(await backend.UnlockNoteAsync(req.Id, req.Password).ConfigureAwait(false));
+            }
+            case "Notes.LockAll":
+                await backend.LockAllNotesAsync().ConfigureAwait(false);
+                return null;
             case "Notes.ExportMarkdown":
                 return HostJson.ToElement(await backend.ExportNoteMarkdownAsync(HostJson.Deserialize<string>(payload)).ConfigureAwait(false));
             case "Notes.AddAttachment":

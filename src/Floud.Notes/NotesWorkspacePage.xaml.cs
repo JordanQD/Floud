@@ -251,8 +251,12 @@ public sealed partial class NotesWorkspacePage : Page
 
     private void SelectCurrentFolderItem()
     {
-        if (!isSettingsOpen)
-            FolderNavigation.SelectedItem = FindFolderItem(ViewModel.SelectedFolder.Id);
+        if (isSettingsOpen)
+            return;
+
+        NavigationViewItem? match = FindFolderItem(ViewModel.SelectedFolder.Id);
+        if (match is not null && !ReferenceEquals(FolderNavigation.SelectedItem, match))
+            FolderNavigation.SelectedItem = match;
     }
 
     private NotesFolder? FolderForItem(NavigationViewItemBase? item) =>
@@ -595,8 +599,8 @@ public sealed partial class NotesWorkspacePage : Page
     private async void ShowPasswordHint_Click(object sender, RoutedEventArgs args) =>
         await ViewModel.LoadPasswordHintAsync();
 
-    private void LockNoteNow_Click(object sender, RoutedEventArgs args) =>
-        ViewModel.LockSelectedNote();
+    private async void LockNoteNow_Click(object sender, RoutedEventArgs args) =>
+        await ViewModel.LockAllNotesAsync();
 
     private async Task AddFolderAsync()
     {

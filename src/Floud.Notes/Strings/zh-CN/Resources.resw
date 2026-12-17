@@ -209,11 +209,12 @@
   <data name="ShowPasswordHint.Content" xml:space="preserve"><value>显示密码提示</value></data>
   <data name="UnlockedBanner.Title" xml:space="preserve"><value>已解锁（只读）</value></data>
   <data name="UnlockedBanner.Message" xml:space="preserve"><value>解密内容仅保存在当前会话内存中，退出或锁定后会立即清除。</value></data>
-  <data name="LockNoteNow.Content" xml:space="preserve"><value>立即锁定</value></data>
+  <data name="LockNoteNow.Content" xml:space="preserve"><value>立即锁定全部</value></data>
   <data name="LockedEnterPassword" xml:space="preserve"><value>请输入密码。</value></data>
   <data name="LockedWrongPassword" xml:space="preserve"><value>密码不正确，或当前版本不支持该锁定方式。</value></data>
   <data name="LockedPasswordIncorrect" xml:space="preserve"><value>密码不正确，请重试。</value></data>
   <data name="LockedUnsupportedScheme" xml:space="preserve"><value>当前版本的 iCloud 引擎暂不支持解锁此加密格式的备忘录（请在 Apple 设备上查看）。</value></data>
+  <data name="LockedDevicePasscodeUnsupported" xml:space="preserve"><value>此备忘录使用 Apple 设备密码锁定，仅可在 Apple 设备上查看（自定义密码锁定的备忘录支持在此解锁）。</value></data>
   <data name="LockedNoteTooLong" xml:space="preserve"><value>此锁定备忘录体积过大，当前版本暂不支持解锁查看。</value></data>
   <data name="LockedNoteDeleted" xml:space="preserve"><value>此备忘录已在 iCloud 中删除，正在刷新列表。</value></data>
   <data name="LockedUnlockFailedDetail" xml:space="preserve"><value>未能解锁此备忘录：{0}</value></data>

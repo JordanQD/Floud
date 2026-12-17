@@ -132,6 +132,22 @@ public sealed class CloudSession : IAsyncDisposable
         ? hostClient.CallAsync<AccountInfo>("Session.AccountInfo")
         : localBackend!.AccountInfoAsync();
 
+    public Task<AccountProfileInfo> AccountProfileAsync() => hostClient is not null
+        ? hostClient.CallAsync<AccountProfileInfo>("Session.Profile")
+        : localBackend!.AccountProfileAsync();
+
+    public async Task<bool> ResumeSessionAsync()
+    {
+        if (hostClient is not null)
+        {
+            bool resumed = await hostClient.CallAsync<bool>("Session.Resume").ConfigureAwait(false);
+            if (resumed)
+                hostClient.MarkSessionRestored(true);
+            return resumed;
+        }
+        return await localBackend!.ResumeSessionAsync().ConfigureAwait(false);
+    }
+
     public Task<SessionHealth> EnsureSessionAsync() => hostClient is not null
         ? hostClient.CallAsync<SessionHealth>("Session.EnsureSession")
         : localBackend!.EnsureSessionAsync();
@@ -236,6 +252,14 @@ public sealed class CloudSession : IAsyncDisposable
     public Task<OpenedNote> OpenLockedNoteAsync(string id, string password) => hostClient is not null
         ? hostClient.CallAsync<OpenedNote>("Notes.OpenLocked", new OpenLockedNoteRequest(id, password))
         : localBackend!.OpenLockedNoteAsync(id, password);
+
+    public Task<NoteUnlockResult> UnlockNoteAsync(string id, string? password = null) => hostClient is not null
+        ? hostClient.CallAsync<NoteUnlockResult>("Notes.Unlock", new UnlockNoteRequest(id, password))
+        : localBackend!.UnlockNoteAsync(id, password);
+
+    public Task LockAllNotesAsync() => hostClient is not null
+        ? hostClient.CallVoidAsync("Notes.LockAll")
+        : localBackend!.LockAllNotesAsync();
 
     public Task<string> ExportNoteMarkdownAsync(string id) => hostClient is not null
         ? hostClient.CallAsync<string>("Notes.ExportMarkdown", id)

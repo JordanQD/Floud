@@ -783,18 +783,6 @@
             </Grid>
         </NavigationView>
 
-        <StackPanel
-            Grid.Row="1"
-            Margin="24"
-            Spacing="12"
-            HorizontalAlignment="Center"
-            VerticalAlignment="Center"
-            IsHitTestVisible="False"
-            Visibility="{x:Bind local:RemindersWorkspacePage.Show(ViewModel.ShowInitialLoading), Mode=OneWay}">
-            <ProgressRing IsActive="{x:Bind ViewModel.ShowInitialLoading, Mode=OneWay}" />
-            <TextBlock x:Uid="Loading" Style="{StaticResource FloudSecondaryTextStyle}" />
-        </StackPanel>
-
         <InfoBar
             Grid.Row="1"
             x:Uid="LoadError"

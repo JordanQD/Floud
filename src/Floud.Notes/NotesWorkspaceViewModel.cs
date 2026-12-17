@@ -52,11 +52,7 @@ public sealed partial class NotesWorkspaceViewModel : ObservableObject
         AllFolder = new("all", Text("AllNotes"), FolderKind.All);
         TrashFolder = new("trash", Text("RecentlyDeleted"), FolderKind.Trash);
         SelectedFolder = AllFolder;
-        Groups.CollectionChanged += (_, _) =>
-        {
-            OnPropertyChanged(nameof(ShowEmptyList));
-            OnPropertyChanged(nameof(ListHeaderCountLabel));
-        };
+        Groups.CollectionChanged += Groups_CollectionChanged;
         if (!IsPreview)
         {
             Account.CanAutoSync = () => !HasPendingBody && !IsComposing && !IsDetailLoading;
@@ -97,7 +93,24 @@ public sealed partial class NotesWorkspaceViewModel : ObservableObject
         nameof(CanAttachFile), nameof(CanRemoveAttachment), nameof(CanExportMarkdown))]
     public partial NoteEntry? SelectedNote { get; private set; }
 
-    public ObservableCollection<NoteGroup> Groups { get; } = [];
+    private bool animateNextListTransition;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowEmptyList), nameof(ListHeaderCountLabel))]
+    public partial ObservableCollection<NoteGroup> Groups { get; private set; } = [];
+
+    partial void OnGroupsChanged(ObservableCollection<NoteGroup> oldValue, ObservableCollection<NoteGroup> newValue)
+    {
+        if (oldValue is not null)
+            oldValue.CollectionChanged -= Groups_CollectionChanged;
+        newValue.CollectionChanged += Groups_CollectionChanged;
+    }
+
+    private void Groups_CollectionChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
+    {
+        OnPropertyChanged(nameof(ShowEmptyList));
+        OnPropertyChanged(nameof(ListHeaderCountLabel));
+    }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(EmptyListText))]
@@ -235,10 +248,11 @@ public sealed partial class NotesWorkspaceViewModel : ObservableObject
 
         SelectedFolder = folder;
         committedScope = NoteSearchScope.CurrentFolder;
+        animateNextListTransition = true;
         if (!IsPreview)
         {
             SelectedNote = null;
-            Groups.Clear();
+            Groups = [];
             _ = SearchLiveAsync();
             return;
         }
@@ -726,7 +740,15 @@ public sealed partial class NotesWorkspaceViewModel : ObservableObject
             desiredGroups.Add((groupHeader, unpinned.ToList()));
         }
 
-        SyncGroupsInPlace(desiredGroups);
+        if (animateNextListTransition)
+        {
+            animateNextListTransition = false;
+            Groups = new ObservableCollection<NoteGroup>(desiredGroups.Select(g => new NoteGroup(g.Name, g.Items)));
+        }
+        else
+        {
+            SyncGroupsInPlace(desiredGroups);
+        }
         OnPropertyChanged(nameof(ListHeaderCountLabel));
         NoteEntry? nextSelected = Groups.SelectMany(group => group).FirstOrDefault(note => note.Id == selectedId)
             ?? Groups.FirstOrDefault()?.FirstOrDefault();

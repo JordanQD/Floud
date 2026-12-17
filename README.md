@@ -10,12 +10,12 @@ Floud Notes 和 Floud Reminders 是两个独立的 WinUI 3 应用。两个应用
 
 连接 iCloud 还需要 Visual C++ v14 x64 运行库。Skykeep 的原生引擎依赖其中的 `VCRUNTIME140.dll`。在干净的 Windows 上先安装微软提供的运行库，再启动 Floud。 [微软下载说明](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist/)
 
-应用通过 `Floud.Core` 精确依赖 `Skykeep.Windows.SDK` **0.1.46-write.5**。`NuGet.Config` 将 `SkykeepSdk` 源指向同级 SDK 仓库中的 `artifacts/nuget`。从 SDK 的 **Build Windows SDK** 工作流下载 `skykeep-windows-sdk-nuget-from-native` 产物，将其中的 `Skykeep.Windows.SDK.0.1.46-write.5.nupkg` 放入该目录。单独检出应用时，将包源指向解压后包含该文件的目录即可。NuGet 包自带 Windows x64 原生引擎。 [SDK 仓库](https://github.com/JordanQD/iCloud-Windows-SDK) · [打包工作流](https://github.com/JordanQD/iCloud-Windows-SDK/actions/runs/46788513729)
+应用通过 `Floud.Core` 精确依赖 `Skykeep.Windows.SDK` **0.2.1-win.2**。`NuGet.Config` 将 `SkykeepSdk` 源指向同级 SDK 仓库中的 `artifacts/nuget`。从 SDK 的 **Build Windows SDK** 工作流下载 `skykeep-windows-sdk-nuget-from-native` 产物，将其中的 `Skykeep.Windows.SDK.0.2.1-win.2.nupkg` 放入该目录。单独检出应用时，将包源指向解压后包含该文件的目录即可。NuGet 包自带 Windows x64 原生引擎。 [SDK 仓库](https://github.com/JordanQD/iCloud-Windows-SDK) · [打包工作流](https://github.com/JordanQD/iCloud-Windows-SDK/actions/runs/49967686877)
 
 在 `Floud.App` 中执行整个解决方案的构建。
 
 ```powershell
-dotnet build ./Floud.sln -c Release -p:Platform=x64
+dotnet build ./Floud.slnx -c Release -p:Platform=x64
 ```
 
 可以单独构建包含 Notes、Reminders 和后台宿主的应用项目。
@@ -24,7 +24,7 @@ dotnet build ./Floud.sln -c Release -p:Platform=x64
 dotnet build ./src/Floud/Floud.csproj -c Release -p:Platform=x64
 ```
 
-在 VS 打开 `Floud.sln`，选 `x64`，并将 **Floud** 主项目设为启动项目。在运行下拉框选择启动配置：
+在 VS 打开 `Floud.slnx`，选 `x64`，并将 **Floud** 主项目设为启动项目。在运行下拉框选择启动配置：
 
 | 启动配置 | 打开的窗口 |
 | --- | --- |

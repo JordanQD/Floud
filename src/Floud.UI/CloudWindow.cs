@@ -1,7 +1,9 @@
+using System.ComponentModel;
 using System.Runtime.InteropServices;
 using Floud.Core;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 using Skykeep.Sdk;
 using Windows.Graphics;
 
@@ -40,23 +42,81 @@ public static class CloudWindow
     public static void Configure(
         Window window, FrameworkElement workspace, UIElement workspaceTitleBar, string workspaceTitle,
         int workspaceWidth, int workspaceHeight, CloudAccountViewModel account, bool isPreview,
-        Func<Task<bool>>? beforeClose = null)
+        Func<Task<bool>>? beforeClose = null,
+        INotifyPropertyChanged? workspaceReadySource = null,
+        Func<bool>? isWorkspaceReady = null)
     {
+        Grid? launchHost = null;
+        FloudLaunchOverlay? launchOverlay = null;
+        bool launchDismissed = false;
+        bool initialRestoreCompleted = false;
+
+        bool IsShowingWorkspace() =>
+            ReferenceEquals(window.Content, workspace)
+            || (launchHost is not null && ReferenceEquals(window.Content, launchHost));
+
         workspace.RegisterPropertyChangedCallback(FrameworkElement.RequestedThemeProperty, (_, _) =>
         {
-            if (ReferenceEquals(window.Content, workspace))
+            if (IsShowingWorkspace())
                 ApplyTitleBarTheme(window, workspace);
         });
 
+        void MountWorkspaceWithLaunchOverlay()
+        {
+            window.Title = workspaceTitle;
+            workspace.Opacity = 0;
+            launchOverlay = new FloudLaunchOverlay(account.Library) { RequestedTheme = workspace.RequestedTheme };
+            launchHost = new Grid { RequestedTheme = workspace.RequestedTheme };
+            launchHost.Children.Add(workspace);
+            launchHost.Children.Add(launchOverlay);
+            window.Content = launchHost;
+            window.ExtendsContentIntoTitleBar = true;
+            if (AppWindowTitleBar.IsCustomizationSupported() && window.AppWindow.TitleBar.ExtendsContentIntoTitleBar)
+                window.AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
+            window.SetTitleBar(workspaceTitleBar);
+            ApplyTitleBarTheme(window, workspace);
+            Resize(window, workspaceWidth, workspaceHeight);
+        }
+
+        async Task TryDismissLaunchOverlayAsync()
+        {
+            if (launchDismissed || launchOverlay is null)
+                return;
+            if (!isPreview && !account.ShowLibrary)
+                return;
+            if (isWorkspaceReady is not null && !isWorkspaceReady())
+                return;
+
+            launchDismissed = true;
+            await launchOverlay.DismissAsync(workspace);
+            if (launchHost is not null && ReferenceEquals(window.Content, launchHost))
+            {
+                launchHost.Children.Remove(launchOverlay);
+                launchOverlay = null;
+            }
+        }
+
+        if (workspaceReadySource is not null)
+        {
+            workspaceReadySource.PropertyChanged += async (_, _) =>
+            {
+                if (!launchDismissed && (isPreview || account.ShowLibrary) && isWorkspaceReady?.Invoke() == true)
+                    await TryDismissLaunchOverlayAsync();
+            };
+        }
+
         if (isPreview)
         {
-            ShowWorkspace();
+            CloudSettings.RestoreAppearance(workspace);
+            MountWorkspaceWithLaunchOverlay();
+            if (isWorkspaceReady is null || isWorkspaceReady())
+                _ = TryDismissLaunchOverlayAsync();
             return;
         }
 
         FileStream? onboarding = null;
         CloudSettings.RestoreAppearance(workspace);
-        ShowOnboarding();
+        MountWorkspaceWithLaunchOverlay();
         window.Activated += RestoreOnActivation;
         window.Activated += (_, args) => UpdatePresence(window, account, args.WindowActivationState != WindowActivationState.Deactivated);
         window.AppWindow.Changed += (_, args) =>
@@ -71,15 +131,23 @@ public static class CloudWindow
             if (args.PropertyName != nameof(CloudAccountViewModel.ShowLibrary))
                 return;
 
-            bool showingWorkspace = ReferenceEquals(window.Content, workspace);
-            if (account.ShowLibrary && !showingWorkspace)
+            bool showingWorkspace = IsShowingWorkspace();
+            if (account.ShowLibrary)
             {
-                ShowWorkspace();
+                if (!showingWorkspace)
+                {
+                    ShowWorkspace();
+                }
+                else
+                {
+                    await TryDismissLaunchOverlayAsync();
+                }
                 onboarding?.Dispose();
                 onboarding = null;
             }
-            else if (!account.ShowLibrary && showingWorkspace)
+            else if (!account.ShowLibrary && showingWorkspace && initialRestoreCompleted)
             {
+                launchDismissed = true;
                 onboarding = await ClaimOnboardingAsync();
                 if (onboarding is null)
                 {
@@ -94,16 +162,32 @@ public static class CloudWindow
         {
             window.Activated -= RestoreOnActivation;
             await account.RestoreOnLaunchAsync();
-            if (!account.ShowLibrary && onboarding is null)
+            initialRestoreCompleted = true;
+            if (account.ShowLibrary)
+            {
+                await TryDismissLaunchOverlayAsync();
+                return;
+            }
+
+            launchDismissed = true;
+            if (onboarding is null)
             {
                 onboarding = await ClaimOnboardingAsync();
                 if (onboarding is null)
+                {
                     window.Close();
+                    return;
+                }
             }
+            ShowOnboarding();
         }
 
         void ShowOnboarding()
         {
+            launchHost?.Children.Clear();
+            launchHost = null;
+            launchOverlay = null;
+            workspace.Opacity = 1;
             window.Title = OnboardingTitle;
             window.ExtendsContentIntoTitleBar = false;
             window.SetTitleBar(null);
@@ -115,6 +199,10 @@ public static class CloudWindow
 
         void ShowWorkspace()
         {
+            launchHost?.Children.Clear();
+            launchHost = null;
+            launchOverlay = null;
+            workspace.Opacity = 1;
             window.Title = workspaceTitle;
             window.Content = workspace;
             window.ExtendsContentIntoTitleBar = true;

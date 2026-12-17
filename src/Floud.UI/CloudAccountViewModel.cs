@@ -76,6 +76,7 @@ public sealed partial class CloudAccountViewModel : ObservableObject, IAsyncDisp
                 return;
             _ = RefreshQueueStatusAsync();
             StartPushWatcherLoop();
+            RequestBackgroundPull();
         }
 
         if (dispatcher is not null)
@@ -121,6 +122,10 @@ public sealed partial class CloudAccountViewModel : ObservableObject, IAsyncDisp
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(AccountDisplayName))]
     public partial AccountInfo? AccountInfo { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AccountDisplayName))]
+    public partial AccountProfileInfo? AccountProfile { get; private set; }
 
     [ObservableProperty]
     public partial ReadAccessState DataAccessState { get; private set; } = ReadAccessState.Open;
@@ -177,14 +182,17 @@ public sealed partial class CloudAccountViewModel : ObservableObject, IAsyncDisp
     {
         get
         {
-            if (AccountInfo is null)
-                return Text("CloudSignedIn");
-            string? id = !string.IsNullOrWhiteSpace(AccountInfo.AppleId)
+            string? name = !string.IsNullOrWhiteSpace(AccountProfile?.Name)
+                ? AccountProfile.Name
+                : AccountInfo?.AccountName;
+            string? id = !string.IsNullOrWhiteSpace(AccountInfo?.AppleId)
                 ? AccountInfo.AppleId
-                : AccountInfo.AccountEmail;
-            if (!string.IsNullOrWhiteSpace(AccountInfo.AccountName) && !string.IsNullOrWhiteSpace(id))
-                return $"{AccountInfo.AccountName} ({id})";
-            return id ?? AccountInfo.AccountName ?? Text("CloudSignedIn");
+                : !string.IsNullOrWhiteSpace(AccountProfile?.Email)
+                    ? AccountProfile.Email
+                    : AccountInfo?.AccountEmail;
+            if (!string.IsNullOrWhiteSpace(name) && !string.IsNullOrWhiteSpace(id))
+                return $"{name} ({id})";
+            return id ?? name ?? Text("CloudSignedIn");
         }
     }
 
@@ -204,7 +212,12 @@ public sealed partial class CloudAccountViewModel : ObservableObject, IAsyncDisp
         }
 
         if (await session.HasSessionAsync())
-            await ApplyRouteAsync(await session.RestoreAsync());
+        {
+            if (await session.ResumeSessionAsync())
+                await ApplyRouteAsync(SessionRoute.Library);
+            else
+                await ApplyRouteAsync(await session.RestoreAsync());
+        }
         else if (showSignIn)
             Step = AccountStep.SignIn;
         else
@@ -595,6 +608,7 @@ public sealed partial class CloudAccountViewModel : ObservableObject, IAsyncDisp
         PendingCount = 0;
         RefusedChanges = [];
         AccountInfo = null;
+        AccountProfile = null;
         IsLivePushConnected = false;
         isManualSyncing = false;
         IsSyncing = false;
@@ -636,7 +650,6 @@ public sealed partial class CloudAccountViewModel : ObservableObject, IAsyncDisp
             return;
         }
 
-        Step = AccountStep.AccessNeeded;
         ApplyAccess(await session.AccessAsync());
     }
 
@@ -687,15 +700,43 @@ public sealed partial class CloudAccountViewModel : ObservableObject, IAsyncDisp
         {
         }
 
-        await RefreshQueueStatusAsync();
-        if (ShowLibrary && !shuttingDown && PendingCount > 0)
+        try
         {
-            Activity = string.Format(Text("CloudSyncPending"), PendingCount);
-            _ = DrainOutboxInBackgroundAsync();
+            AccountProfile = await session.AccountProfileAsync();
+        }
+        catch (Exception error) when (IsSdkFailure(error))
+        {
         }
 
+        await RefreshQueueStatusAsync();
         if (ShowLibrary && !shuttingDown)
+        {
             StartPushWatcherLoop();
+            if (PendingCount > 0)
+            {
+                hasDeferredPull = true;
+                Activity = string.Format(Text("CloudSyncPending"), PendingCount);
+                _ = DrainOutboxInBackgroundAsync();
+            }
+            else
+            {
+                RequestBackgroundPull();
+            }
+        }
+    }
+
+    private void RequestBackgroundPull()
+    {
+        if (!ShowLibrary || shuttingDown)
+            return;
+
+        if (IsBusy || isManualSyncing || isDrainingOutbox || CanAutoSync?.Invoke() == false)
+        {
+            hasDeferredPull = true;
+            return;
+        }
+
+        _ = PullIncrementalInBackgroundAsync();
     }
 
     private void StartPushWatcherLoop()
@@ -753,9 +794,28 @@ public sealed partial class CloudAccountViewModel : ObservableObject, IAsyncDisp
                 }
             }
         }
-        catch (Exception error) when (IsSdkFailure(error) || error is OperationCanceledException)
+        catch (OperationCanceledException)
         {
             IsLivePushConnected = false;
+        }
+        catch (Exception error) when (IsSdkFailure(error))
+        {
+            IsLivePushConnected = false;
+            if (!cts.IsCancellationRequested && ShowLibrary && !shuttingDown)
+                _ = RetryPushWatcherAfterDelayAsync(cts);
+        }
+    }
+
+    private async Task RetryPushWatcherAfterDelayAsync(CancellationTokenSource cts)
+    {
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(15), cts.Token);
+            if (!cts.IsCancellationRequested && ShowLibrary && !shuttingDown && ReferenceEquals(pushLoopCts, cts))
+                StartPushWatcherLoop();
+        }
+        catch (OperationCanceledException)
+        {
         }
     }
 
@@ -1046,8 +1106,13 @@ public sealed partial class CloudAccountViewModel : ObservableObject, IAsyncDisp
             pushWatcher?.Wake();
             if (PendingCount > 0)
             {
+                hasDeferredPull = true;
                 CancelRetryBackoff();
                 _ = DrainOutboxInBackgroundAsync();
+            }
+            else
+            {
+                RequestBackgroundPull();
             }
         }
 
@@ -1095,6 +1160,11 @@ public sealed partial class CloudAccountViewModel : ObservableObject, IAsyncDisp
         finally
         {
             IsBusy = false;
+            if (hasDeferredPull && ShowLibrary && !shuttingDown && !isManualSyncing
+                && !isDrainingOutbox && !isPullingRemote && CanAutoSync?.Invoke() != false)
+            {
+                _ = PullIncrementalInBackgroundAsync();
+            }
         }
     }
 

@@ -11,6 +11,7 @@ public sealed partial class MainWindow : Window
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "Notes", "AppIcon.ico"));
         var workspace = new NotesWorkspacePage(viewModel, WinRT.Interop.WindowNative.GetWindowHandle(this));
         CloudWindow.Configure(this, workspace, workspace.AppTitleBar, viewModel.Text("AppTitle"),
-            1210, 770, viewModel.Account, viewModel.IsPreview, workspace.SaveBeforeCloseAsync);
+            1210, 770, viewModel.Account, viewModel.IsPreview, workspace.SaveBeforeCloseAsync,
+            viewModel, () => viewModel.IsReady || viewModel.HasLoadError);
     }
 }

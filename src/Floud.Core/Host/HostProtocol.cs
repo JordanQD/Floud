@@ -173,6 +173,7 @@ public sealed record PinNoteRequest(string Id, bool Pinned);
 public sealed record MoveNoteRequest(string Id, string Folder);
 public sealed record RestoreNoteRequest(string Id, string? FolderId);
 public sealed record OpenLockedNoteRequest(string Id, string Password);
+public sealed record UnlockNoteRequest(string Id, string? Password);
 public sealed record AddNoteAttachmentRequest(NoteDocument Original, string FilePath, uint OffsetUtf16);
 public sealed record RemoveNoteAttachmentRequest(NoteDocument Original, string AttachmentId);
 public sealed record RenameItemRequest(string Id, string Name);

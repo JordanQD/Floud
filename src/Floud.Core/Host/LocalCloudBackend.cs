@@ -147,6 +147,16 @@ public sealed class LocalCloudBackend : IAsyncDisposable
 
     public Task<AccountInfo> AccountInfoAsync() => RunAsync(c => c.Account.GetAccountInfoAsync());
 
+    public Task<AccountProfileInfo> AccountProfileAsync() => RunAsync(c => c.Account.GetProfileAsync());
+
+    public async Task<bool> ResumeSessionAsync()
+    {
+        bool resumed = await RunAsync(c => c.Account.ResumeSessionAsync()).ConfigureAwait(false);
+        if (resumed)
+            libraryReady = true;
+        return resumed;
+    }
+
     public async Task<SessionHealth> EnsureSessionAsync()
     {
         SessionHealth health = await RunAsync(c => c.Account.EnsureSessionAsync()).ConfigureAwait(false);
@@ -256,6 +266,10 @@ public sealed class LocalCloudBackend : IAsyncDisposable
         RunAsync(c => c.Notes.GetNotePasswordHintAsync(id));
     public Task<OpenedNote> OpenLockedNoteAsync(string id, string password) =>
         RunAsync(c => c.Notes.OpenLockedNoteAsync(id, password));
+    public Task<NoteUnlockResult> UnlockNoteAsync(string id, string? password = null) =>
+        RunAsync(c => c.Notes.UnlockNoteAsync(id, password));
+    public Task LockAllNotesAsync() =>
+        RunAsync(c => c.Notes.LockAllNotesAsync());
     public Task<string> ExportNoteMarkdownAsync(string id) =>
         RunAsync(c => c.Notes.ExportMarkdownAsync(id));
     public Task<AddedNoteAttachment> AddNoteAttachmentAsync(NoteDocument original, string filePath, uint offsetUtf16) =>

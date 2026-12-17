@@ -11,6 +11,7 @@ public sealed partial class MainWindow : Window
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "Reminders", "AppIcon.ico"));
         var workspace = new RemindersWorkspacePage(viewModel);
         CloudWindow.Configure(this, workspace, workspace.AppTitleBar, viewModel.Text("AppTitle"),
-            1120, 740, viewModel.Account, viewModel.IsPreview);
+            1120, 740, viewModel.Account, viewModel.IsPreview,
+            workspaceReadySource: viewModel, isWorkspaceReady: () => viewModel.IsReady || viewModel.HasLoadError);
     }
 }

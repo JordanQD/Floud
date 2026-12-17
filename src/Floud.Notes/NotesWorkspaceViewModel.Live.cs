@@ -183,27 +183,31 @@ public sealed partial class NotesWorkspaceViewModel
 
         string selectedId = SelectedFolder.Id;
         var parents = source.Select(folder => folder.ParentId).ToHashSet();
-        removableFolders = source.Where(folder => !folder.Trash && folder.SharedBy is null && folder.Count == 0 && !parents.Contains(folder.Id))
+        removableFolders = source.Where(folder => !IsTrashFolder(folder) && folder.SharedBy is null && folder.Count == 0 && !parents.Contains(folder.Id))
             .Select(folder => folder.Id).ToHashSet();
-        AllFolder.Count = source.Where(folder => !folder.Trash).Sum(folder => (int)folder.Count);
+        AllFolder.Count = source.Where(folder => !IsTrashFolder(folder)).Sum(folder => (int)folder.Count);
         Folders.Clear();
         Folders.Add(AllFolder);
-        foreach (var folder in source)
+        foreach (var folder in source.Where(folder => !IsTrashFolder(folder)))
             Folders.Add(new NotesFolder(folder.Id, LocalizeFolderTitle(folder),
-                folder.Trash ? FolderKind.Trash : FolderKind.Folder, (int)folder.Count, folder.SharedBy));
+                FolderKind.Folder, (int)folder.Count, folder.SharedBy));
+        foreach (var folder in source.Where(IsTrashFolder))
+            Folders.Add(new NotesFolder(folder.Id, LocalizeFolderTitle(folder),
+                FolderKind.Trash, (int)folder.Count, folder.SharedBy));
         SelectedFolder = Folders.FirstOrDefault(folder => folder.Id == selectedId) ?? AllFolder;
 
         await SearchLiveAsync(preferredId, silent);
     }
 
+    private static bool IsTrashFolder(NoteFolder folder) =>
+        folder.Trash
+        || string.Equals(folder.Id, "TrashFolder-CloudKit", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(folder.Title, "Recently Deleted", StringComparison.OrdinalIgnoreCase);
+
     private string LocalizeFolderTitle(NoteFolder folder)
     {
-        if (folder.Trash
-            || string.Equals(folder.Id, "TrashFolder-CloudKit", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(folder.Title, "Recently Deleted", StringComparison.OrdinalIgnoreCase))
-        {
+        if (IsTrashFolder(folder))
             return Text("RecentlyDeleted");
-        }
 
         if (string.Equals(folder.Id, "DefaultFolder-CloudKit", StringComparison.OrdinalIgnoreCase)
             && string.Equals(folder.Title, "Notes", StringComparison.OrdinalIgnoreCase))
@@ -349,6 +353,8 @@ public sealed partial class NotesWorkspaceViewModel
         {
             if (unlockedNotes.TryGetValue(value.Id, out OpenedNote? opened))
                 ShowUnlockedNote(value, opened);
+            else if (!IsPreview)
+                _ = TryAutoUnlockSelectedNoteAsync(value, request);
             return;
         }
         if (IsPreview && value?.Id == RichPreviewId)
@@ -412,6 +418,25 @@ public sealed partial class NotesWorkspaceViewModel
         }
     }
 
+    private async Task TryAutoUnlockSelectedNoteAsync(NoteEntry note, int request)
+    {
+        try
+        {
+            NoteUnlockResult result = await Account.Session.UnlockNoteAsync(note.Id, password: null);
+            if (detailRequest != request || SelectedNote?.Id != note.Id)
+                return;
+            if (result.Unlocked && result.Document is { } doc)
+            {
+                var opened = new OpenedNote(doc.Text, doc.Spans);
+                unlockedNotes[note.Id] = opened;
+                ShowUnlockedNote(note, opened);
+            }
+        }
+        catch (Exception error) when (error is SkykeepException or InvalidOperationException or IOException)
+        {
+        }
+    }
+
     public async Task<bool> UnlockSelectedNoteAsync(string password)
     {
         if (SelectedNote is not { IsLocked: true } note || IsUnlocking)
@@ -438,7 +463,17 @@ public sealed partial class NotesWorkspaceViewModel
             }
             else
             {
-                opened = await Account.Session.OpenLockedNoteAsync(note.Id, password);
+                NoteUnlockResult result = await Account.Session.UnlockNoteAsync(note.Id, password);
+                if (SelectedNote?.Id != note.Id)
+                    return false;
+                if (!result.Unlocked || result.Document is null)
+                {
+                    UnlockError = Text("LockedPasswordIncorrect");
+                    if (!string.IsNullOrWhiteSpace(result.PasswordHint))
+                        LockedPasswordHint = result.PasswordHint;
+                    return false;
+                }
+                opened = new OpenedNote(result.Document.Text, result.Document.Spans);
             }
 
             if (SelectedNote?.Id != note.Id)
@@ -482,6 +517,12 @@ public sealed partial class NotesWorkspaceViewModel
 
         if (raw.Contains("locked in a way", StringComparison.OrdinalIgnoreCase))
         {
+            if (raw.Contains("CryptoIterationCount", StringComparison.OrdinalIgnoreCase)
+                && raw.Contains("value=number(0)", StringComparison.OrdinalIgnoreCase))
+            {
+                return Text("LockedDevicePasscodeUnsupported");
+            }
+
             int detailStart = raw.IndexOf('(');
             string baseMessage = Text("LockedUnsupportedScheme");
             return detailStart >= 0
@@ -495,12 +536,23 @@ public sealed partial class NotesWorkspaceViewModel
         return string.Format(Text("LockedUnlockFailedDetail"), raw);
     }
 
-    public void LockSelectedNote()
+    public async Task LockAllNotesAsync()
     {
-        if (SelectedNote is not { IsLocked: true } note)
+        if (!IsPreview)
+        {
+            try
+            {
+                await Account.Session.LockAllNotesAsync();
+            }
+            catch (Exception error) when (error is SkykeepException or InvalidOperationException or IOException)
+            {
+            }
+        }
+
+        unlockedNotes.Clear();
+        if (SelectedNote is not { IsLocked: true })
             return;
 
-        unlockedNotes.Remove(note.Id);
         liveDocument = null;
         readerAttachments.Clear();
         ReaderDocument = null;
