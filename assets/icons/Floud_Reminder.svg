@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg width="100%" height="100%" viewBox="0 0 48 48" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xml:space="preserve" xmlns:affinity="https://www.affinity.studio/" style="fill-rule:evenodd;clip-rule:evenodd;">
+    <g id="list-card">
+        <clipPath id="_clip1">
+            <path d="M42,5C43.104,5 44,5.896 44,7L44,41C44,42.104 43.104,43 42,43L14,43C12.896,43 12,42.104 12,41L12,7C12,5.896 12.896,5 14,5L42,5Z"/>
+        </clipPath>
+        <g clip-path="url(#_clip1)">
+            <rect x="12" y="5" width="32" height="38" style="fill:url(#_Linear2);"/>
+            <rect x="12" y="19" width="32" height="10" style="fill:rgb(220,231,245);fill-opacity:0.28;"/>
+            <rect x="12" y="29" width="32" height="14" style="fill:rgb(201,217,236);fill-opacity:0.32;"/>
+            <path d="M39.5,19C39.776,19 40,19.224 40,19.5C40,19.776 39.776,20 39.5,20L22.5,20C22.224,20 22,19.776 22,19.5C22,19.224 22.224,19 22.5,19L39.5,19Z" style="fill:rgb(213,225,240);"/>
+            <path d="M39.5,29C39.776,29 40,29.224 40,29.5C40,29.776 39.776,30 39.5,30L22.5,30C22.224,30 22,29.776 22,29.5C22,29.224 22.224,29 22.5,29L39.5,29Z" style="fill:rgb(201,216,234);"/>
+            <path d="M38,11C38.552,11 39,11.448 39,12L39,13C39,13.552 38.552,14 38,14L23,14C22.448,14 22,13.552 22,13L22,12C22,11.448 22.448,11 23,11L38,11Z" style="fill:url(#_Linear3);"/>
+            <path d="M32.25,15.5C32.664,15.5 33,15.836 33,16.25C33,16.664 32.664,17 32.25,17L22.75,17C22.336,17 22,16.664 22,16.25C22,15.836 22.336,15.5 22.75,15.5L32.25,15.5Z" style="fill:url(#_Linear4);"/>
+            <path d="M35,21C35.552,21 36,21.448 36,22L36,23C36,23.552 35.552,24 35,24L23,24C22.448,24 22,23.552 22,23L22,22C22,21.448 22.448,21 23,21L35,21Z" style="fill:url(#_Linear5);"/>
+            <path d="M30.25,25.5C30.664,25.5 31,25.836 31,26.25C31,26.664 30.664,27 30.25,27L22.75,27C22.336,27 22,26.664 22,26.25C22,25.836 22.336,25.5 22.75,25.5L30.25,25.5Z" style="fill:url(#_Linear6);"/>
+            <path d="M37,31C37.552,31 38,31.448 38,32L38,33C38,33.552 37.552,34 37,34L23,34C22.448,34 22,33.552 22,33L22,32C22,31.448 22.448,31 23,31L37,31Z" style="fill:url(#_Linear7);"/>
+            <path d="M33.25,35.5C33.664,35.5 34,35.836 34,36.25C34,36.664 33.664,37 33.25,37L22.75,37C22.336,37 22,36.664 22,36.25C22,35.836 22.336,35.5 22.75,35.5L33.25,35.5Z" style="fill:url(#_Linear8);"/>
+            <path d="M42,5.5C42.828,5.5 43.5,6.172 43.5,7L43.5,41C43.5,41.828 42.828,42.5 42,42.5L14,42.5C13.172,42.5 12.5,41.828 12.5,41L12.5,7C12.5,6.172 13.172,5.5 14,5.5L42,5.5Z" style="fill:none;stroke:rgb(210,223,238);stroke-opacity:0.65;stroke-width:1px;"/>
+        </g>
+    </g>
+    <g id="internal-shadow">
+        <clipPath id="_clip9">
+            <path d="M42,5C43.104,5 44,5.896 44,7L44,41C44,42.104 43.104,43 42,43L14,43C12.896,43 12,42.104 12,41L12,7C12,5.896 12.896,5 14,5L42,5Z"/>
+        </clipPath>
+        <g clip-path="url(#_clip9)">
+            <path d="M16.55,9.75C17.764,9.75 18.75,10.736 18.75,11.95L18.75,37.55C18.75,38.764 17.764,39.75 16.55,39.75L6.7,39.75C5.486,39.75 4.5,38.764 4.5,37.55L4.5,11.95C4.5,10.736 5.486,9.75 6.7,9.75L16.55,9.75Z" style="fill:rgb(11,33,59);fill-opacity:0.14;"/>
+        </g>
+    </g>
+    <g id="marker-column">
+        <g>
+            <clipPath id="_clip10">
+                <path d="M16,9C17.104,9 18,9.896 18,11L18,37C18,38.104 17.104,39 16,39L6,39C4.896,39 4,38.104 4,37L4,11C4,9.896 4.896,9 6,9L16,9Z"/>
+            </clipPath>
+            <g clip-path="url(#_clip10)">
+                <rect x="4" y="9" width="14" height="10" style="fill:url(#_Linear11);"/>
+                <rect x="4" y="19" width="14" height="10" style="fill:url(#_Linear12);"/>
+                <rect x="4" y="29" width="14" height="10" style="fill:url(#_Linear13);"/>
+                <rect x="4" y="9" width="14" height="30" style="fill:url(#_Linear14);"/>
+            </g>
+        </g>
+        <circle cx="11" cy="14" r="3" style="fill:white;"/>
+        <circle cx="11" cy="14" r="1.25" style="fill:rgb(0,120,212);"/>
+        <circle cx="11" cy="24" r="3" style="fill:white;"/>
+        <circle cx="11" cy="24" r="1.25" style="fill:rgb(201,42,42);"/>
+        <circle cx="11" cy="34" r="3" style="fill:white;"/>
+        <circle cx="11" cy="34" r="1.25" style="fill:rgb(217,107,0);"/>
+    </g>
+    <defs>
+        <linearGradient id="_Linear2" x1="0" y1="0" x2="1" y2="0" gradientUnits="userSpaceOnUse" gradientTransform="matrix(27.52,19,-19,27.52,14.24,14.5)"><stop offset="0" style="stop-color:white;stop-opacity:1"/><stop offset="1" style="stop-color:rgb(235,242,250);stop-opacity:1"/></linearGradient>
+        <linearGradient id="_Linear3" x1="0" y1="0" x2="1" y2="0" gradientUnits="userSpaceOnUse" gradientTransform="matrix(14.62,1.5,-1.5,14.62,23.19,11.75)"><stop offset="0" style="stop-color:rgb(86,113,143);stop-opacity:1"/><stop offset="1" style="stop-color:rgb(57,80,107);stop-opacity:1"/></linearGradient>
+        <linearGradient id="_Linear4" x1="0" y1="0" x2="1" y2="0" gradientUnits="userSpaceOnUse" gradientTransform="matrix(9.46,0.75,-0.75,9.46,22.77,15.875)"><stop offset="0" style="stop-color:rgb(181,199,220);stop-opacity:1"/><stop offset="1" style="stop-color:rgb(150,174,201);stop-opacity:1"/></linearGradient>
+        <linearGradient id="_Linear5" x1="0" y1="0" x2="1" y2="0" gradientUnits="userSpaceOnUse" gradientTransform="matrix(12.04,1.5,-1.5,12.04,22.98,21.75)"><stop offset="0" style="stop-color:rgb(86,113,143);stop-opacity:1"/><stop offset="1" style="stop-color:rgb(57,80,107);stop-opacity:1"/></linearGradient>
+        <linearGradient id="_Linear6" x1="0" y1="0" x2="1" y2="0" gradientUnits="userSpaceOnUse" gradientTransform="matrix(7.74,0.75,-0.75,7.74,22.63,25.875)"><stop offset="0" style="stop-color:rgb(181,199,220);stop-opacity:1"/><stop offset="1" style="stop-color:rgb(150,174,201);stop-opacity:1"/></linearGradient>
+        <linearGradient id="_Linear7" x1="0" y1="0" x2="1" y2="0" gradientUnits="userSpaceOnUse" gradientTransform="matrix(13.76,1.5,-1.5,13.76,23.12,31.75)"><stop offset="0" style="stop-color:rgb(86,113,143);stop-opacity:1"/><stop offset="1" style="stop-color:rgb(57,80,107);stop-opacity:1"/></linearGradient>
+        <linearGradient id="_Linear8" x1="0" y1="0" x2="1" y2="0" gradientUnits="userSpaceOnUse" gradientTransform="matrix(10.32,0.75,-0.75,10.32,22.84,35.875)"><stop offset="0" style="stop-color:rgb(181,199,220);stop-opacity:1"/><stop offset="1" style="stop-color:rgb(150,174,201);stop-opacity:1"/></linearGradient>
+        <linearGradient id="_Linear11" x1="0" y1="0" x2="1" y2="0" gradientUnits="userSpaceOnUse" gradientTransform="matrix(12.04,5,-5,12.04,4.98,11.5)"><stop offset="0" style="stop-color:rgb(40,168,234);stop-opacity:1"/><stop offset="1" style="stop-color:rgb(0,120,212);stop-opacity:1"/></linearGradient>
+        <linearGradient id="_Linear12" x1="0" y1="0" x2="1" y2="0" gradientUnits="userSpaceOnUse" gradientTransform="matrix(12.04,5,-5,12.04,4.98,21.5)"><stop offset="0" style="stop-color:rgb(242,88,73);stop-opacity:1"/><stop offset="1" style="stop-color:rgb(201,42,42);stop-opacity:1"/></linearGradient>
+        <linearGradient id="_Linear13" x1="0" y1="0" x2="1" y2="0" gradientUnits="userSpaceOnUse" gradientTransform="matrix(12.04,5,-5,12.04,4.98,31.5)"><stop offset="0" style="stop-color:rgb(255,169,31);stop-opacity:1"/><stop offset="1" style="stop-color:rgb(217,107,0);stop-opacity:1"/></linearGradient>
+        <linearGradient id="_Linear14" x1="0" y1="0" x2="1" y2="0" gradientUnits="userSpaceOnUse" gradientTransform="matrix(12.04,15,-15,12.04,4.98,16.5)"><stop offset="0" style="stop-color:white;stop-opacity:0.24"/><stop offset="0.55" style="stop-color:white;stop-opacity:0"/><stop offset="1" style="stop-color:white;stop-opacity:0"/></linearGradient>
+    </defs>
+</svg>

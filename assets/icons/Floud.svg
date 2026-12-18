@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" fill="none" role="img" aria-label="Cloud Application Icon">
+  <defs>
+    
+    <clipPath id="cloud-silhouette">
+      <path d="M 11.5 38 A 9.5 9.5 0 0 1 7.95 19.69 A 6.8 6.8 0 0 1 17.53 15.41 A 11 11 0 0 1 38 21.01 A 8.5 8.5 0 0 1 37.5 38 Z" />
+    </clipPath>
+
+    
+    
+    <linearGradient id="layer-back-grad" x1="6.7%" y1="25%" x2="93.3%" y2="75%">
+      <stop offset="0%" stop-color="#3B89F7" />
+      <stop offset="100%" stop-color="#1C5DD6" />
+    </linearGradient>
+
+    
+    <linearGradient id="layer-mid-grad" x1="6.7%" y1="25%" x2="93.3%" y2="75%">
+      <stop offset="0%" stop-color="#5DB9FE" />
+      <stop offset="100%" stop-color="#2F83F5" />
+    </linearGradient>
+
+    
+    <linearGradient id="layer-front-grad" x1="6.7%" y1="25%" x2="93.3%" y2="75%">
+      <stop offset="0%" stop-color="#8CE3FF" />
+      <stop offset="100%" stop-color="#48AEFC" />
+    </linearGradient>
+
+    
+    <linearGradient id="ambient-rim" x1="12%" y1="10%" x2="65%" y2="75%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.42" />
+      <stop offset="55%" stop-color="#FFFFFF" stop-opacity="0.08" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+    </linearGradient>
+
+    
+    <filter id="internal-shadow-mid" x="-15%" y="-15%" width="140%" height="140%">
+      <feDropShadow dx="1.2" dy="1.0" stdDeviation="1.4" flood-color="#0B2E78" flood-opacity="0.22" />
+    </filter>
+    <filter id="internal-shadow-front" x="-15%" y="-15%" width="140%" height="140%">
+      <feDropShadow dx="1.1" dy="0.9" stdDeviation="1.3" flood-color="#0E3B8C" flood-opacity="0.18" />
+    </filter>
+  </defs>
+
+  
+  <g clip-path="url(#cloud-silhouette)">
+    
+    <rect x="2" y="10" width="44" height="28" fill="url(#layer-back-grad)" />
+
+    
+    <path d="M 2 10 H 38 V 21.01 C 37.8 27.6 35.1 34.4 30 38 H 2 Z" fill="url(#layer-mid-grad)" filter="url(#internal-shadow-mid)" />
+
+    
+    <path d="M 2 19 H 7.95 A 9.5 9.5 0 0 1 20.11 24.49 C 22 28.4 23 33.4 23.5 38 H 2 Z" fill="url(#layer-front-grad)" filter="url(#internal-shadow-front)" />
+
+    
+    <path d="M 11.5 38 A 9.5 9.5 0 0 1 7.95 19.69 A 6.8 6.8 0 0 1 17.53 15.41 A 11 11 0 0 1 38 21.01 A 8.5 8.5 0 0 1 37.5 38 Z" stroke="url(#ambient-rim)" stroke-width="1" />
+  </g>
+</svg>
