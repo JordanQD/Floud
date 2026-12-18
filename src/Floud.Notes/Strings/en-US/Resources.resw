@@ -162,6 +162,7 @@
   <data name="MixedBodyEditorName" xml:space="preserve"><value>Note body paragraph</value></data>
   <data name="ReaderTableCellName" xml:space="preserve"><value>Cell, row {0}, column {1}</value></data>
   <data name="FormatStyleText" xml:space="preserve"><value>Paragraph style</value></data>
+  <data name="FormatChecklistText" xml:space="preserve"><value>Checklist</value></data>
   <data name="FormatStyleTitleText" xml:space="preserve"><value>Title</value></data>
   <data name="FormatStyleHeadingText" xml:space="preserve"><value>Heading</value></data>
   <data name="FormatStyleSubheadingText" xml:space="preserve"><value>Subheading</value></data>

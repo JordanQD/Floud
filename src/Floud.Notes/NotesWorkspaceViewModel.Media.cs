@@ -5,7 +5,7 @@ namespace Floud.Notes;
 
 public sealed partial class NotesWorkspaceViewModel
 {
-    public bool CanToggleChecklist => CanBrowse && !IsPreview
+    public bool CanToggleChecklist => CanBrowse
         && SelectedNote is { IsTrashed: false, IsLocked: false }
         && liveDocument is { Locked: false, SdkEditable: true };
 
@@ -22,6 +22,21 @@ public sealed partial class NotesWorkspaceViewModel
     {
         if (!CanToggleChecklist || liveDocument is not { } note)
             return false;
+
+        if (IsPreview || note.Id == DraftNoteId)
+        {
+            if (NoteFormattedDraft.ToggleChecklistState(note, offset, value) is not { } toggled)
+                return false;
+            var updatePreview = note with { Text = toggled.Text, Spans = toggled.Spans };
+            if (note.Id != DraftNoteId)
+                previewDocuments[updatePreview.Id] = updatePreview;
+            if (ReferenceEquals(liveDocument, note))
+            {
+                liveDocument = updatePreview;
+                RefreshReaderDocument(updatePreview);
+            }
+            return true;
+        }
 
         NoteDocument? update = null;
         bool saved = await Account.WriteAsync(async session =>

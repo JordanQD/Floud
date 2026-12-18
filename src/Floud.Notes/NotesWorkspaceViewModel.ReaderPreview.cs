@@ -17,7 +17,7 @@ public sealed partial class NotesWorkspaceViewModel
             liveDocument = note.Id == RichFormatPreviewId ? CreateFormattedPreview(note)
                 : new NoteDocument(note.Id, note.FolderId, note.Title, note.Body, [], note.IsPinned, false, true, null);
 
-        if (!note.IsTrashed)
+        if (!note.IsTrashed && NoteFormattedDraft.CanEdit(liveDocument))
             ShowEditableBody(liveDocument);
         else if (liveDocument.Spans.Count > 0)
             RefreshReaderDocument(liveDocument);

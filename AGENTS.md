@@ -84,6 +84,7 @@ pwsh -NoProfile -File ./scripts/package-msix.ps1 -GenerateCert
 ```
 
 ### 关键构建与 Store 合规约束
+- **新功能打包必须提升版本号**：凡是有新功能加入并需要执行 MSIX 打包时，**必须先提升版本号**（同步更新 `src/Floud/Package.appxmanifest` 与 `src/Floud/Package.Dev.appxmanifest` 的 `Identity/@Version`），**具体提升到哪个版本号必须在打包前先询问用户确认**。
 - **禁止在命令行全局传 `-p:WindowsAppSDKSelfContained=true`**：会破坏 WinUI 类库（`Floud.Notes` / `Floud.Reminders`）。自包含开关必须通过 `-p:FloudSelfContained=true` 仅作用域到 `Floud.csproj` 和 `Floud.Host.csproj`。
 - **Store 合规**：仅声明 `runFullTrust` 能力，不引入 `unvirtualizedResources`；`StartupTask` 默认 `Enabled="false"`；合规与 GPL-3.0 披露细则见 [docs/STORE-COMPLIANCE.md](docs/STORE-COMPLIANCE.md)、[PRIVACY.md](PRIVACY.md)、[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
 

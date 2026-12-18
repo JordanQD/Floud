@@ -78,8 +78,15 @@ public sealed partial class NotesWorkspacePage
             FrameworkElement element = text;
             if (paragraph.IsChecklist)
             {
-                var checkbox = new CheckBox { IsChecked = paragraph.Checked, MinWidth = 0,
-                    MinHeight = 26, VerticalAlignment = VerticalAlignment.Top };
+                var checkbox = new CheckBox
+                {
+                    IsChecked = paragraph.Checked,
+                    MinWidth = 0,
+                    Height = 24,
+                    MinHeight = 24,
+                    Padding = new Thickness(0),
+                    VerticalAlignment = VerticalAlignment.Top,
+                };
                 checkbox.SetBinding(IsEnabledProperty, new Binding
                 {
                     Source = ViewModel, Path = new PropertyPath(nameof(NotesWorkspaceViewModel.CanToggleChecklist))
@@ -97,7 +104,9 @@ public sealed partial class NotesWorkspacePage
                 var row = new Grid { ColumnSpacing = 6 };
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 row.ColumnDefinitions.Add(new ColumnDefinition());
-                text.Margin = new Thickness(0, 4, 0, 0);
+                text.Margin = new Thickness(0, 2, 0, 0);
+                if (paragraph.Checked)
+                    text.Opacity = 0.65;
                 Grid.SetColumn(text, 1);
                 row.Children.Add(checkbox);
                 row.Children.Add(text);

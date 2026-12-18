@@ -22,18 +22,23 @@ public sealed partial class NotesWorkspaceViewModel
         public bool IsDirty { get; set; }
     }
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanEditChecklists))]
     public partial bool CanEditMixedBody { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanFormatBody))]
+    [NotifyPropertyChangedFor(nameof(CanFormatBody), nameof(CanFormatParagraphStyle))]
     public partial bool IsMixedEditing { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasReader), nameof(ShowPlainReader), nameof(CanAttachFile), nameof(CanExportMarkdown))]
+    [NotifyPropertyChangedFor(nameof(CanFormatParagraphStyle))]
+    public partial bool IsChecklistEditing { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasReader), nameof(ShowPlainReader), nameof(CanAttachFile), nameof(CanExportMarkdown), nameof(CanEditChecklists))]
     public partial bool IsComposing { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsBodyReadOnly), nameof(CanFormatBody))]
+    [NotifyPropertyChangedFor(nameof(IsBodyReadOnly), nameof(CanFormatBody), nameof(CanFormatParagraphStyle), nameof(CanEditChecklists))]
     public partial bool CanEditBody { get; private set; }
 
     [ObservableProperty]
@@ -42,7 +47,14 @@ public sealed partial class NotesWorkspaceViewModel
 
     public bool IsBodyReadOnly => !CanEditBody;
     public bool CanFormatBody => CanEditBody || IsMixedEditing;
+    public bool CanFormatParagraphStyle => CanFormatBody && !IsChecklistEditing;
     public bool HasRichDraftError => RichDraftError.Length > 0;
+    public bool CanEditChecklists => CanBrowse
+        && (IsComposing
+            || (SelectedNote is { IsTrashed: false, IsLocked: false }
+                && liveDocument is { Locked: false, SdkEditable: true }));
+
+    internal int? PendingChecklistFocusOffset { get; set; }
 
     internal bool CanEditTables => SelectedNote is { IsLocked: false, IsTrashed: false }
         && liveDocument is { Locked: false };
@@ -74,10 +86,13 @@ public sealed partial class NotesWorkspaceViewModel
 
     internal void ActivateMixedFormatting() => IsMixedEditing = true;
 
+    internal void SetChecklistEditing(bool value) => IsChecklistEditing = value;
+
     private void ClearMixedBodies()
     {
         mixedBodies.Clear();
         IsMixedEditing = false;
+        IsChecklistEditing = false;
     }
 
     internal void BodyChanged(FlowDocument document)
@@ -138,6 +153,8 @@ public sealed partial class NotesWorkspaceViewModel
                 if (document is null)
                     return false;
                 var original = liveDocument;
+                bool isDraftDoc = original?.Id == DraftNoteId;
+                NoteDocument? persistedOriginal = isDraftDoc ? null : original;
                 var paragraph = section?.Anchor;
                 var edited = NoteFormattedDraft.Encode(document);
                 var value = paragraph is null ? edited
@@ -164,8 +181,8 @@ public sealed partial class NotesWorkspaceViewModel
                     else
                         section.IsDirty = false;
 
-                    if (original is not null && paragraph is null)
-                        await DiscardEmptyNoteAsync(original);
+                    if (persistedOriginal is not null && paragraph is null)
+                        await DiscardEmptyNoteAsync(persistedOriginal);
                     return true;
                 }
 
@@ -174,7 +191,7 @@ public sealed partial class NotesWorkspaceViewModel
                 else
                     section.IsDirty = false;
 
-                if (original is not null && value.Text == original.Text && value.Spans.SequenceEqual(original.Spans))
+                if (persistedOriginal is not null && value.Text == persistedOriginal.Text && value.Spans.SequenceEqual(persistedOriginal.Spans))
                     continue;
 
                 string? folder = SelectedFolder.Kind == FolderKind.Folder ? SelectedFolder.Id : null;
@@ -182,25 +199,25 @@ public sealed partial class NotesWorkspaceViewModel
                 if (IsPreview)
                 {
                     folder ??= Folders.First(IsRegularFolder).Id;
-                    saved = new NoteDocument(original?.Id ?? Guid.NewGuid().ToString("N"),
-                        original?.FolderId ?? folder, value.Text.Split('\n', 2)[0].Trim(), value.Text, value.Spans,
-                        original?.Pinned ?? false, false, true, DateTimeOffset.Now.ToUnixTimeSeconds());
+                    saved = new NoteDocument(persistedOriginal?.Id ?? Guid.NewGuid().ToString("N"),
+                        persistedOriginal?.FolderId ?? folder, value.Text.Split('\n', 2)[0].Trim(), value.Text, value.Spans,
+                        persistedOriginal?.Pinned ?? false, false, true, DateTimeOffset.Now.ToUnixTimeSeconds());
                     previewDocuments[saved.Id] = saved;
                 }
                 else
                 {
                     bool written = await Account.SaveQueuedAsync(async session =>
                     {
-                        saved = await session.StoreFormattedNoteAsync(original, value.Text, value.Spans, folder);
-                    }, reportError: original is null);
+                        saved = await session.StoreFormattedNoteAsync(persistedOriginal, value.Text, value.Spans, folder);
+                    }, reportError: persistedOriginal is null);
 
                     // Recover automatically if a background sync refreshed the note's metadata, timestamp, or spans in SQLite.
-                    for (int attempt = 0; !written && original is not null && attempt < 3; attempt++)
+                    for (int attempt = 0; !written && persistedOriginal is not null && attempt < 3; attempt++)
                     {
                         if (attempt > 0 || Account.IsSyncing)
                             await Task.Delay(150);
 
-                        NoteDocument? latest = await Account.ReadAsync(session => session.NoteAsync(original.Id));
+                        NoteDocument? latest = await Account.ReadAsync(session => session.NoteAsync(persistedOriginal.Id));
                         if (latest is not { Locked: false, SdkEditable: true })
                             break;
 
@@ -208,14 +225,14 @@ public sealed partial class NotesWorkspaceViewModel
                         bool canRebase;
                         if (paragraph is null)
                         {
-                            canRebase = latest.Text == original.Text
+                            canRebase = latest.Text == persistedOriginal.Text
                                 || (!latest.Text.Contains('\uFFFC')
                                     && (forceRefreshBase
-                                        || string.Equals(latest.Text.TrimEnd('\n'), original.Text.TrimEnd('\n'), StringComparison.Ordinal)));
+                                        || string.Equals(latest.Text.TrimEnd('\n'), persistedOriginal.Text.TrimEnd('\n'), StringComparison.Ordinal)));
                         }
                         else
                         {
-                            bool sameText = latest.Text == original.Text;
+                            bool sameText = latest.Text == persistedOriginal.Text;
                             if (sameText)
                             {
                                 rebasedValue = NoteFormattedDraft.ReplaceParagraph(latest, paragraph, edited!);
@@ -232,6 +249,7 @@ public sealed partial class NotesWorkspaceViewModel
 
                         liveDocument = latest;
                         original = latest;
+                        persistedOriginal = latest;
                         value = rebasedValue;
                         bool isLastAttempt = attempt == 2;
                         written = await Account.SaveQueuedAsync(async session =>
@@ -260,7 +278,8 @@ public sealed partial class NotesWorkspaceViewModel
                         if (delta != 0 && NativeReaderDocument is { } native)
                         {
                             foreach (var row in native.Blocks.OfType<ReaderParagraph>()
-                                .Concat(mixedBodies.Select(body => body.Anchor)))
+                                .Concat(mixedBodies.Select(body => body.Anchor))
+                                .Distinct())
                                 if (row.SourceStart > paragraph.SourceStart)
                                     row.SourceStart += delta;
                         }
@@ -445,12 +464,14 @@ public sealed partial class NotesWorkspaceViewModel
     {
         ClearMixedBodies();
         CanEditMixedBody = SelectedNote is { IsTrashed: false, IsLocked: false } && NoteFormattedDraft.IsSafeSource(note);
-        bool useNativeBlocks = CanEditMixedBody || note.Spans.Any(span => span.Style is 4 or 103)
+        bool useNativeBlocks = CanEditMixedBody || note.Spans.Any(span => span.Style == 4)
             || readerAttachments.Values.Any(attachment => attachment.Table is not null
                 || attachment.Info is { Kind: not "table" and not "inline" });
         var document = NoteReaderDocument.Create(note, readerAttachments,
             Text("ReaderAttachmentUnavailable"), useNativeBlocks, isDarkTheme: IsDarkTheme);
         NativeReaderDocument = useNativeBlocks ? document : null;
         ReaderDocument = useNativeBlocks ? null : document;
+        OnPropertyChanged(nameof(CanToggleChecklist));
+        OnPropertyChanged(nameof(CanEditChecklists));
     }
 }

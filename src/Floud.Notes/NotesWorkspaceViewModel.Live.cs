@@ -75,6 +75,7 @@ public sealed partial class NotesWorkspaceViewModel
             OnPropertyChanged(nameof(CanCreate));
             OnPropertyChanged(nameof(CanCreateFolder));
             OnPropertyChanged(nameof(CanToggleChecklist));
+            OnPropertyChanged(nameof(CanEditChecklists));
             OnPropertyChanged(nameof(CanAttachFile));
             OnPropertyChanged(nameof(CanRemoveAttachment));
         }
@@ -605,6 +606,7 @@ public sealed partial class NotesWorkspaceViewModel
 
         liveDocument = detail;
         OnPropertyChanged(nameof(CanToggleChecklist));
+        OnPropertyChanged(nameof(CanEditChecklists));
         OnPropertyChanged(nameof(CanAttachFile));
         OnPropertyChanged(nameof(CanRemoveAttachment));
         OnPropertyChanged(nameof(CanExportMarkdown));

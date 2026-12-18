@@ -57,6 +57,10 @@ public static class CloudWindow
 
         workspace.RegisterPropertyChangedCallback(FrameworkElement.RequestedThemeProperty, (_, _) =>
         {
+            if (launchHost is not null)
+                launchHost.RequestedTheme = workspace.RequestedTheme;
+            if (launchOverlay is not null)
+                launchOverlay.RequestedTheme = workspace.RequestedTheme;
             if (IsShowingWorkspace())
                 ApplyTitleBarTheme(window, workspace);
         });

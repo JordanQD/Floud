@@ -37,6 +37,7 @@ internal enum NoteFormat
 
 internal enum NoteToolbarAction
 {
+    InsertChecklist,
     AttachFile,
     ExportMarkdown,
 }
@@ -58,6 +59,7 @@ public sealed partial class NotesFormattingToolbar : UserControl
     internal void SetLabels(Func<string, string> text)
     {
         SetButtonLabel(FormatStyleButton, text("FormatStyleText"));
+        SetToggleLabel(FormatChecklistButton, text("FormatChecklistText"));
         StyleTitle.Text = text("FormatStyleTitleText");
         StyleHeading.Text = text("FormatStyleHeadingText");
         StyleSubheading.Text = text("FormatStyleSubheadingText");
@@ -88,13 +90,14 @@ public sealed partial class NotesFormattingToolbar : UserControl
         SetButtonLabel(NoteExportMarkdown, text("NoteExportMarkdownText"));
     }
 
-    internal void UpdateFormat(RichEditor.CaretFormat format)
+    internal void UpdateFormat(RichEditor.CaretFormat format, bool isChecklist = false)
     {
         FormatBold.IsChecked = format.Bold;
         FormatItalic.IsChecked = format.Italic;
         FormatUnderline.IsChecked = format.Underline;
         FormatStrike.IsChecked = format.Strike;
         FormatQuote.IsChecked = format.Quote;
+        FormatChecklistButton.IsChecked = isChecklist;
 
         bool isBullet = format.List == ListKind.Bullet && format.ListMarker != ListMarkerStyle.Dash;
         bool isDash = format.List == ListKind.Bullet && format.ListMarker == ListMarkerStyle.Dash;
@@ -213,6 +216,9 @@ public sealed partial class NotesFormattingToolbar : UserControl
         else if (item == ColorBlue)
             FormatRequested?.Invoke(NoteFormat.ColorBlue);
     }
+
+    private void ChecklistButton_Click(object sender, RoutedEventArgs args) =>
+        ActionRequested?.Invoke(NoteToolbarAction.InsertChecklist);
 
     private void ActionButton_Click(object sender, RoutedEventArgs args)
     {

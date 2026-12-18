@@ -6,6 +6,7 @@
     xmlns:library="using:Floud.Reminders.Library"
     xmlns:ui="using:Floud.UI"
     xmlns:local="using:Floud.Reminders"
+    KeyboardAcceleratorPlacementMode="Hidden"
     SizeChanged="Page_SizeChanged">
 
     <Page.KeyboardAccelerators>

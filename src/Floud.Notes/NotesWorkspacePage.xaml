@@ -7,6 +7,7 @@
     xmlns:editor="using:WinUIRichEditor.Controls"
     xmlns:ui="using:Floud.UI"
     xmlns:local="using:Floud.Notes"
+    KeyboardAcceleratorPlacementMode="Hidden"
     SizeChanged="OnSizeChanged">
     <Page.KeyboardAccelerators>
         <KeyboardAccelerator Key="N" Modifiers="Control" Invoked="NewNoteAccelerator_Invoked" />
@@ -24,7 +25,10 @@
             <editor:RichEditor AllowTables="False" AllowImages="False" AllowRichPaste="False"
                 DefaultFontSize="11"
                 CaretBrush="{ThemeResource TextFillColorPrimaryBrush}"
-                DefaultForeground="{ThemeResource TextFillColorPrimaryBrush}" />
+                DefaultForeground="{ThemeResource TextFillColorPrimaryBrush}"
+                ChecklistCheckedBrush="{ThemeResource AccentFillColorDefaultBrush}"
+                ChecklistCheckmarkBrush="{ThemeResource TextOnAccentFillColorPrimaryBrush}"
+                ChecklistBorderBrush="{ThemeResource ControlStrongStrokeColorDefaultBrush}" />
         </DataTemplate>
         <CollectionViewSource x:Name="GroupedNotes" IsSourceGrouped="True"
             Source="{x:Bind ViewModel.Groups, Mode=OneWay}" />
@@ -602,6 +606,9 @@
                             LostFocus="BodyEditor_LostFocus" KeyDown="BodyEditor_KeyDown"
                             CaretBrush="{ThemeResource TextFillColorPrimaryBrush}"
                             DefaultForeground="{ThemeResource TextFillColorPrimaryBrush}"
+                            ChecklistCheckedBrush="{ThemeResource AccentFillColorDefaultBrush}"
+                            ChecklistCheckmarkBrush="{ThemeResource TextOnAccentFillColorPrimaryBrush}"
+                            ChecklistBorderBrush="{ThemeResource ControlStrongStrokeColorDefaultBrush}"
                             Visibility="{x:Bind local:NotesWorkspacePage.Show(ViewModel.HasRichReader), Mode=OneWay}" />
                         <ScrollViewer x:Name="NativeReaderScroll" AutomationProperties.AutomationId="MixedBodyScroll" Grid.Row="1" Margin="0,6,0,0"
                             Visibility="{x:Bind local:NotesWorkspacePage.Show(ViewModel.HasNativeReader), Mode=OneWay}">

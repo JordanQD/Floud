@@ -49,7 +49,7 @@
                     Width="Auto"
                     MinWidth="46"
                     AutomationProperties.AutomationId="FormatStyle"
-                    IsEnabled="{Binding CanFormatBody}"
+                    IsEnabled="{Binding CanFormatParagraphStyle}"
                     LabelPosition="Collapsed"
                     Style="{StaticResource ToolBarAppBarButtonFlyoutStyle}">
                     <FontIcon Glyph="&#xE8D2;" FontSize="16" />
@@ -173,6 +173,20 @@
                         <FontIcon Glyph="&#xE71B;" FontSize="16" />
                     </AppBarButton.Icon>
                 </AppBarButton>
+
+                <AppBarToggleButton
+                    x:Name="FormatChecklistButton"
+                    Width="Auto"
+                    MinWidth="40"
+                    AutomationProperties.AutomationId="FormatChecklist"
+                    IsEnabled="{Binding CanFormatBody}"
+                    IsChecked="{Binding IsChecklistEditing, Mode=OneWay}"
+                    LabelPosition="Collapsed"
+                    Click="ChecklistButton_Click">
+                    <AppBarToggleButton.Icon>
+                        <FontIcon Glyph="&#xE73A;" FontSize="16" />
+                    </AppBarToggleButton.Icon>
+                </AppBarToggleButton>
 
                 <CommandBar.SecondaryCommands>
                     <AppBarToggleButton

@@ -71,7 +71,7 @@ public sealed partial class NotesWorkspaceViewModel : ObservableObject
     private NotesFolder TrashFolder { get; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanBrowse), nameof(CanCreate), nameof(CanCreateFolder), nameof(CanToggleChecklist), nameof(ShowInitialLoading))]
+    [NotifyPropertyChangedFor(nameof(CanBrowse), nameof(CanCreate), nameof(CanCreateFolder), nameof(CanToggleChecklist), nameof(CanEditChecklists), nameof(ShowInitialLoading))]
     public partial bool IsReady { get; private set; }
 
     [ObservableProperty]
@@ -89,7 +89,7 @@ public sealed partial class NotesWorkspaceViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasReader), nameof(SelectionIsLocked), nameof(SelectionIsTrashed),
         nameof(SelectionIsShared), nameof(SharedBannerMessage),
-        nameof(IsSelectedNoteUnlocked), nameof(ShowLockedPrompt), nameof(CanToggleChecklist),
+        nameof(IsSelectedNoteUnlocked), nameof(ShowLockedPrompt), nameof(CanToggleChecklist), nameof(CanEditChecklists),
         nameof(CanAttachFile), nameof(CanRemoveAttachment), nameof(CanExportMarkdown))]
     public partial NoteEntry? SelectedNote { get; private set; }
 

@@ -11,6 +11,6 @@
     <PackageVersion Include="Microsoft.Windows.SDK.BuildTools.WinUIAnalyzer" Version="0.8.0" />
     <PackageVersion Include="Microsoft.WindowsAppSDK" Version="2.7.0" />
     <PackageVersion Include="Skykeep.Windows.SDK" Version="[0.2.1-win.2]" />
-    <PackageVersion Include="WinUIRichEditor" Version="[1.4.1]" />
+    <PackageVersion Include="WinUIRichEditor" Version="[1.4.2-floud.5]" />
   </ItemGroup>
 </Project>

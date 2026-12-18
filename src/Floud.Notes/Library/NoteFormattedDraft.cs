@@ -18,14 +18,12 @@ internal static class NoteFormattedDraft
         uint offset = 0;
         foreach (NoteSpan span in note.Spans)
         {
-            if (span is not { Style: null or 0 or 1 or 2 or 100 or 101 or 102, Indent: <= 8,
-                Checked: null, AttachmentId: null, Emphasis: null or (>= 1 and <= 5), ListStart: null }
+            if (span is not { Style: null or 0 or 1 or 2 or 100 or 101 or 102 or 103, Indent: <= 8,
+                AttachmentId: null, Emphasis: null or (>= 1 and <= 5), ListStart: null }
+                || (span.Style != 103 && span.Checked is not null)
                 || span.StartUtf16 != offset || span.LengthUtf16 == 0
                 || (ulong)offset + span.LengthUtf16 > (ulong)note.Text.Length
                 || span.Link is not null && !NoteReaderDocument.IsSupportedLink(span.Link))
-                return false;
-            if ((span.Bold || span.Italic || span.Underline || span.Strike || span.Link is not null || span.Emphasis is not null)
-                && note.Text.AsSpan((int)offset, (int)span.LengthUtf16).Contains('\n'))
                 return false;
             offset += span.LengthUtf16;
             if (offset < note.Text.Length && char.IsLowSurrogate(note.Text[(int)offset]))
@@ -36,7 +34,7 @@ internal static class NoteFormattedDraft
 
     public static bool CanEditParagraph(NoteDocument note, ReaderParagraph paragraph)
     {
-        if (paragraph.SourceLength < 0 || paragraph.Monospaced || paragraph.IsChecklist)
+        if (paragraph.SourceLength < 0 || paragraph.Monospaced)
             return false;
 
         int start = paragraph.SourceStart;
@@ -48,6 +46,25 @@ internal static class NoteFormattedDraft
             Text = note.Text[start..end],
             Spans = SliceSpans(note.Spans, start, end, 0).ToArray()
         });
+    }
+
+    public static FormattedNoteText? ToggleChecklistState(NoteDocument note, uint offset, bool value)
+    {
+        if (!IsSafeSource(note) || offset >= note.Text.Length)
+            return null;
+
+        int start = (int)offset;
+        int newline = note.Text.IndexOf('\n', start);
+        int end = newline >= 0 ? newline + 1 : note.Text.Length;
+        if (start >= end)
+            return null;
+
+        NoteSpan[] spans = SliceSpans(note.Spans, 0, start, 0)
+            .Concat(SliceSpans(note.Spans, start, end, start)
+                .Select(span => span.Style == 103 ? span with { Checked = value } : span))
+            .Concat(SliceSpans(note.Spans, end, note.Text.Length, end))
+            .ToArray();
+        return new FormattedNoteText(note.Text, spans);
     }
 
     public static FormattedNoteText? ReplaceParagraph(NoteDocument note, ReaderParagraph paragraph,
@@ -147,10 +164,10 @@ internal static class NoteFormattedDraft
         }
         return new FormattedNoteText(text.ToString(), spans.ToArray());
 
-        void Append(string value, Run? run, uint? emphasis, (uint? Style, uint Indent, bool Quote) format)
+        void Append(string value, Run? run, uint? emphasis, (uint? Style, uint Indent, bool Quote, bool? Checked) format)
         {
             bool bold = format.Style is 0 or 1 or 2 ? false : run?.FontWeight.Weight == 700;
-            spans.Add(new NoteSpan((uint)text.Length, (uint)value.Length, format.Style, format.Indent, null,
+            spans.Add(new NoteSpan((uint)text.Length, (uint)value.Length, format.Style, format.Indent, format.Checked,
                 bold, run?.FontStyle == FontStyle.Italic,
                 run?.TextDecorations.HasFlag(TextDecorationFlags.Underline) == true,
                 run?.TextDecorations.HasFlag(TextDecorationFlags.Strikethrough) == true,
@@ -159,7 +176,7 @@ internal static class NoteFormattedDraft
         }
     }
 
-    private static (uint? Style, uint Indent, bool Quote)? ParagraphSettings(Paragraph paragraph)
+    private static (uint? Style, uint Indent, bool Quote, bool? Checked)? ParagraphSettings(Paragraph paragraph)
     {
         if (paragraph.Indent < 0 || double.IsNaN(paragraph.Indent) || double.IsInfinity(paragraph.Indent))
             return null;
@@ -175,15 +192,17 @@ internal static class NoteFormattedDraft
                 (ListKind.Bullet, ListMarkerStyle.Default or ListMarkerStyle.Disc) => 100u,
                 (ListKind.Bullet, ListMarkerStyle.Dash) => 101u,
                 (ListKind.Ordered, ListMarkerStyle.Default or ListMarkerStyle.Decimal) => 102u,
+                (ListKind.Checklist, _) => 103u,
                 _ => null,
             };
-            return style is null ? null : (style, (uint)depth, paragraph.IsQuote);
+            bool? isChecked = paragraph.ListType == ListKind.Checklist ? paragraph.IsChecked : null;
+            return style is null ? null : (style, (uint)depth, paragraph.IsQuote, isChecked);
         }
 
         if (indentSteps > 8)
             indentSteps = 8;
 
         uint? heading = paragraph.HeadingLevel == 0 ? null : (uint)(paragraph.HeadingLevel - 1);
-        return (heading, (uint)indentSteps, paragraph.IsQuote);
+        return (heading, (uint)indentSteps, paragraph.IsQuote, null);
     }
 }

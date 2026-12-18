@@ -14,6 +14,7 @@ internal sealed class ReaderParagraph : Paragraph
     public uint? ChecklistOffset => IsChecklist ? (uint)SourceStart : null;
     public bool IsChecklist { get; init; }
     public bool Checked { get; init; }
+    public uint ChecklistIndent { get; init; }
     public bool Monospaced { get; init; }
     public uint? ListStart { get; init; }
 }
@@ -215,21 +216,27 @@ internal static class NoteReaderDocument
             SourceStart = lineStart,
             IsChecklist = format?.Style == 103,
             Checked = format?.Checked == true,
+            ChecklistIndent = Math.Min(8u, format?.Indent ?? 0),
             Monospaced = format?.Style == 4,
             ListStart = format?.ListStart
         } : new Paragraph();
         paragraph.MarginBottom = 5;
         paragraph.HeadingLevel = format?.Style switch { 0 => 1, 1 => 2, 2 => 3, _ => 0 };
         paragraph.IsQuote = format?.Quote == true;
-        paragraph.ListType = format?.Style switch { 100 or 101 => ListKind.Bullet, 102 => ListKind.Ordered, _ => ListKind.None };
+        paragraph.ListType = format?.Style switch
+        {
+            100 or 101 => ListKind.Bullet,
+            102 => ListKind.Ordered,
+            103 => ListKind.Checklist,
+            _ => ListKind.None
+        };
         paragraph.ListMarker = format?.Style == 101 ? ListMarkerStyle.Dash : ListMarkerStyle.Default;
+        paragraph.IsChecked = format?.Style == 103 && format.Checked == true;
         int depth = (int)Math.Min(8u, format?.Indent ?? 0);
         if (paragraph.IsListItem)
             paragraph.ListLevel = depth;
         else
             paragraph.Indent = depth * IndentStepDips;
-        if (format?.Style == 103 && !useNativeBlocks)
-            paragraph.Inlines.Add(new Run { Text = format.Checked == true ? "☑  " : "☐  " });
         return paragraph;
     }
 

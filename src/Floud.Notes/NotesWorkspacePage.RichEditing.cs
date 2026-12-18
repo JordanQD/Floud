@@ -44,7 +44,11 @@ public sealed partial class NotesWorkspacePage
             ClearStaleLinkColor(BodyEditor);
             UpdateFormatButtons();
         };
-        BodyEditor.GotFocus += (_, _) => mixedEditor = null;
+        BodyEditor.GotFocus += (_, _) =>
+        {
+            mixedEditor = null;
+            UpdateFormatButtons();
+        };
         // UI Automation's editable Value pattern can replace the document instance.
         BodyEditor.DocumentChanged += (_, _) =>
         {
@@ -56,8 +60,13 @@ public sealed partial class NotesWorkspacePage
         };
     }
 
-    private void UpdateFormatButtons() =>
-        FormattingToolbar.UpdateFormat(FormattingEditor.GetCaretFormat());
+    private void UpdateFormatButtons()
+    {
+        var caret = FormattingEditor.GetCaretFormat();
+        bool isChecklist = caret.List == Editor.ListKind.Checklist;
+        ViewModel.SetChecklistEditing(isChecklist);
+        FormattingToolbar.UpdateFormat(caret, isChecklist);
+    }
 
     private void ScheduleBodySave()
     {
@@ -117,16 +126,35 @@ public sealed partial class NotesWorkspacePage
 
     private async void HandleToolbarAction(NoteToolbarAction action)
     {
-        if (action == NoteToolbarAction.AttachFile)
+        if (action == NoteToolbarAction.InsertChecklist)
+        {
+            var editor = FormattingEditor;
+            if (!editor.IsReadOnly)
+            {
+                editor.ToggleChecklist();
+                UpdateFormatButtons();
+                editor.FocusEditor();
+            }
+        }
+        else if (action == NoteToolbarAction.AttachFile)
+        {
             await AttachFileAsync();
+        }
         else if (action == NoteToolbarAction.ExportMarkdown)
+        {
             await ExportMarkdownAsync();
+        }
     }
 
     private async void ApplyFormat(NoteFormat format)
     {
         var editor = FormattingEditor;
         if (editor.IsReadOnly)
+            return;
+
+        if (ViewModel.IsChecklistEditing && format is NoteFormat.StyleTitle or NoteFormat.StyleHeading
+            or NoteFormat.StyleSubheading or NoteFormat.StyleBody
+            or NoteFormat.StyleBulletList or NoteFormat.StyleDashList or NoteFormat.StyleNumberedList)
             return;
 
         if (format == NoteFormat.EditLink)
