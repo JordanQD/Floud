@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Globalization;
 using Floud.Reminders.Library;
 using Floud.UI;
+using Floud.UI.Controls;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -21,6 +22,8 @@ public sealed partial class RemindersWorkspacePage : Page
     private bool syncingTargetList;
     private bool syncingFilterControls;
     private bool isSettingsOpen;
+    private bool isTagsExpanded;
+    private readonly HashSet<string> collapsedListGroups = new(StringComparer.Ordinal);
     private float? shellTitleOpacity;
 
     public RemindersWorkspacePage(RemindersWorkspaceViewModel viewModel)
@@ -42,6 +45,7 @@ public sealed partial class RemindersWorkspacePage : Page
 
         ViewModel.PropertyChanged += ViewModel_PropertyChanged;
         ViewModel.Account.PropertyChanged += Account_PropertyChanged;
+        InitializeSidebarFooter();
         ActualThemeChanged += (_, _) =>
         {
             if (ViewModel.IsReady)
@@ -253,7 +257,7 @@ public sealed partial class RemindersWorkspacePage : Page
             SelectCurrentDestination();
         }
         await ViewModel.CommitSearchAsync();
-        if (ListNavigation.DisplayMode != NavigationViewDisplayMode.Expanded)
+        if (!ListNavigation.IsExpandedDisplayMode)
             ListNavigation.IsPaneOpen = false;
         (ViewModel.IsGroupedView ? GroupedReminderList : ReminderList).Focus(FocusState.Programmatic);
     }
@@ -319,7 +323,7 @@ public sealed partial class RemindersWorkspacePage : Page
         DetailPane.Visibility = showInline ? Visibility.Visible : Visibility.Collapsed;
 
         double listAvailableWidth = ActualWidth > 0
-            ? ActualWidth - (ListNavigation.IsPaneOpen && ListNavigation.DisplayMode == NavigationViewDisplayMode.Expanded ? 242 : 0) - (showInline ? 348 : 0)
+            ? ActualWidth - (ListNavigation.IsPaneOpen && ListNavigation.IsExpandedDisplayMode ? 242 : 0) - (showInline ? 348 : 0)
             : 1000;
         ListContentGrid.Padding = listAvailableWidth >= 720
             ? new Thickness(36, 16, 36, 16)
@@ -349,50 +353,144 @@ public sealed partial class RemindersWorkspacePage : Page
             ViewModel.QuickAddTargetListIndex = TargetListCombo.SelectedIndex;
     }
 
+    private void InitializeSidebarFooter()
+    {
+        ListNavigation.FooterItems.Clear();
+        ListNavigation.FooterItems.Add(new FloudSidebarItemModel
+        {
+            Id = "new-list",
+            Text = ViewModel.Text("NewListText"),
+            IconGlyph = "\uE710",
+            IsSelectable = false,
+        });
+        ListNavigation.FooterItems.Add(new FloudSidebarItemModel
+        {
+            Id = "settings",
+            Text = ViewModel.Text("Settings"),
+            CustomIconFactory = () => new AnimatedIcon
+            {
+                Width = 16,
+                Height = 16,
+                Margin = new Thickness(2, 0, 2, 0),
+                Source = new Microsoft.UI.Xaml.Controls.AnimatedVisuals.AnimatedSettingsVisualSource(),
+                FallbackIconSource = new SymbolIconSource { Symbol = Symbol.Setting },
+            },
+            IsSelectable = true,
+        });
+    }
+
     private void RefreshNavigation()
     {
         ListNavigation.MenuItems.Clear();
 
         bool listsHeader = false;
-        bool tagsHeader = false;
+        List<ReminderDestination> tagDestinations = [];
 
         foreach (ReminderDestination destination in ViewModel.Destinations)
         {
             if (destination.Kind == ReminderDestinationKind.Tag)
             {
-                if (!tagsHeader)
-                {
-                    ListNavigation.MenuItems.Add(new NavigationViewItemHeader { Content = ViewModel.Text("TagsHeader") });
-                    tagsHeader = true;
-                }
-            }
-            else if (!destination.Pinned)
-            {
-                if (!listsHeader)
-                {
-                    ListNavigation.MenuItems.Add(new NavigationViewItemHeader { Content = ViewModel.Text("MyLists") });
-                    listsHeader = true;
-                }
+                tagDestinations.Add(destination);
+                continue;
             }
 
-            ListNavigation.MenuItems.Add(CreateDestinationItem(destination));
+            if (!destination.Pinned && !listsHeader)
+            {
+                ListNavigation.MenuItems.Add(new FloudSidebarItemModel
+                {
+                    Id = "header:my-lists",
+                    Text = ViewModel.Text("MyLists"),
+                    IsHeader = true,
+                    IsSelectable = false,
+                });
+                listsHeader = true;
+            }
+
+            if (destination.Kind == ReminderDestinationKind.ListGroup && destination.Children is { Count: > 0 } children)
+            {
+                bool expanded = !collapsedListGroups.Contains(destination.Id)
+                    || children.Any(child => child.Id == ViewModel.SelectedId);
+                ListNavigation.MenuItems.Add(new FloudSidebarItemModel
+                {
+                    Id = destination.Id,
+                    Text = destination.Name,
+                    Count = destination.Count,
+                    IconGlyph = "\uE8B7",
+                    IsExpandable = true,
+                    IsSelectable = false,
+                    IsExpanded = expanded,
+                    Tag = destination,
+                });
+
+                if (expanded)
+                {
+                    foreach (ReminderDestination child in children)
+                        ListNavigation.MenuItems.Add(CreateDestinationModel(child, indentWidth: 20));
+                }
+            }
+            else
+            {
+                ListNavigation.MenuItems.Add(CreateDestinationModel(destination));
+            }
+        }
+
+        if (tagDestinations.Count > 0)
+        {
+            ListNavigation.MenuItems.Add(new FloudSidebarItemModel { Id = "sep:tags", IsSeparator = true });
+            bool selectedIsTag = tagDestinations.Any(t => t.Id == ViewModel.SelectedId);
+            bool expanded = isTagsExpanded || selectedIsTag;
+            isTagsExpanded = expanded;
+            ListNavigation.MenuItems.Add(new FloudSidebarItemModel
+            {
+                Id = "group:tags",
+                Text = ViewModel.Text("TagsHeader"),
+                IconGlyph = "\uE8EC",
+                IsExpandable = true,
+                IsSelectable = false,
+                IsExpanded = expanded,
+            });
+
+            if (expanded)
+            {
+                foreach (ReminderDestination tagDestination in tagDestinations)
+                {
+                    ListNavigation.MenuItems.Add(new FloudSidebarItemModel
+                    {
+                        Id = tagDestination.Id,
+                        Text = tagDestination.Name,
+                        Count = tagDestination.Count,
+                        IndentWidth = 28,
+                        Tag = tagDestination,
+                    });
+                }
+            }
         }
 
         SelectCurrentDestination();
     }
 
-    private NavigationViewItem CreateDestinationItem(ReminderDestination destination)
+    private FloudSidebarItemModel CreateDestinationModel(ReminderDestination destination, double indentWidth = 0)
+    {
+        return new FloudSidebarItemModel
+        {
+            Id = destination.Id,
+            Text = destination.Name,
+            Count = destination.Count,
+            IndentWidth = indentWidth,
+            CustomIconFactory = () => BuildDestinationIcon(destination),
+            Tag = destination,
+        };
+    }
+
+    private UIElement BuildDestinationIcon(ReminderDestination destination)
     {
         IconElement icon = destination.Kind switch
         {
             ReminderDestinationKind.Smart => CreateSmartIcon(destination.Id),
             ReminderDestinationKind.ListGroup => new FontIcon { Glyph = "\uE8B7", FontSize = 16 },
-            ReminderDestinationKind.Tag => new FontIcon { Glyph = "\uE8EC", FontSize = 16 },
             _ => ReminderAppearance.CreateEmblemIcon(destination.Emblem, destination.CloudColor, destination.ColorIndex),
         };
 
-        // Keep icon + label alignment consistent across all sidebar rows and overlay a subtle
-        // Settings gear badge at the bottom-right of custom smart list icons.
         var iconHost = new Grid
         {
             Width = 22,
@@ -427,39 +525,7 @@ public sealed partial class RemindersWorkspacePage : Page
             iconHost.Children.Add(badgeBg);
         }
 
-        var row = new Grid { ColumnSpacing = 12 };
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-
-        var label = new TextBlock
-        {
-            Text = destination.Name,
-            TextTrimming = TextTrimming.CharacterEllipsis,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        Grid.SetColumn(iconHost, 0);
-        Grid.SetColumn(label, 1);
-        row.Children.Add(iconHost);
-        row.Children.Add(label);
-
-        var item = new NavigationViewItem
-        {
-            Content = row,
-            Tag = destination.Id,
-            InfoBadge = destination.Count > 0 ? new InfoBadge { Value = destination.Count } : null,
-            SelectsOnInvoked = destination.Kind != ReminderDestinationKind.ListGroup,
-        };
-        AutomationProperties.SetName(item, destination.Name);
-        AutomationProperties.SetAutomationId(item, "Destination-" + destination.Id);
-
-        if (destination.Kind == ReminderDestinationKind.ListGroup && destination.Children is { Count: > 0 } children)
-        {
-            item.IsExpanded = true;
-            foreach (var child in children)
-                item.MenuItems.Add(CreateDestinationItem(child));
-        }
-
-        return item;
+        return iconHost;
     }
 
     private static FontIcon CreateSmartIcon(string id) => id switch
@@ -476,25 +542,12 @@ public sealed partial class RemindersWorkspacePage : Page
     private void SelectCurrentDestination()
     {
         if (isSettingsOpen)
-            return;
-
-        NavigationViewItem? match = FindNavItem(ListNavigation.MenuItems, ViewModel.SelectedId);
-        if (match is not null && !ReferenceEquals(ListNavigation.SelectedItem, match))
-            ListNavigation.SelectedItem = match;
-    }
-
-    private static NavigationViewItem? FindNavItem(IList<object> items, string tag)
-    {
-        foreach (var obj in items)
         {
-            if (obj is not NavigationViewItem nav)
-                continue;
-            if (Equals(nav.Tag, tag))
-                return nav;
-            if (nav.MenuItems.Count > 0 && FindNavItem(nav.MenuItems, tag) is { } child)
-                return child;
+            ListNavigation.SelectById("settings");
+            return;
         }
-        return null;
+
+        ListNavigation.SelectById(ViewModel.SelectedId);
     }
 
     private void SetSettingsOpen(bool open)
@@ -510,51 +563,49 @@ public sealed partial class RemindersWorkspacePage : Page
     private async Task OpenSettingsAsync()
     {
         SetSettingsOpen(true);
+        SelectCurrentDestination();
         await SettingsView.RefreshAsync();
     }
 
-    private async void ListNavigation_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
+    private async void ListNavigation_ItemInvoked(object? sender, FloudSidebarItemModel item)
     {
-        if (args.IsSettingsSelected)
+        if (item.Id == "group:tags")
         {
-            await OpenSettingsAsync();
+            isTagsExpanded = !isTagsExpanded;
+            RefreshNavigation();
             return;
         }
 
-        if (args.SelectedItemContainer is { Tag: string id } && !id.StartsWith("group:", StringComparison.Ordinal))
+        if (item.Id.StartsWith("group:", StringComparison.Ordinal))
         {
-            SetSettingsOpen(false);
-            if (id != ViewModel.SelectedId)
-                ViewModel.Select(id);
-        }
-    }
-
-    private async void ListNavigation_ItemInvoked(NavigationView sender, NavigationViewItemInvokedEventArgs args)
-    {
-        if (args.InvokedItemContainer is { Tag: "cloud-sync" })
-        {
-            await ViewModel.Account.SyncAsync();
+            if (!collapsedListGroups.Add(item.Id))
+                collapsedListGroups.Remove(item.Id);
+            RefreshNavigation();
             return;
         }
 
-        if (args.IsSettingsInvoked)
+        if (item.Id == "settings")
         {
             if (!isSettingsOpen)
                 await OpenSettingsAsync();
+            if (!ListNavigation.IsExpandedDisplayMode)
+                ListNavigation.IsPaneOpen = false;
             return;
         }
 
-        if (ViewModel.Account.CanAct && args.InvokedItemContainer is { Tag: "new-list" })
+        if (item.Id == "new-list")
         {
-            await EditListAsync(null);
+            if (ViewModel.Account.CanAct)
+                await EditListAsync(null);
             return;
         }
 
-        if (isSettingsOpen && args.InvokedItemContainer is { Tag: string id } && !id.StartsWith("group:", StringComparison.Ordinal))
-        {
-            SetSettingsOpen(false);
-            SelectCurrentDestination();
-        }
+        SetSettingsOpen(false);
+        if (item.Id != ViewModel.SelectedId)
+            ViewModel.Select(item.Id);
+        SelectCurrentDestination();
+        if (!ListNavigation.IsExpandedDisplayMode)
+            ListNavigation.IsPaneOpen = false;
     }
 
     private void QuickTitle_KeyDown(object sender, KeyRoutedEventArgs args)

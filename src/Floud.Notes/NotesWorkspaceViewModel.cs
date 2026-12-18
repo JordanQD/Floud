@@ -1,5 +1,6 @@
 using System.Globalization;
 using Floud.Core;
+using Floud.Core.Host;
 using Floud.UI;
 using System.Collections.ObjectModel;
 using System.Text.Json;
@@ -67,6 +68,8 @@ public sealed partial class NotesWorkspaceViewModel : ObservableObject
     public bool IsPreview { get; }
     public CloudAccountViewModel Account { get; } = new(CloudLibrary.Notes);
     public ObservableCollection<NotesFolder> Folders { get; } = [];
+    public ObservableCollection<NotesFolder> TagFolders { get; } = [];
+    private readonly Dictionary<string, HashSet<string>> tagNoteIds = new(StringComparer.OrdinalIgnoreCase);
     private NotesFolder AllFolder { get; }
     private NotesFolder TrashFolder { get; }
 
@@ -189,7 +192,7 @@ public sealed partial class NotesWorkspaceViewModel : ObservableObject
         ? string.Format(Text("SharedNoteByBanner"), owner)
         : Text("SharedNoteBanner");
     public bool CanBrowse => IsReady && Account.CanAct;
-    public bool CanCreate => CanBrowse && SelectedFolder.Kind != FolderKind.Trash;
+    public bool CanCreate => CanBrowse && SelectedFolder.Kind is not FolderKind.Trash and not FolderKind.Tag;
     public bool CanCreateFolder => CanBrowse;
 
     public bool ShowEmptyList => !IsLoading && !HasLoadError && Groups.Count == 0;
@@ -216,8 +219,11 @@ public sealed partial class NotesWorkspaceViewModel : ObservableObject
         {
             NotesPreviewData preview = await NotesPreviewData.LoadAsync();
             Folders.Add(AllFolder);
-            foreach (PreviewFolder folder in preview.Folders)
-                Folders.Add(new NotesFolder(folder.Id, folder.Name, FolderKind.Folder));
+            for (int i = 0; i < preview.Folders.Length; i++)
+            {
+                PreviewFolder folder = preview.Folders[i];
+                Folders.Add(new NotesFolder(folder.Id, folder.Name, FolderKind.Folder, isDefault: i == 0));
+            }
             Folders.Add(TrashFolder);
             notes.AddRange(preview.Notes.Select(note => note.IsLocked ? note : note.With(
                 body: note.Body.Length == 0 ? note.Title : note.Title + "\n" + note.Body,
@@ -228,6 +234,7 @@ public sealed partial class NotesWorkspaceViewModel : ObservableObject
             if (preview.Folders.FirstOrDefault() is { } formatFolder)
                 notes.Add(new NoteEntry(RichFormatPreviewId, formatFolder.Id, Text("RichFormatPreviewTitle"),
                     Text("ReaderPreviewBold"), DateTimeOffset.Now.AddMinutes(-1), isPinned: true));
+            PopulatePreviewTags();
             RefreshNotes();
             IsReady = true;
         }
@@ -614,9 +621,54 @@ public sealed partial class NotesWorkspaceViewModel : ObservableObject
         await SelectFolderAsync(folder);
     }
 
+    public bool CanReorderFolder(NotesFolder folder) =>
+        CanBrowse && IsRegularFolder(folder) && !folder.IsDefault;
+
+    public void ReorderFolder(string sourceId, string targetId, bool insertAfter)
+    {
+        if (!CanBrowse || string.Equals(sourceId, targetId, StringComparison.Ordinal))
+            return;
+
+        int sourceIndex = -1;
+        int targetIndex = -1;
+        for (int i = 0; i < Folders.Count; i++)
+        {
+            if (Folders[i].Id == sourceId)
+                sourceIndex = i;
+            if (Folders[i].Id == targetId)
+                targetIndex = i;
+        }
+
+        if (sourceIndex < 0 || targetIndex < 0
+            || !CanReorderFolder(Folders[sourceIndex])
+            || !CanReorderFolder(Folders[targetIndex]))
+            return;
+
+        int destinationIndex = insertAfter ? targetIndex + 1 : targetIndex;
+        if (sourceIndex < destinationIndex)
+            destinationIndex--;
+        if (destinationIndex == sourceIndex || destinationIndex < 0 || destinationIndex >= Folders.Count)
+            return;
+
+        Folders.Move(sourceIndex, destinationIndex);
+
+        if (!IsPreview)
+        {
+            string[] order = Folders
+                .Where(folder => IsRegularFolder(folder) && !folder.IsDefault)
+                .Select(folder => folder.Id)
+                .ToArray();
+            HostSettings current = HostSettingsStore.Load();
+            HostSettingsStore.Save(current with { NotesFolderOrder = order });
+        }
+    }
+
+    public bool CanRenameFolder(NotesFolder folder) =>
+        CanBrowse && IsRegularFolder(folder) && !folder.IsDefault && !folder.IsShared;
+
     public async Task RenameFolderAsync(NotesFolder folder, string name)
     {
-        if (!CanBrowse || !IsRegularFolder(folder) || folder.IsShared || string.IsNullOrWhiteSpace(name))
+        if (!CanRenameFolder(folder) || string.IsNullOrWhiteSpace(name))
             return;
         if (IsPreview)
             folder.Name = name.Trim();
@@ -625,7 +677,7 @@ public sealed partial class NotesWorkspaceViewModel : ObservableObject
     }
 
     public bool CanRemoveFolder(NotesFolder folder) =>
-        CanBrowse && IsRegularFolder(folder) && !folder.IsShared
+        CanBrowse && IsRegularFolder(folder) && !folder.IsDefault && !folder.IsShared
         && (IsPreview ? notes.All(note => note.FolderId != folder.Id) : removableFolders.Contains(folder.Id));
 
     public async Task RemoveFolderAsync(NotesFolder folder)
@@ -875,10 +927,33 @@ public sealed partial class NotesWorkspaceViewModel : ObservableObject
         return true;
     }
 
+    private void PopulatePreviewTags()
+    {
+        tagNoteIds.Clear();
+        TagFolders.Clear();
+        NoteEntry[] openNotes = notes.Where(note => !note.IsTrashed && !note.IsLocked).ToArray();
+        if (openNotes.Length == 0)
+            return;
+
+        var firstIds = openNotes.Take(2).Select(note => note.Id).ToHashSet(StringComparer.Ordinal);
+        tagNoteIds["tag:work"] = firstIds;
+        TagFolders.Add(new NotesFolder("tag:work", "#work", FolderKind.Tag, firstIds.Count));
+
+        if (openNotes.Length > 1)
+        {
+            var secondIds = openNotes.Skip(1).Take(2).Select(note => note.Id).ToHashSet(StringComparer.Ordinal);
+            tagNoteIds["tag:ideas"] = secondIds;
+            TagFolders.Add(new NotesFolder("tag:ideas", "#ideas", FolderKind.Tag, secondIds.Count));
+        }
+    }
+
     private bool MatchesFolder(NoteEntry note) => SelectedFolder.Kind switch
     {
         FolderKind.Trash => note.IsTrashed,
         FolderKind.Folder => !note.IsTrashed && note.FolderId == SelectedFolder.Id,
+        FolderKind.Tag => !note.IsTrashed
+            && tagNoteIds.TryGetValue(SelectedFolder.Id, out HashSet<string>? ids)
+            && ids.Contains(note.Id),
         _ => !note.IsTrashed,
     };
 

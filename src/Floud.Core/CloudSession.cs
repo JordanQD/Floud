@@ -136,6 +136,10 @@ public sealed class CloudSession : IAsyncDisposable
         ? hostClient.CallAsync<AccountProfileInfo>("Session.Profile")
         : localBackend!.AccountProfileAsync();
 
+    public Task<byte[]?> AccountAvatarAsync() => hostClient is not null
+        ? hostClient.CallAsync<byte[]?>("Session.Avatar")
+        : localBackend!.AccountAvatarAsync();
+
     public async Task<bool> ResumeSessionAsync()
     {
         if (hostClient is not null)
@@ -171,6 +175,10 @@ public sealed class CloudSession : IAsyncDisposable
     public Task<IReadOnlyList<NoteFolder>> NoteFoldersAsync() => hostClient is not null
         ? hostClient.CallAsync<IReadOnlyList<NoteFolder>>("Notes.Folders")
         : localBackend!.NoteFoldersAsync();
+
+    public Task<IReadOnlyList<NoteTagGroup>> NoteTagsAsync() => hostClient is not null
+        ? hostClient.CallAsync<IReadOnlyList<NoteTagGroup>>("Notes.Tags")
+        : localBackend!.NoteTagsAsync();
 
     public Task<IReadOnlyList<NoteSummary>> NotesAsync(string? folder, string query) => hostClient is not null
         ? hostClient.CallAsync<IReadOnlyList<NoteSummary>>("Notes.List", new NotesQueryRequest(folder, query))

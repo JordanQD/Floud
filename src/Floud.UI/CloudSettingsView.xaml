@@ -43,9 +43,27 @@
                         Style="{StaticResource SettingsSectionHeaderTextBlockStyle}" />
 
                     <toolkit:SettingsCard x:Name="AccountCard">
-                        <toolkit:SettingsCard.HeaderIcon>
-                            <FontIcon Glyph="&#xE77B;" />
-                        </toolkit:SettingsCard.HeaderIcon>
+                        <toolkit:SettingsCard.Header>
+                            <StackPanel
+                                Orientation="Horizontal"
+                                VerticalAlignment="Center">
+                                <PersonPicture
+                                    x:Name="AccountAvatar"
+                                    Width="28"
+                                    Height="28"
+                                    Margin="-4,0,16,0"
+                                    VerticalAlignment="Center" />
+                                <StackPanel VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock
+                                        x:Name="AccountNameText"
+                                        Style="{StaticResource BodyTextBlockStyle}" />
+                                    <TextBlock
+                                        x:Name="AccountEmailText"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        Style="{StaticResource CaptionTextBlockStyle}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </toolkit:SettingsCard.Header>
                         <Button
                             x:Name="SignOutButton"
                             AutomationProperties.AutomationId="SettingsSignOut"

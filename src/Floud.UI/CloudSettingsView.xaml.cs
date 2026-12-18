@@ -4,9 +4,11 @@ using Floud.Core;
 using Floud.Core.Host;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media.Imaging;
 using Skykeep.Sdk;
 using Windows.ApplicationModel;
 using Windows.ApplicationModel.DataTransfer;
+using Windows.Storage.Streams;
 using Windows.System;
 
 namespace Floud.UI;
@@ -21,6 +23,7 @@ public sealed partial class CloudSettingsView : UserControl
     private bool syncing;
     private HostSettings currentHostSettings = new();
     private StartupTask? startupTask;
+    private byte[]? appliedAvatarBytes;
 
     public CloudSettingsView()
     {
@@ -199,16 +202,19 @@ public sealed partial class CloudSettingsView : UserControl
         if (account is null || isPreview)
             return;
 
-        AccountCard.Header = account.AccountDisplayName;
-
-        var parts = new List<string>(2) { account.ChannelStatusLabel };
-        if (account.AccountInfo?.IsRegional == true)
-            parts.Add(account.Text("CloudRegionChina"));
-        if (account.DataAccessState == ReadAccessState.Waiting)
-            parts.Add(account.Text("CloudAdpWaiting"));
-        else if (account.DataAccessState != ReadAccessState.Open)
-            parts.Add(account.Text("CloudAdpNeeded"));
-        AccountCard.Description = string.Join(" · ", parts);
+        string primaryName = account.AccountPrimaryName;
+        string? email = account.AccountEmail;
+        AccountAvatar.DisplayName = primaryName;
+        string trimmedName = primaryName.Trim();
+        AccountAvatar.Initials = trimmedName.Length > 0 && trimmedName[0] > 127
+            ? trimmedName[..1]
+            : string.Empty;
+        AccountNameText.Text = primaryName;
+        bool showEmail = !string.IsNullOrWhiteSpace(email)
+            && !string.Equals(email, primaryName, StringComparison.OrdinalIgnoreCase);
+        AccountEmailText.Text = showEmail ? email! : string.Empty;
+        AccountEmailText.Visibility = showEmail ? Visibility.Visible : Visibility.Collapsed;
+        _ = SyncAvatarPictureAsync(account.AccountAvatarBytes);
 
         if (account.HasPendingChanges || account.HasRefusedChanges)
         {
@@ -245,12 +251,51 @@ public sealed partial class CloudSettingsView : UserControl
     private void Account_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(CloudAccountViewModel.AccountDisplayName)
-            or nameof(CloudAccountViewModel.ChannelStatusLabel)
-            or nameof(CloudAccountViewModel.DataAccessState)
+            or nameof(CloudAccountViewModel.AccountPrimaryName)
+            or nameof(CloudAccountViewModel.AccountEmail)
+            or nameof(CloudAccountViewModel.AccountAvatarBytes)
             or nameof(CloudAccountViewModel.PendingCount)
             or nameof(CloudAccountViewModel.RefusedChanges))
         {
             SyncAccountSummary();
+        }
+    }
+
+    private async Task SyncAvatarPictureAsync(byte[]? bytes)
+    {
+        if (ReferenceEquals(appliedAvatarBytes, bytes))
+            return;
+
+        appliedAvatarBytes = bytes;
+        if (bytes is not { Length: > 0 })
+        {
+            AccountAvatar.ProfilePicture = null;
+            return;
+        }
+
+        try
+        {
+            using var stream = new InMemoryRandomAccessStream();
+            using (var writer = new DataWriter(stream.GetOutputStreamAt(0)))
+            {
+                writer.WriteBytes(bytes);
+                await writer.StoreAsync();
+                writer.DetachStream();
+            }
+            stream.Seek(0);
+            var bitmap = new BitmapImage
+            {
+                DecodePixelWidth = 64,
+                DecodePixelType = DecodePixelType.Physical,
+            };
+            await bitmap.SetSourceAsync(stream);
+            if (ReferenceEquals(appliedAvatarBytes, bytes))
+                AccountAvatar.ProfilePicture = bitmap;
+        }
+        catch
+        {
+            if (ReferenceEquals(appliedAvatarBytes, bytes))
+                AccountAvatar.ProfilePicture = null;
         }
     }
 

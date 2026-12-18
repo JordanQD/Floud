@@ -149,6 +149,43 @@ public sealed class LocalCloudBackend : IAsyncDisposable
 
     public Task<AccountProfileInfo> AccountProfileAsync() => RunAsync(c => c.Account.GetProfileAsync());
 
+    private static string AvatarCachePath => Path.Combine(
+        Path.GetDirectoryName(FloudProfile.StateDirectory) ?? FloudProfile.StateDirectory,
+        "account-avatar.img");
+
+    public async Task<byte[]?> AccountAvatarAsync()
+    {
+        string cachePath = AvatarCachePath;
+        try
+        {
+            if (File.Exists(cachePath))
+            {
+                byte[] cached = await File.ReadAllBytesAsync(cachePath).ConfigureAwait(false);
+                if (cached.Length > 0)
+                    return cached;
+            }
+        }
+        catch
+        {
+        }
+
+        byte[]? bytes = await RunAsync(c => c.Account.GetAvatarAsync(128)).ConfigureAwait(false);
+        if (bytes is { Length: > 0 })
+        {
+            try
+            {
+                string? dir = Path.GetDirectoryName(cachePath);
+                if (!string.IsNullOrEmpty(dir))
+                    Directory.CreateDirectory(dir);
+                await File.WriteAllBytesAsync(cachePath, bytes).ConfigureAwait(false);
+            }
+            catch
+            {
+            }
+        }
+        return bytes;
+    }
+
     public async Task<bool> ResumeSessionAsync()
     {
         bool resumed = await RunAsync(c => c.Account.ResumeSessionAsync()).ConfigureAwait(false);
@@ -197,6 +234,14 @@ public sealed class LocalCloudBackend : IAsyncDisposable
                     await active.Account.ForgetLocalAccountAsync().ConfigureAwait(false);
                 await active.Account.SignOutAsync().ConfigureAwait(false);
                 await ReleaseAsync().ConfigureAwait(false);
+                try
+                {
+                    if (File.Exists(AvatarCachePath))
+                        File.Delete(AvatarCachePath);
+                }
+                catch
+                {
+                }
             }
             finally
             {
@@ -210,6 +255,70 @@ public sealed class LocalCloudBackend : IAsyncDisposable
     }
 
     public Task<IReadOnlyList<NoteFolder>> NoteFoldersAsync() => RunAsync(c => c.Notes.GetFoldersAsync());
+    public Task<IReadOnlyList<NoteTagGroup>> NoteTagsAsync() => RunAsync<IReadOnlyList<NoteTagGroup>>(async c =>
+    {
+        var summaries = await c.Notes.GetNotesAsync(null).ConfigureAwait(false);
+        var byKey = new Dictionary<string, (string DisplayTag, HashSet<string> NoteIds)>(StringComparer.OrdinalIgnoreCase);
+        var attachmentTagCache = new Dictionary<string, string?>(StringComparer.Ordinal);
+
+        foreach (NoteSummary summary in summaries)
+        {
+            if (summary.Locked)
+                continue;
+
+            NoteDocument doc;
+            try
+            {
+                doc = await c.Notes.GetNoteAsync(summary.Id).ConfigureAwait(false);
+            }
+            catch
+            {
+                continue;
+            }
+
+            foreach (NoteSpan span in doc.Spans)
+            {
+                if (string.IsNullOrWhiteSpace(span.AttachmentId))
+                    continue;
+
+                if (!attachmentTagCache.TryGetValue(span.AttachmentId, out string? tag))
+                {
+                    tag = null;
+                    try
+                    {
+                        NoteAttachment att = await c.Notes.GetAttachmentAsync(span.AttachmentId).ConfigureAwait(false);
+                        if (att.Uti.EndsWith(".hashtag", StringComparison.OrdinalIgnoreCase))
+                        {
+                            string? raw = !string.IsNullOrWhiteSpace(att.Title) ? att.Title : att.Name;
+                            string trimmed = (raw ?? string.Empty).Trim().TrimStart('#').Trim();
+                            if (trimmed.Length > 0)
+                                tag = trimmed;
+                        }
+                    }
+                    catch
+                    {
+                    }
+                    attachmentTagCache[span.AttachmentId] = tag;
+                }
+
+                if (tag is null)
+                    continue;
+
+                if (!byKey.TryGetValue(tag, out var entry))
+                {
+                    entry = (tag, new HashSet<string>(StringComparer.Ordinal));
+                    byKey[tag] = entry;
+                }
+                entry.NoteIds.Add(summary.Id);
+            }
+        }
+
+        return byKey.Values
+            .OrderByDescending(entry => entry.NoteIds.Count)
+            .ThenBy(entry => entry.DisplayTag, StringComparer.CurrentCultureIgnoreCase)
+            .Select(entry => new NoteTagGroup(entry.DisplayTag, entry.NoteIds.ToArray()))
+            .ToArray();
+    });
     public Task<IReadOnlyList<NoteSummary>> NotesAsync(string? folder, string query) => RunAsync(c =>
         query.Length == 0 ? c.Notes.GetNotesAsync(folder) : c.Notes.SearchAsync(query));
     public Task<NoteDocument> NoteAsync(string id) => RunAsync(c => c.Notes.GetNoteAsync(id));
@@ -277,9 +386,16 @@ public sealed class LocalCloudBackend : IAsyncDisposable
     public Task RemoveNoteAttachmentAsync(NoteDocument original, string attachmentId) =>
         RunAsync(c => c.Notes.RemoveAttachmentAsync(original, attachmentId));
     public Task CreateNoteFolderAsync(string name) => RunAsync(c => c.Notes.CreateFolderAsync(name));
-    public Task RenameNoteFolderAsync(string id, string name) => RunAsync(c => c.Notes.RenameFolderAsync(id, name));
+    public Task RenameNoteFolderAsync(string id, string name) => RunAsync(c =>
+    {
+        if (string.Equals(id, "DefaultFolder-CloudKit", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("The default Notes folder cannot be renamed.");
+        return c.Notes.RenameFolderAsync(id, name);
+    });
     public Task DeleteEmptyNoteFolderAsync(string id) => RunAsync(async c =>
     {
+        if (string.Equals(id, "DefaultFolder-CloudKit", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("The default Notes folder cannot be deleted.");
         var folders = await c.Notes.GetFoldersAsync().ConfigureAwait(false);
         if (folders.FirstOrDefault(folder => folder.Id == id) is not { Trash: false, Count: 0 }
             || folders.Any(folder => folder.ParentId == id)

@@ -5,6 +5,7 @@
     xmlns:controls="using:Floud.Reminders.Controls"
     xmlns:library="using:Floud.Reminders.Library"
     xmlns:ui="using:Floud.UI"
+    xmlns:uiControls="using:Floud.UI.Controls"
     xmlns:local="using:Floud.Reminders"
     KeyboardAcceleratorPlacementMode="Hidden"
     SizeChanged="Page_SizeChanged">
@@ -416,33 +417,14 @@
             </TitleBar.Content>
         </TitleBar>
 
-        <NavigationView
+        <uiControls:FloudSidebarView
             x:Name="ListNavigation"
-            x:Uid="ListNavigation"
             Grid.Row="1"
             AutomationProperties.AutomationId="RemindersNavigation"
-            AlwaysShowHeader="False"
-            IsBackButtonVisible="Collapsed"
-            IsPaneToggleButtonVisible="False"
-            IsTitleBarAutoPaddingEnabled="False"
-            IsSettingsVisible="True"
-            IsPaneOpen="True"
-            PaneDisplayMode="Auto"
-            ExpandedModeThresholdWidth="850"
-            CompactModeThresholdWidth="850"
             OpenPaneLength="242"
-            SelectionChanged="ListNavigation_SelectionChanged"
+            ExpandedModeThresholdWidth="850"
             ItemInvoked="ListNavigation_ItemInvoked"
             Visibility="{x:Bind local:RemindersWorkspacePage.Show(ViewModel.IsReady), Mode=OneWay}">
-            <NavigationView.FooterMenuItems>
-                <NavigationViewItem
-                    x:Uid="NewList"
-                    AutomationProperties.AutomationId="NewList"
-                    Icon="Add"
-                    Tag="new-list"
-                    IsEnabled="{x:Bind ViewModel.Account.CanAct, Mode=OneWay, FallbackValue=False}"
-                    SelectsOnInvoked="False" />
-            </NavigationView.FooterMenuItems>
 
             <!-- Content + OmniDown-style right Inspector host -->
             <Grid>
@@ -782,7 +764,7 @@
                 </Grid>
                 <ui:CloudSettingsView x:Name="SettingsView" Visibility="Collapsed" />
             </Grid>
-        </NavigationView>
+        </uiControls:FloudSidebarView>
 
         <InfoBar
             Grid.Row="1"

@@ -1,4 +1,5 @@
 using Floud.UI;
+using Floud.UI.Controls;
 using System.ComponentModel;
 using Floud.Notes.Library;
 using Microsoft.UI.Xaml;
@@ -24,6 +25,7 @@ public sealed partial class NotesWorkspacePage : Page
     private bool isSettingsOpen;
     private bool syncingListSelection;
     private bool syncingFilterControls;
+    private bool isTagsExpanded;
     private float? shellTitleOpacity;
 
     public NotesWorkspacePage(NotesWorkspaceViewModel viewModel, nint windowHandle)
@@ -55,6 +57,12 @@ public sealed partial class NotesWorkspacePage : Page
             if (ViewModel.IsReady)
                 RefreshFolderNavigation();
         };
+        ViewModel.TagFolders.CollectionChanged += (_, _) =>
+        {
+            if (ViewModel.IsReady)
+                RefreshFolderNavigation();
+        };
+        InitializeSidebarFooter();
         ViewModel.Groups.CollectionChanged += (_, _) => SyncNotesListSelection();
         ViewModel.PropertyChanged += ViewModel_PropertyChanged;
         ViewModel.Account.PropertyChanged += Account_PropertyChanged;
@@ -112,12 +120,39 @@ public sealed partial class NotesWorkspacePage : Page
             await SyncChangesDialog.ShowAsync(this, ViewModel.Account);
     }
 
-    private static Symbol GetFolderIcon(FolderKind kind) => kind switch
+    private static string GetFolderGlyph(FolderKind kind) => kind switch
     {
-        FolderKind.All => Symbol.Page,
-        FolderKind.Trash => Symbol.Delete,
-        _ => Symbol.Folder,
+        FolderKind.All => "\uE7C3",
+        FolderKind.Trash => "\uE74D",
+        FolderKind.Tag => string.Empty,
+        _ => "\uE8B7",
     };
+
+    private void InitializeSidebarFooter()
+    {
+        FolderNavigation.FooterItems.Clear();
+        FolderNavigation.FooterItems.Add(new FloudSidebarItemModel
+        {
+            Id = "new-folder",
+            Text = ViewModel.Text("NewFolderText"),
+            IconGlyph = "\uE8F4",
+            IsSelectable = false,
+        });
+        FolderNavigation.FooterItems.Add(new FloudSidebarItemModel
+        {
+            Id = "settings",
+            Text = ViewModel.Text("SettingsText"),
+            CustomIconFactory = () => new AnimatedIcon
+            {
+                Width = 16,
+                Height = 16,
+                Margin = new Thickness(2, 0, 2, 0),
+                Source = new Microsoft.UI.Xaml.Controls.AnimatedVisuals.AnimatedSettingsVisualSource(),
+                FallbackIconSource = new SymbolIconSource { Symbol = Symbol.Setting },
+            },
+            IsSelectable = true,
+        });
+    }
 
     public TitleBar AppTitleBar => WorkspaceTitleBar;
 
@@ -141,8 +176,7 @@ public sealed partial class NotesWorkspacePage : Page
                 SelectCurrentFolderItem();
                 break;
             case nameof(NotesWorkspaceViewModel.CanBrowse):
-                foreach (var item in FolderNavigation.MenuItems.OfType<NavigationViewItem>())
-                    item.IsEnabled = ViewModel.CanBrowse;
+                FolderNavigation.CanInteract = ViewModel.CanBrowse;
                 break;
             case nameof(NotesWorkspaceViewModel.IsComposing):
                 UpdateLayoutForWidth();
@@ -188,79 +222,77 @@ public sealed partial class NotesWorkspacePage : Page
         FolderNavigation.MenuItems.Clear();
         foreach (NotesFolder folder in ViewModel.Folders)
         {
-            var item = new NavigationViewItem
+            var model = new FloudSidebarItemModel
             {
-                Content = BuildFolderItemContent(folder),
-                Icon = new SymbolIcon(GetFolderIcon(folder.Kind)),
-                IsEnabled = ViewModel.CanBrowse,
-                Tag = folder.Id,
+                Id = folder.Id,
+                Text = folder.Name,
+                Count = folder.Count,
+                IconGlyph = GetFolderGlyph(folder.Kind),
+                CanReorder = folder.Kind == FolderKind.Folder && !folder.IsDefault,
+                IsShared = folder.IsShared,
+                SharedBy = folder.SharedBy,
+                Tag = folder,
             };
-            AutomationProperties.SetName(item, folder.Name);
-            item.ContextRequested += FolderItem_ContextRequested;
-            FolderNavigation.MenuItems.Add(item);
+            folder.PropertyChanged += (_, args) =>
+            {
+                if (args.PropertyName == nameof(NotesFolder.Name))
+                    model.Text = folder.Name;
+                else if (args.PropertyName == nameof(NotesFolder.Count))
+                    model.Count = folder.Count;
+            };
+            FolderNavigation.MenuItems.Add(model);
         }
+
+        if (ViewModel.TagFolders.Count > 0)
+        {
+            FolderNavigation.MenuItems.Add(new FloudSidebarItemModel { Id = "sep-tags", IsSeparator = true });
+            bool expanded = isTagsExpanded || ViewModel.SelectedFolder.Kind == FolderKind.Tag;
+            isTagsExpanded = expanded;
+            FolderNavigation.MenuItems.Add(new FloudSidebarItemModel
+            {
+                Id = "tags-group",
+                Text = ViewModel.Text("TagsSectionTitle"),
+                IconGlyph = "\uE8EC",
+                IsExpandable = true,
+                IsSelectable = false,
+                IsExpanded = expanded,
+            });
+
+            if (expanded)
+            {
+                foreach (NotesFolder tagFolder in ViewModel.TagFolders)
+                {
+                    var tagModel = new FloudSidebarItemModel
+                    {
+                        Id = tagFolder.Id,
+                        Text = tagFolder.Name,
+                        Count = tagFolder.Count,
+                        IndentWidth = 28,
+                        Tag = tagFolder,
+                    };
+                    tagFolder.PropertyChanged += (_, args) =>
+                    {
+                        if (args.PropertyName == nameof(NotesFolder.Count))
+                            tagModel.Count = tagFolder.Count;
+                    };
+                    FolderNavigation.MenuItems.Add(tagModel);
+                }
+            }
+        }
+
         SelectCurrentFolderItem();
     }
-
-    private Grid BuildFolderItemContent(NotesFolder folder)
-    {
-        var grid = new Grid { ColumnSpacing = 6 };
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-        var nameText = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
-        nameText.SetBinding(TextBlock.TextProperty, new Binding { Source = folder, Path = new PropertyPath(nameof(NotesFolder.Name)) });
-
-        if (folder.IsShared)
-        {
-            var sharedIcon = new FontIcon
-            {
-                Glyph = "\uE716",
-                FontSize = 11,
-                VerticalAlignment = VerticalAlignment.Center,
-                Style = (Style)Resources["ReaderCardTrailingIconStyle"],
-            };
-            if (!string.IsNullOrWhiteSpace(folder.SharedBy))
-                ToolTipService.SetToolTip(sharedIcon, folder.SharedBy);
-            Grid.SetColumn(sharedIcon, 1);
-            grid.Children.Add(sharedIcon);
-        }
-
-        var countText = new TextBlock
-        {
-            VerticalAlignment = VerticalAlignment.Center,
-            Style = (Style)Resources["ReaderCardSubtitleStyle"],
-            Text = folder.Count > 0 ? folder.Count.ToString() : string.Empty,
-        };
-        folder.PropertyChanged += (_, args) =>
-        {
-            if (args.PropertyName == nameof(NotesFolder.Count))
-                countText.Text = folder.Count > 0 ? folder.Count.ToString() : string.Empty;
-        };
-
-        Grid.SetColumn(nameText, 0);
-        Grid.SetColumn(countText, 2);
-        grid.Children.Add(nameText);
-        grid.Children.Add(countText);
-        return grid;
-    }
-
-    private NavigationViewItem? FindFolderItem(string id) =>
-        FolderNavigation.MenuItems.OfType<NavigationViewItem>().FirstOrDefault(item => Equals(item.Tag, id));
 
     private void SelectCurrentFolderItem()
     {
         if (isSettingsOpen)
+        {
+            FolderNavigation.SelectById("settings");
             return;
+        }
 
-        NavigationViewItem? match = FindFolderItem(ViewModel.SelectedFolder.Id);
-        if (match is not null && !ReferenceEquals(FolderNavigation.SelectedItem, match))
-            FolderNavigation.SelectedItem = match;
+        FolderNavigation.SelectById(ViewModel.SelectedFolder.Id);
     }
-
-    private NotesFolder? FolderForItem(NavigationViewItemBase? item) =>
-        item?.Tag is string id ? ViewModel.Folders.FirstOrDefault(folder => folder.Id == id) : null;
 
     private void OnSizeChanged(object sender, SizeChangedEventArgs args) => UpdateLayoutForWidth();
 
@@ -317,58 +349,61 @@ public sealed partial class NotesWorkspacePage : Page
         await SettingsView.RefreshAsync();
     }
 
-    private async void FolderNavigation_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
+    private async void FolderNavigation_ItemInvoked(object? sender, FloudSidebarItemModel item)
     {
-        if (args.IsSettingsSelected)
+        if (item.Id == "tags-group")
         {
-            await OpenSettingsAsync();
+            isTagsExpanded = !isTagsExpanded;
+            RefreshFolderNavigation();
             return;
         }
 
-        if (!ViewModel.CanBrowse || FolderForItem(args.SelectedItemContainer) is not { } folder)
+        if (item.Id == "settings")
+        {
+            if (!isSettingsOpen)
+                await OpenSettingsAsync();
+            SelectCurrentFolderItem();
+            if (!FolderNavigation.IsExpandedDisplayMode)
+                FolderNavigation.IsPaneOpen = false;
+            return;
+        }
+
+        if (item.Id == "new-folder")
+        {
+            if (ViewModel.CanCreateFolder)
+                await AddFolderAsync();
+            return;
+        }
+
+        if (!ViewModel.CanBrowse || item.Tag is not NotesFolder folder)
             return;
 
         SetSettingsOpen(false);
         if (await FlushEditorAsync())
             await ViewModel.SelectFolderAsync(folder);
-        if (ViewModel.SelectedFolder != folder)
-        {
-            SelectCurrentFolderItem();
-            return;
-        }
+        SelectCurrentFolderItem();
         showCompactDetail = false;
+        if (!FolderNavigation.IsExpandedDisplayMode)
+            FolderNavigation.IsPaneOpen = false;
         UpdateLayoutForWidth();
     }
 
-    private async void FolderNavigation_ItemInvoked(NavigationView sender, NavigationViewItemInvokedEventArgs args)
+    private void FolderNavigation_ItemReordered(object? sender, SidebarItemReorderedEventArgs args)
     {
-        if (args.InvokedItemContainer is { Tag: "cloud-sync" })
-        {
-            if (await FlushEditorAsync())
-                await ViewModel.Account.SyncAsync(ViewModel.SelectedNote?.Id);
-            return;
-        }
+        ViewModel.ReorderFolder(args.SourceId, args.TargetId, args.InsertAfter);
+    }
 
-        if (args.IsSettingsInvoked)
-        {
-            if (!isSettingsOpen)
-                await OpenSettingsAsync();
+    private void FolderNavigation_ItemContextRequested(object? sender, SidebarItemContextEventArgs args)
+    {
+        if (!ViewModel.CanBrowse || args.Item.Tag is not NotesFolder { Kind: FolderKind.Folder, IsDefault: false } folder)
             return;
-        }
 
-        if (ViewModel.CanCreateFolder && args.InvokedItemContainer is { Tag: "new-folder" })
-        {
-            await AddFolderAsync();
-        }
-        else if (ViewModel.CanBrowse && FolderForItem(args.InvokedItemContainer) is not null)
-        {
-            SetSettingsOpen(false);
-            if (showCompactDetail)
-            {
-                showCompactDetail = false;
-                UpdateLayoutForWidth();
-            }
-        }
+        var menu = new MenuFlyout();
+        AddMenuItem(menu, "RenameFolderText", async () => await RenameFolderAsync(folder),
+            ViewModel.CanRenameFolder(folder));
+        AddMenuItem(menu, "DeleteFolderText", async () => await DeleteFolderAsync(folder),
+            ViewModel.CanRemoveFolder(folder));
+        ShowContextMenu(menu, args.Anchor, args.RawArgs);
     }
 
     private async void TitleBarSync_Click(object sender, RoutedEventArgs args)
@@ -558,7 +593,7 @@ public sealed partial class NotesWorkspacePage : Page
             return;
 
         showCompactDetail = true;
-        if (FolderNavigation.DisplayMode != NavigationViewDisplayMode.Expanded)
+        if (!FolderNavigation.IsExpandedDisplayMode)
             FolderNavigation.IsPaneOpen = false;
         UpdateLayoutForWidth();
         BodyEditor.Focus(FocusState.Programmatic);
@@ -623,19 +658,6 @@ public sealed partial class NotesWorkspacePage : Page
         var dialog = CreateDialog("SettingsText", "ApplyText", picker);
         if (await dialog.ShowAsync() == ContentDialogResult.Primary)
             RequestedTheme = themes[picker.SelectedIndex];
-    }
-
-    private void FolderItem_ContextRequested(UIElement sender, ContextRequestedEventArgs args)
-    {
-        if (!ViewModel.CanBrowse || sender is not NavigationViewItem item
-            || FolderForItem(item) is not { Kind: FolderKind.Folder } folder)
-            return;
-
-        var menu = new MenuFlyout();
-        AddMenuItem(menu, "RenameFolderText", async () => await RenameFolderAsync(folder));
-        AddMenuItem(menu, "DeleteFolderText", async () => await DeleteFolderAsync(folder),
-            ViewModel.CanRemoveFolder(folder));
-        ShowContextMenu(menu, item, args);
     }
 
     private void NotesList_ContextRequested(UIElement sender, ContextRequestedEventArgs args)
@@ -708,11 +730,7 @@ public sealed partial class NotesWorkspacePage : Page
     {
         string? name = await PromptForFolderNameAsync("RenameFolderText", folder.Name);
         if (name is not null)
-        {
             await ViewModel.RenameFolderAsync(folder, name);
-            if (FindFolderItem(folder.Id) is { } item)
-                AutomationProperties.SetName(item, folder.Name);
-        }
     }
 
     private async Task<string?> PromptForFolderNameAsync(string titleKey, string currentName = "")

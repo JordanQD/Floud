@@ -315,4 +315,5 @@
   <data name="SettingsCloneRepoHeader" xml:space="preserve"><value>To clone this repository</value></data>
   <data name="SettingsReportBugHeader" xml:space="preserve"><value>File a bug or request a feature</value></data>
   <data name="SettingsDependenciesHeader" xml:space="preserve"><value>Dependencies &amp; references</value></data>
+  <data name="TagsSectionTitle" xml:space="preserve"><value>Tags</value></data>
 </root>

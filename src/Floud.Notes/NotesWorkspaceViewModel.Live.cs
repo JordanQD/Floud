@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using Floud.Core.Host;
 using Floud.UI;
 using Floud.Notes.Library;
 using Microsoft.UI.Xaml.Media.Imaging;
@@ -97,6 +98,8 @@ public sealed partial class NotesWorkspaceViewModel
             SelectedFolder = AllFolder;
             Groups.Clear();
             Folders.Clear();
+            TagFolders.Clear();
+            tagNoteIds.Clear();
             removableFolders.Clear();
             ResetBodyEdit();
             committedQuery = string.Empty;
@@ -184,21 +187,63 @@ public sealed partial class NotesWorkspaceViewModel
 
         string selectedId = SelectedFolder.Id;
         var parents = source.Select(folder => folder.ParentId).ToHashSet();
-        removableFolders = source.Where(folder => !IsTrashFolder(folder) && folder.SharedBy is null && folder.Count == 0 && !parents.Contains(folder.Id))
+        removableFolders = source.Where(folder => !IsTrashFolder(folder) && !IsDefaultFolder(folder) && folder.SharedBy is null && folder.Count == 0 && !parents.Contains(folder.Id))
             .Select(folder => folder.Id).ToHashSet();
         AllFolder.Count = source.Where(folder => !IsTrashFolder(folder)).Sum(folder => (int)folder.Count);
         Folders.Clear();
         Folders.Add(AllFolder);
-        foreach (var folder in source.Where(folder => !IsTrashFolder(folder)))
+        foreach (var folder in source.Where(folder => !IsTrashFolder(folder) && IsDefaultFolder(folder)))
+            Folders.Add(new NotesFolder(folder.Id, LocalizeFolderTitle(folder),
+                FolderKind.Folder, (int)folder.Count, folder.SharedBy, isDefault: true));
+        foreach (var folder in ApplySavedFolderOrder(source.Where(folder => !IsTrashFolder(folder) && !IsDefaultFolder(folder))))
             Folders.Add(new NotesFolder(folder.Id, LocalizeFolderTitle(folder),
                 FolderKind.Folder, (int)folder.Count, folder.SharedBy));
         foreach (var folder in source.Where(IsTrashFolder))
             Folders.Add(new NotesFolder(folder.Id, LocalizeFolderTitle(folder),
                 FolderKind.Trash, (int)folder.Count, folder.SharedBy));
-        SelectedFolder = Folders.FirstOrDefault(folder => folder.Id == selectedId) ?? AllFolder;
+
+        var tags = await Account.ReadAsync(session => session.NoteTagsAsync());
+        if (request != listRequest || !Account.ShowLibrary)
+            return;
+
+        tagNoteIds.Clear();
+        TagFolders.Clear();
+        if (tags is not null)
+        {
+            foreach (var group in tags)
+            {
+                string tagId = "tag:" + group.Tag.ToLowerInvariant();
+                tagNoteIds[tagId] = group.NoteIds.ToHashSet(StringComparer.Ordinal);
+                TagFolders.Add(new NotesFolder(tagId, "#" + group.Tag, FolderKind.Tag, group.NoteIds.Count));
+            }
+        }
+
+        SelectedFolder = Folders.FirstOrDefault(folder => folder.Id == selectedId)
+            ?? TagFolders.FirstOrDefault(folder => folder.Id == selectedId)
+            ?? AllFolder;
 
         await SearchLiveAsync(preferredId, silent);
     }
+
+    private static IEnumerable<NoteFolder> ApplySavedFolderOrder(IEnumerable<NoteFolder> folders)
+    {
+        string[]? savedOrder = HostSettingsStore.Load().NotesFolderOrder;
+        if (savedOrder is not { Length: > 0 })
+            return folders;
+
+        var rank = new Dictionary<string, int>(StringComparer.Ordinal);
+        for (int i = 0; i < savedOrder.Length; i++)
+            rank.TryAdd(savedOrder[i], i);
+
+        return folders
+            .Select((folder, index) => (folder, rank: rank.TryGetValue(folder.Id, out int r) ? r : int.MaxValue, index))
+            .OrderBy(item => item.rank)
+            .ThenBy(item => item.index)
+            .Select(item => item.folder);
+    }
+
+    private static bool IsDefaultFolder(NoteFolder folder) =>
+        string.Equals(folder.Id, "DefaultFolder-CloudKit", StringComparison.OrdinalIgnoreCase);
 
     private static bool IsTrashFolder(NoteFolder folder) =>
         folder.Trash
@@ -210,7 +255,7 @@ public sealed partial class NotesWorkspaceViewModel
         if (IsTrashFolder(folder))
             return Text("RecentlyDeleted");
 
-        if (string.Equals(folder.Id, "DefaultFolder-CloudKit", StringComparison.OrdinalIgnoreCase)
+        if (IsDefaultFolder(folder)
             && string.Equals(folder.Title, "Notes", StringComparison.OrdinalIgnoreCase))
         {
             return Text("DefaultNotesFolder");
@@ -232,7 +277,8 @@ public sealed partial class NotesWorkspaceViewModel
         }
         NotesFolder folder = SelectedFolder;
         string query = committedQuery;
-        string? folderFilter = committedScope == NoteSearchScope.CurrentFolder && folder.Kind != FolderKind.All
+        string? folderFilter = committedScope == NoteSearchScope.CurrentFolder
+            && folder.Kind is not FolderKind.All and not FolderKind.Tag
             ? folder.Id
             : null;
         var result = await Account.ReadAsync(session => session.NotesAsync(folderFilter, query));

@@ -120,12 +120,15 @@ public sealed partial class CloudAccountViewModel : ObservableObject, IAsyncDisp
     public partial IReadOnlyList<RefusedChange> RefusedChanges { get; private set; } = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(AccountDisplayName))]
+    [NotifyPropertyChangedFor(nameof(AccountDisplayName), nameof(AccountPrimaryName), nameof(AccountEmail))]
     public partial AccountInfo? AccountInfo { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(AccountDisplayName))]
+    [NotifyPropertyChangedFor(nameof(AccountDisplayName), nameof(AccountPrimaryName), nameof(AccountEmail))]
     public partial AccountProfileInfo? AccountProfile { get; private set; }
+
+    [ObservableProperty]
+    public partial byte[]? AccountAvatarBytes { get; private set; }
 
     [ObservableProperty]
     public partial ReadAccessState DataAccessState { get; private set; } = ReadAccessState.Open;
@@ -178,6 +181,28 @@ public sealed partial class CloudAccountViewModel : ObservableObject, IAsyncDisp
         ? $"{RefusedChanges[0].What} — {RefusedChanges[0].Reason}"
         : string.Empty;
     public string ChannelStatusLabel => Text(IsLivePushConnected ? "CloudChannelLive" : "CloudChannelPolling");
+    public string? AccountEmail =>
+        !string.IsNullOrWhiteSpace(AccountInfo?.AppleId)
+            ? AccountInfo.AppleId
+            : !string.IsNullOrWhiteSpace(AccountProfile?.Email)
+                ? AccountProfile.Email
+                : !string.IsNullOrWhiteSpace(AccountInfo?.AccountEmail)
+                    ? AccountInfo.AccountEmail
+                    : null;
+
+    public string AccountPrimaryName
+    {
+        get
+        {
+            string? name = !string.IsNullOrWhiteSpace(AccountProfile?.Name)
+                ? AccountProfile.Name
+                : AccountInfo?.AccountName;
+            return !string.IsNullOrWhiteSpace(name)
+                ? name
+                : AccountEmail ?? Text("CloudSignedIn");
+        }
+    }
+
     public string AccountDisplayName
     {
         get
@@ -609,6 +634,7 @@ public sealed partial class CloudAccountViewModel : ObservableObject, IAsyncDisp
         RefusedChanges = [];
         AccountInfo = null;
         AccountProfile = null;
+        AccountAvatarBytes = null;
         IsLivePushConnected = false;
         isManualSyncing = false;
         IsSyncing = false;
@@ -690,6 +716,19 @@ public sealed partial class CloudAccountViewModel : ObservableObject, IAsyncDisp
         }
     }
 
+    private async Task LoadAccountAvatarAsync()
+    {
+        try
+        {
+            byte[]? bytes = await session.AccountAvatarAsync();
+            if (bytes is { Length: > 0 } && ShowLibrary && !shuttingDown)
+                AccountAvatarBytes = bytes;
+        }
+        catch
+        {
+        }
+    }
+
     private async Task InitializeLibrarySessionAsync()
     {
         try
@@ -707,6 +746,9 @@ public sealed partial class CloudAccountViewModel : ObservableObject, IAsyncDisp
         catch (Exception error) when (IsSdkFailure(error))
         {
         }
+
+        if (AccountAvatarBytes is null)
+            _ = LoadAccountAvatarAsync();
 
         await RefreshQueueStatusAsync();
         if (ShowLibrary && !shuttingDown)

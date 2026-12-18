@@ -162,6 +162,7 @@ public sealed record SendCodeRequest(ulong? PhoneId);
 public sealed record VerifyRequest(string Code, ulong? PhoneId);
 public sealed record SignOutRequest(bool ForgetLocalData);
 public sealed record NotesQueryRequest(string? Folder, string Query);
+public sealed record NoteTagGroup(string Tag, IReadOnlyList<string> NoteIds);
 public sealed record NoteAttachmentBytesRequest(string Id, NoteAttachmentPart Part);
 public sealed record RenderDrawingInkRequest(string SourcePath, string DestinationPath, bool DarkMode);
 public sealed record CheckNoteItemRequest(NoteDocument Original, uint Offset, bool IsChecked);

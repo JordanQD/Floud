@@ -6,6 +6,7 @@
     xmlns:controls="using:Floud.Notes.Controls"
     xmlns:editor="using:WinUIRichEditor.Controls"
     xmlns:ui="using:Floud.UI"
+    xmlns:uiControls="using:Floud.UI.Controls"
     xmlns:local="using:Floud.Notes"
     KeyboardAcceleratorPlacementMode="Hidden"
     SizeChanged="OnSizeChanged">
@@ -254,34 +255,17 @@
             </TitleBar.Content>
         </TitleBar>
 
-        <NavigationView
+        <uiControls:FloudSidebarView
             x:Name="FolderNavigation"
-            x:Uid="FolderNavigation"
             Grid.Row="1"
             AutomationProperties.AutomationId="FolderNavigation"
-            AlwaysShowHeader="False"
-            IsBackButtonVisible="Collapsed"
-            IsPaneToggleButtonVisible="False"
-            IsTitleBarAutoPaddingEnabled="False"
-            IsSettingsVisible="True"
-            IsPaneOpen="True"
-            PaneDisplayMode="Auto"
-            ExpandedModeThresholdWidth="1060"
-            CompactModeThresholdWidth="1060"
             OpenPaneLength="208"
-            SelectionChanged="FolderNavigation_SelectionChanged"
+            ExpandedModeThresholdWidth="1060"
+            CanInteract="{x:Bind ViewModel.CanBrowse, Mode=OneWay}"
             ItemInvoked="FolderNavigation_ItemInvoked"
+            ItemReordered="FolderNavigation_ItemReordered"
+            ItemContextRequested="FolderNavigation_ItemContextRequested"
             Visibility="{x:Bind local:NotesWorkspacePage.Show(ViewModel.IsReady), Mode=OneWay}">
-            <NavigationView.FooterMenuItems>
-                <NavigationViewItem
-                    x:Uid="NewFolder"
-                    AutomationProperties.AutomationId="NewFolder"
-                    Icon="NewFolder"
-                    IsEnabled="{x:Bind ViewModel.CanCreateFolder, Mode=OneWay}"
-                    Tag="new-folder"
-                    SelectsOnInvoked="False" />
-            </NavigationView.FooterMenuItems>
-
             <Grid>
                 <Grid x:Name="WorkspaceContentGrid">
                     <Grid.ColumnDefinitions>
@@ -654,7 +638,7 @@
                 </Grid>
                 <ui:CloudSettingsView x:Name="SettingsView" Visibility="Collapsed" />
             </Grid>
-        </NavigationView>
+        </uiControls:FloudSidebarView>
 
         <InfoBar Grid.Row="1"
             x:Uid="PreviewLoadError" Margin="24" MaxWidth="560"

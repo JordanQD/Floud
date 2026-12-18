@@ -134,6 +134,8 @@ internal sealed class HostRpcDispatcher
                 return HostJson.ToElement(await backend.AccountInfoAsync().ConfigureAwait(false));
             case "Session.Profile":
                 return HostJson.ToElement(await backend.AccountProfileAsync().ConfigureAwait(false));
+            case "Session.Avatar":
+                return HostJson.ToElement(await backend.AccountAvatarAsync().ConfigureAwait(false));
             case "Session.Resume":
             {
                 bool resumed = await backend.ResumeSessionAsync().ConfigureAwait(false);
@@ -158,6 +160,8 @@ internal sealed class HostRpcDispatcher
             // Notes
             case "Notes.Folders":
                 return HostJson.ToElement(await backend.NoteFoldersAsync().ConfigureAwait(false));
+            case "Notes.Tags":
+                return HostJson.ToElement(await backend.NoteTagsAsync().ConfigureAwait(false));
             case "Notes.List":
             {
                 var req = HostJson.Deserialize<NotesQueryRequest>(payload);

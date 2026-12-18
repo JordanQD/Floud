@@ -315,4 +315,5 @@
   <data name="SettingsCloneRepoHeader" xml:space="preserve"><value>克隆此仓库</value></data>
   <data name="SettingsReportBugHeader" xml:space="preserve"><value>报告问题或提出建议</value></data>
   <data name="SettingsDependenciesHeader" xml:space="preserve"><value>依赖与参考</value></data>
+  <data name="TagsSectionTitle" xml:space="preserve"><value>标签</value></data>
 </root>

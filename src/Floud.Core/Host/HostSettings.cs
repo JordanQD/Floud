@@ -9,7 +9,8 @@ namespace Floud.Core.Host;
 public sealed record HostSettings(
     bool KeepRunningInBackground = true,
     bool RemindersNotificationsEnabled = true,
-    string? RemindersAumid = null);
+    string? RemindersAumid = null,
+    string[]? NotesFolderOrder = null);
 
 public static class HostSettingsStore
 {
