@@ -209,6 +209,8 @@ public sealed partial class NotesWorkspacePage : Page
             {
                 if (!ReferenceEquals(NotesList.SelectedItem, ViewModel.SelectedNote))
                     NotesList.SelectedItem = ViewModel.SelectedNote;
+                if (ViewModel.SelectedNote is { } selected)
+                    NotesList.ScrollIntoView(selected);
             }
             finally
             {

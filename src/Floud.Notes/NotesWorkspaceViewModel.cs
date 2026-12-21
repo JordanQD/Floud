@@ -335,19 +335,35 @@ public sealed partial class NotesWorkspaceViewModel : ObservableObject
 
     private void InsertDraftRow(NoteEntry draft)
     {
-        string bucketName = GroupByDate && SortOrder is NoteSortOrder.ModifiedDescending or NoteSortOrder.CreatedDescending
-            ? Text("DateGroupToday")
-            : Text("NotesGroup");
-
-        NoteGroup? target = Groups.FirstOrDefault(group => group.Name == bucketName);
-        if (target is not null)
+        bool useDateBuckets = GroupByDate && SortOrder is NoteSortOrder.ModifiedDescending or NoteSortOrder.CreatedDescending;
+        string pinnedHeader = Text("PinnedNotes");
+        if (useDateBuckets)
         {
-            target.Insert(0, draft);
+            string todayBucket = Text("DateGroupToday");
+            NoteGroup? todayGroup = Groups.FirstOrDefault(group => group.Name == todayBucket);
+            if (todayGroup is not null)
+            {
+                todayGroup.Insert(0, draft);
+                return;
+            }
+
+            int insertAt = Groups.Count > 0 && Groups[0].Name == pinnedHeader ? 1 : 0;
+            Groups.Insert(insertAt, new NoteGroup(todayBucket, new[] { draft }));
             return;
         }
 
-        int insertAt = Groups.Count > 0 && Groups[0].Name == Text("PinnedNotes") ? 1 : 0;
-        Groups.Insert(insertAt, new NoteGroup(bucketName, new[] { draft }));
+        // When date grouping is off, reuse the existing unpinned group (whose header is "" when no notes are pinned)
+        // instead of creating a duplicate "Notes" group with a stray divider above it.
+        NoteGroup? unpinnedGroup = Groups.FirstOrDefault(group => group.Name != pinnedHeader);
+        if (unpinnedGroup is not null)
+        {
+            unpinnedGroup.Insert(0, draft);
+            return;
+        }
+
+        bool hasPinned = Groups.Count > 0 && Groups[0].Name == pinnedHeader;
+        string header = hasPinned ? Text("NotesGroup") : string.Empty;
+        Groups.Insert(hasPinned ? 1 : 0, new NoteGroup(header, new[] { draft }));
     }
 
     private void RemoveDraftRow()
