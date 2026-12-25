@@ -1,6 +1,7 @@
 using System.Globalization;
 using Floud.Reminders.Controls;
 using Floud.Reminders.Library;
+using Floud.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -64,7 +65,6 @@ public sealed partial class RemindersWorkspacePage
     {
         var input = Label(new TextBox
         {
-            Header = ViewModel.Text("AddSubtask"),
             PlaceholderText = ViewModel.Text("SubtaskTitlePlaceholder"),
             MaxLength = 200,
         }, "SubtaskTitleInput");
@@ -95,7 +95,7 @@ public sealed partial class RemindersWorkspacePage
         if (ViewModel.ActiveList is not { } list)
             return;
 
-        var input = Label(new TextBox { Header = ViewModel.Text("SectionName"), MaxLength = 80 }, "SectionNameInput");
+        var input = Label(new TextBox { PlaceholderText = ViewModel.Text("SectionName"), MaxLength = 80 }, "SectionNameInput");
         var dialog = Dialog("NewSection", "Save", input);
         dialog.IsPrimaryButtonEnabled = false;
         input.TextChanged += (_, _) => dialog.IsPrimaryButtonEnabled = !string.IsNullOrWhiteSpace(input.Text);
@@ -114,7 +114,7 @@ public sealed partial class RemindersWorkspacePage
 
         var input = Label(new TextBox
         {
-            Header = ViewModel.Text("SectionName"),
+            PlaceholderText = ViewModel.Text("SectionName"),
             Text = current.Title,
             MaxLength = 80,
         }, "RenameSectionInput");
@@ -235,7 +235,7 @@ public sealed partial class RemindersWorkspacePage
         return control;
     }
 
-    private ContentDialog Dialog(string title, string primaryButton, object content) => new()
+    private ContentDialog Dialog(string title, string primaryButton, object content) => new ContentDialog
     {
         XamlRoot = XamlRoot,
         RequestedTheme = ActualTheme,
@@ -244,5 +244,5 @@ public sealed partial class RemindersWorkspacePage
         CloseButtonText = ViewModel.Text("Cancel"),
         Content = content,
         DefaultButton = ContentDialogButton.Close,
-    };
+    }.EnableEscapeClose();
 }

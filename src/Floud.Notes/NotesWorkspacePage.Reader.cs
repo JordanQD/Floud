@@ -1,4 +1,5 @@
 using Floud.Notes.Library;
+using Floud.UI;
 using Skykeep.Sdk;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -822,7 +823,7 @@ public sealed partial class NotesWorkspacePage
             SecondaryButtonText = ViewModel.Text("ReaderSaveCopy"),
             CloseButtonText = ViewModel.Text("CloudClose"),
             DefaultButton = ContentDialogButton.Close,
-        };
+        }.EnableEscapeClose();
         dialog.Resources["ContentDialogMinWidth"] = 368.0;
         dialog.Resources["ContentDialogMaxWidth"] = maxDialogWidth;
         dialog.Resources["ContentDialogMaxHeight"] = maxDialogHeight;

@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Globalization;
 using System.Runtime.InteropServices.WindowsRuntime;
 using Floud.Reminders.Library;
+using Floud.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
@@ -617,7 +618,7 @@ public sealed partial class ReminderDetailPaneControl : UserControl
             SecondaryButtonText = viewModel.Text("AttachmentSaveCopy"),
             CloseButtonText = viewModel.Text("Close"),
             DefaultButton = ContentDialogButton.Close,
-        };
+        }.EnableEscapeClose();
         dialog.Resources["ContentDialogMinWidth"] = 368.0;
         dialog.Resources["ContentDialogMaxWidth"] = maxDialogWidth;
         dialog.Resources["ContentDialogMaxHeight"] = maxDialogHeight;

@@ -851,7 +851,7 @@ public sealed partial class NotesWorkspacePage : Page
         ActionStatusBar.IsOpen = true;
     }
 
-    private ContentDialog CreateDialog(string titleKey, string primaryKey, object content) => new()
+    private ContentDialog CreateDialog(string titleKey, string primaryKey, object content) => new ContentDialog
     {
         XamlRoot = XamlRoot,
         RequestedTheme = ActualTheme,
@@ -860,5 +860,5 @@ public sealed partial class NotesWorkspacePage : Page
         PrimaryButtonText = ViewModel.Text(primaryKey),
         CloseButtonText = ViewModel.Text("CancelText"),
         DefaultButton = ContentDialogButton.Close,
-    };
+    }.EnableEscapeClose();
 }

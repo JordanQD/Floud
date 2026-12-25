@@ -33,7 +33,7 @@ public static class SyncChangesDialog
             Content = scroll,
             CloseButtonText = account.Text("CloudClose"),
             DefaultButton = ContentDialogButton.Close,
-        };
+        }.EnableEscapeClose();
 
         void Populate(IReadOnlyList<RefusedChange> currentRefused, IReadOnlyList<PendingChange> currentPending)
         {

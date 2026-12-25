@@ -61,7 +61,7 @@ public static class CloudSettings
             SecondaryButtonText = totalPending > 0 ? account.Text("CloudSignOutAnyway") : string.Empty,
             CloseButtonText = account.Text("CloudCancel"),
             DefaultButton = ContentDialogButton.Close,
-        };
+        }.EnableEscapeClose();
 
         var answer = await confirm.ShowAsync();
         bool forgetLocal = forgetCheck.IsChecked == true;

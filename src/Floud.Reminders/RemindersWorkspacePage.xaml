@@ -26,6 +26,8 @@
 
         <Style x:Key="ReminderListViewItemStyle" TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Margin" Value="0" />
+            <Setter Property="Padding" Value="12,0,12,0" />
         </Style>
 
         <Style x:Key="SmartListGearBadgeStyle" TargetType="Border">
@@ -443,7 +445,7 @@
                         Padding="36,16,36,16"
                         RowSpacing="4">
                     <!-- Header bar -->
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="0,0,0,12">
                         <TextBlock
                             AutomationProperties.AutomationId="ReminderHeading"
                             AutomationProperties.HeadingLevel="Level1"
@@ -572,6 +574,7 @@
                         x:Name="ReminderList"
                         x:Uid="ReminderList"
                         Grid.Row="2"
+                        Margin="-12,0,-12,0"
                         AutomationProperties.AutomationId="ReminderList"
                         IsItemClickEnabled="True"
                         SelectionMode="Single"
@@ -590,6 +593,7 @@
                     <ListView
                         x:Name="GroupedReminderList"
                         Grid.Row="2"
+                        Margin="-12,0,-12,0"
                         AutomationProperties.AutomationId="GroupedReminderList"
                         IsItemClickEnabled="True"
                         SelectionMode="Single"
@@ -603,40 +607,61 @@
                             <GroupStyle HidesIfEmpty="False">
                                 <GroupStyle.HeaderContainerStyle>
                                     <Style TargetType="ListViewHeaderItem">
-                                        <Setter Property="MinHeight" Value="30" />
-                                        <Setter Property="Margin" Value="0,4,0,0" />
-                                        <Setter Property="Padding" Value="4,2,4,2" />
+                                        <Setter Property="MinHeight" Value="0" />
+                                        <Setter Property="Margin" Value="0" />
+                                        <Setter Property="Padding" Value="12,0,12,0" />
                                         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                        <Setter Property="Template">
+                                            <Setter.Value>
+                                                <ControlTemplate TargetType="ListViewHeaderItem">
+                                                    <ContentPresenter
+                                                        Margin="{TemplateBinding Padding}"
+                                                        Content="{TemplateBinding Content}"
+                                                        ContentTemplate="{TemplateBinding ContentTemplate}"
+                                                        HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                        VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+                                                </ControlTemplate>
+                                            </Setter.Value>
+                                        </Setter>
                                     </Style>
                                 </GroupStyle.HeaderContainerStyle>
                                 <GroupStyle.HeaderTemplate>
                                     <DataTemplate x:DataType="library:ReminderRowGroup">
-                                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" Padding="0,2,0,2">
-                                            <Ellipse
-                                                Width="10"
-                                                Height="10"
-                                                VerticalAlignment="Center"
-                                                Fill="{x:Bind ColorBrush, Mode=OneTime}"
-                                                Visibility="{x:Bind local:RemindersWorkspacePage.Show(HasColorDot), Mode=OneTime}" />
-                                            <TextBlock
-                                                Grid.Column="1"
-                                                FontSize="14"
-                                                FontWeight="SemiBold"
-                                                Foreground="{ThemeResource TextFillColorPrimaryBrush}"
-                                                Text="{x:Bind Title, Mode=OneTime}" />
-                                            <Button
-                                                Grid.Column="2"
-                                                Height="26"
-                                                Padding="8,0"
-                                                FontSize="12"
-                                                Background="Transparent"
-                                                BorderThickness="0"
-                                                Tag="{x:Bind SectionId, Mode=OneTime}"
-                                                Visibility="{x:Bind local:RemindersWorkspacePage.Show(CanRenameSection), Mode=OneTime}"
-                                                Click="RenameSectionButton_Click">
-                                                <FontIcon FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Glyph="&#xE70F;" />
-                                            </Button>
-                                        </Grid>
+                                        <Border
+                                            Margin="0,12,0,4"
+                                            Padding="0,0,0,4"
+                                            BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                                            BorderThickness="0,0,0,1">
+                                            <Grid ColumnDefinitions="Auto,*,Auto">
+                                                <Ellipse
+                                                    Width="10"
+                                                    Height="10"
+                                                    Margin="0,0,8,0"
+                                                    VerticalAlignment="Center"
+                                                    Fill="{x:Bind ColorBrush, Mode=OneTime}"
+                                                    Visibility="{x:Bind local:RemindersWorkspacePage.Show(HasColorDot), Mode=OneTime}" />
+                                                <TextBlock
+                                                    Grid.Column="1"
+                                                    VerticalAlignment="Center"
+                                                    FontSize="14"
+                                                    FontWeight="SemiBold"
+                                                    Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                                                    Text="{x:Bind Title, Mode=OneTime}" />
+                                                <Button
+                                                    Grid.Column="2"
+                                                    Height="24"
+                                                    Padding="6,0"
+                                                    FontSize="12"
+                                                    VerticalAlignment="Center"
+                                                    Background="Transparent"
+                                                    BorderThickness="0"
+                                                    Tag="{x:Bind SectionId, Mode=OneTime}"
+                                                    Visibility="{x:Bind local:RemindersWorkspacePage.Show(CanRenameSection), Mode=OneTime}"
+                                                    Click="RenameSectionButton_Click">
+                                                    <FontIcon FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Glyph="&#xE70F;" />
+                                                </Button>
+                                            </Grid>
+                                        </Border>
                                     </DataTemplate>
                                 </GroupStyle.HeaderTemplate>
                             </GroupStyle>

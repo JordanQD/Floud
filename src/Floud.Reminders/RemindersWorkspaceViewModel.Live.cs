@@ -541,7 +541,7 @@ public sealed partial class RemindersWorkspaceViewModel
 
     private async Task DeleteLiveListAsync(PreviewList list)
     {
-        bool ok = await Account.WriteAsync(session => session.DeleteReminderListAsync(list.Id), queued: false);
+        bool ok = await Account.WriteAsync(session => session.DeleteReminderListAsync(list.Id), queued: true);
         if (ok)
         {
             SelectedId = All;
