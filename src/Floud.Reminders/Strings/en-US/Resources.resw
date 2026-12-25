@@ -340,4 +340,10 @@
   <data name="SettingsCloneRepoHeader" xml:space="preserve"><value>To clone this repository</value></data>
   <data name="SettingsReportBugHeader" xml:space="preserve"><value>File a bug or request a feature</value></data>
   <data name="SettingsDependenciesHeader" xml:space="preserve"><value>Dependencies &amp; references</value></data>
+  <data name="DeleteSection" xml:space="preserve"><value>Delete section</value></data>
+  <data name="DeleteSectionConfirm" xml:space="preserve"><value>This deletes the section "{0}" and all reminders in it from iCloud.</value></data>
+  <data name="MoveSectionUp" xml:space="preserve"><value>Move up</value></data>
+  <data name="MoveSectionDown" xml:space="preserve"><value>Move down</value></data>
+  <data name="ReorderSections" xml:space="preserve"><value>Reorder sections</value></data>
+  <data name="ReorderSectionsHint" xml:space="preserve"><value>Drag to reorder sections in this list</value></data>
 </root>

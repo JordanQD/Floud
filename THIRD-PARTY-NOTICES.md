@@ -12,7 +12,7 @@ Floud is distributed with open-source components and references the following pr
 ### Skykeep
 - **Repository**: https://github.com/YashwanthKamireddi/Skykeep
 - **License**: GNU General Public License v3.0 (GPL-3.0)
-- **Usage**: Underlying iCloud Notes & Reminders synchronization engine (`skykeep_ffi.dll`, packaged via `Skykeep.Windows.SDK`). Corresponding source code for the exact shipped version is maintained in `iCloud-Windows-SDK`.
+- **Usage**: Underlying iCloud Notes & Reminders synchronization engine (`quince_mobile.dll`, packaged via `Skykeep.Windows.SDK`). Corresponding source code for the exact shipped version is maintained in `iCloud-Windows-SDK`.
 
 ---
 
@@ -48,7 +48,7 @@ Floud is distributed with open-source components and references the following pr
 ### Files
 - **Repository**: https://github.com/files-community/Files
 - **License**: MIT License (full license text bundled in `Assets/ThirdParty/FilesToolbar.LICENSE.txt`)
-- **Usage**: `CommandBar` and `ToolBarAppBarButtonFlyoutStyle` formatting toolbar design reference.
+- **Usage**: `CommandBar`, `ToolBarAppBarButtonFlyoutStyle` formatting toolbar, and `SidebarView` (`FloudSidebarView`) design reference.
 
 ### FluentIcons.WinUI
 - **Repository**: https://github.com/davidxuang/FluentIcons

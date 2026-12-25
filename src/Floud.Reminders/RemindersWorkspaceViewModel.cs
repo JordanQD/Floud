@@ -737,11 +737,6 @@ public sealed partial class RemindersWorkspaceViewModel(bool isPreview) : Observ
         string clean = title.Trim();
         if (clean.Length == 0)
             return;
-        if (!IsPreview)
-        {
-            await RenameSectionLiveAsync(sectionId, clean);
-            return;
-        }
 
         int idx = sections.FindIndex(s => s.Id == sectionId);
         if (idx >= 0)
@@ -750,6 +745,9 @@ public sealed partial class RemindersWorkspaceViewModel(bool isPreview) : Observ
             OnPropertyChanged(nameof(CurrentSections));
             RefreshRows();
         }
+
+        if (!IsPreview && !await RenameSectionLiveAsync(sectionId, clean))
+            await RefreshLiveAsync(silent: true);
     }
 
     public async Task MoveToSectionAsync(ReminderEntry entry, string? sectionId)
@@ -766,6 +764,56 @@ public sealed partial class RemindersWorkspaceViewModel(bool isPreview) : Observ
             reminders[idx] = reminders[idx] with { SectionId = sectionId };
             RefreshRows();
         }
+    }
+
+    public async Task DeleteSectionAsync(string sectionId)
+    {
+        if (ActiveList is not { } list)
+            return;
+
+        reminders.RemoveAll(r => r.ListId == list.Id && r.SectionId == sectionId);
+        sections.RemoveAll(s => s.Id == sectionId);
+        OnPropertyChanged(nameof(CurrentSections));
+        RefreshRows();
+
+        if (!IsPreview && !await DeleteSectionLiveAsync(list.Id, sectionId))
+            await RefreshLiveAsync(silent: true);
+    }
+
+    public async Task MoveSectionAsync(string sectionId, int delta)
+    {
+        if (ActiveList is not { } list)
+            return;
+        var current = CurrentSections.ToList();
+        int idx = current.FindIndex(s => s.Id == sectionId);
+        int target = idx + delta;
+        if (idx < 0 || target < 0 || target >= current.Count)
+            return;
+        (current[idx], current[target]) = (current[target], current[idx]);
+        await ReorderSectionsAsync(current.Select(s => s.Id).ToList());
+    }
+
+    public async Task ReorderSectionsAsync(IReadOnlyList<string> orderedSectionIds)
+    {
+        if (ActiveList is not { } list || orderedSectionIds.Count < 2)
+            return;
+
+        var rank = orderedSectionIds
+            .Select((id, i) => (id, i))
+            .ToDictionary(x => x.id, x => x.i, StringComparer.Ordinal);
+        var others = sections.Where(s => s.ListId != list.Id).ToList();
+        var reordered = sections
+            .Where(s => s.ListId == list.Id)
+            .OrderBy(s => rank.TryGetValue(s.Id, out int r) ? r : int.MaxValue)
+            .ToList();
+        sections.Clear();
+        sections.AddRange(others);
+        sections.AddRange(reordered);
+        OnPropertyChanged(nameof(CurrentSections));
+        RefreshRows();
+
+        if (!IsPreview && !await ReorderSectionsLiveAsync(list.Id, orderedSectionIds))
+            await RefreshLiveAsync(silent: true);
     }
 
     public async Task ReorderInManualListAsync(string movedId, string? beforeId)
@@ -1072,7 +1120,38 @@ public sealed partial class RemindersWorkspaceViewModel(bool isPreview) : Observ
                 Kind: ReminderDestinationKind.Tag));
         }
 
-        Destinations = result;
+        if (!AreDestinationsEqual(Destinations, result))
+            Destinations = result;
+    }
+
+    private static bool AreDestinationsEqual(IReadOnlyList<ReminderDestination>? current, IReadOnlyList<ReminderDestination> desired)
+    {
+        if (current is null || current.Count != desired.Count)
+            return false;
+        for (int i = 0; i < current.Count; i++)
+        {
+            var a = current[i];
+            var b = desired[i];
+            if (!string.Equals(a.Id, b.Id, StringComparison.Ordinal)
+                || !string.Equals(a.Name, b.Name, StringComparison.Ordinal)
+                || a.Count != b.Count
+                || a.ColorIndex != b.ColorIndex
+                || !string.Equals(a.CloudColor, b.CloudColor, StringComparison.Ordinal)
+                || a.Kind != b.Kind
+                || !string.Equals(a.Emblem, b.Emblem, StringComparison.Ordinal)
+                || !string.Equals(a.GroupId, b.GroupId, StringComparison.Ordinal)
+                || a.Pinned != b.Pinned
+                || a.PinnedAt != b.PinnedAt
+                || !string.Equals(a.Sorting, b.Sorting, StringComparison.Ordinal))
+            {
+                return false;
+            }
+            if ((a.Children is null) != (b.Children is null))
+                return false;
+            if (a.Children is not null && b.Children is not null && !AreDestinationsEqual(a.Children, b.Children))
+                return false;
+        }
+        return true;
     }
 
     private void RefreshRows()
@@ -1155,8 +1234,7 @@ public sealed partial class RemindersWorkspaceViewModel(bool isPreview) : Observ
         else
         {
             var flat = BuildHierarchyRows(filtered, hideDateInMetadata: false, hideListName: ActiveList is not null);
-            GroupedRows = [];
-            Rows = new ObservableCollection<ReminderRow>(flat);
+            ApplyFlatRows(flat);
         }
 
         OnPropertyChanged(nameof(HasNoResults));
@@ -1269,8 +1347,7 @@ public sealed partial class RemindersWorkspaceViewModel(bool isPreview) : Observ
                 group.Add(row);
             result.Add(group);
         }
-        Rows = [];
-        GroupedRows = result;
+        ApplyGroupedRows(result);
     }
 
     private void BuildAllListGroups(List<ReminderEntry> items)
@@ -1288,23 +1365,13 @@ public sealed partial class RemindersWorkspaceViewModel(bool isPreview) : Observ
                 group.Add(row);
             result.Add(group);
         }
-        Rows = [];
-        GroupedRows = result;
+        ApplyGroupedRows(result);
     }
 
     private void BuildSectionGroups(List<ReminderEntry> items, IReadOnlyList<ReminderSectionInfo> listSections)
     {
         var sectionIds = listSections.Select(s => s.Id).ToHashSet(StringComparer.Ordinal);
         var result = new ObservableCollection<ReminderRowGroup>();
-
-        var ungrouped = items.Where(r => r.SectionId is null || !sectionIds.Contains(r.SectionId)).ToList();
-        if (ungrouped.Count > 0)
-        {
-            var group = new ReminderRowGroup("sec:none", Text("UngroupedSection"));
-            foreach (var row in BuildHierarchyRows(ungrouped, hideDateInMetadata: false, hideListName: true))
-                group.Add(row);
-            result.Add(group);
-        }
 
         foreach (var section in listSections)
         {
@@ -1315,9 +1382,142 @@ public sealed partial class RemindersWorkspaceViewModel(bool isPreview) : Observ
             result.Add(group);
         }
 
-        Rows = [];
-        GroupedRows = result;
+        var ungrouped = items.Where(r => r.SectionId is null || !sectionIds.Contains(r.SectionId)).ToList();
+        if (ungrouped.Count > 0)
+        {
+            var group = new ReminderRowGroup("sec:none", Text("UngroupedSection"));
+            foreach (var row in BuildHierarchyRows(ungrouped, hideDateInMetadata: false, hideListName: true))
+                group.Add(row);
+            result.Add(group);
+        }
+
+        ApplyGroupedRows(result);
     }
+
+    private void ApplyFlatRows(List<ReminderRow> flat)
+    {
+        if (GroupedRows.Count > 0)
+            GroupedRows.Clear();
+        SyncRowCollectionInPlace(Rows, flat);
+    }
+
+    private void ApplyGroupedRows(ObservableCollection<ReminderRowGroup> desired)
+    {
+        if (Rows.Count > 0)
+            Rows.Clear();
+
+        if (GroupedRows.Count == 0 && desired.Count > 0)
+        {
+            GroupedRows = desired;
+            return;
+        }
+
+        var desiredKeys = desired.Select(g => g.Key).ToHashSet(StringComparer.Ordinal);
+        for (int i = GroupedRows.Count - 1; i >= 0; i--)
+        {
+            if (!desiredKeys.Contains(GroupedRows[i].Key))
+                GroupedRows.RemoveAt(i);
+        }
+
+        for (int g = 0; g < desired.Count; g++)
+        {
+            ReminderRowGroup target = desired[g];
+            int existingIdx = -1;
+            for (int i = 0; i < GroupedRows.Count; i++)
+            {
+                if (string.Equals(GroupedRows[i].Key, target.Key, StringComparison.Ordinal))
+                {
+                    existingIdx = i;
+                    break;
+                }
+            }
+
+            if (existingIdx < 0)
+            {
+                GroupedRows.Insert(g, target);
+                continue;
+            }
+
+            if (existingIdx != g)
+                GroupedRows.Move(existingIdx, g);
+
+            ReminderRowGroup existing = GroupedRows[g];
+            if (!string.Equals(existing.Title, target.Title, StringComparison.Ordinal))
+                existing.Title = target.Title;
+
+            SyncRowCollectionInPlace(existing, target);
+        }
+    }
+
+    private static void SyncRowCollectionInPlace(ObservableCollection<ReminderRow> current, IList<ReminderRow> desired)
+    {
+        if (AreRowListsEqual(current, desired))
+            return;
+
+        var desiredIds = desired.Select(r => r.Id).ToHashSet(StringComparer.Ordinal);
+        for (int i = current.Count - 1; i >= 0; i--)
+        {
+            if (!desiredIds.Contains(current[i].Id))
+                current.RemoveAt(i);
+        }
+
+        for (int k = 0; k < desired.Count; k++)
+        {
+            ReminderRow target = desired[k];
+            int existingIdx = -1;
+            for (int j = 0; j < current.Count; j++)
+            {
+                if (string.Equals(current[j].Id, target.Id, StringComparison.Ordinal))
+                {
+                    existingIdx = j;
+                    break;
+                }
+            }
+
+            if (existingIdx < 0)
+            {
+                current.Insert(k, target);
+            }
+            else
+            {
+                if (existingIdx != k)
+                    current.Move(existingIdx, k);
+                if (!AreRowsEqual(current[k], target))
+                    current[k] = target;
+            }
+        }
+    }
+
+    private static bool AreRowListsEqual(IList<ReminderRow> current, IList<ReminderRow> desired)
+    {
+        if (current.Count != desired.Count)
+            return false;
+        for (int i = 0; i < current.Count; i++)
+        {
+            if (!AreRowsEqual(current[i], desired[i]))
+                return false;
+        }
+        return true;
+    }
+
+    private static bool AreRowsEqual(ReminderRow a, ReminderRow b) =>
+        string.Equals(a.Id, b.Id, StringComparison.Ordinal)
+        && string.Equals(a.DisplayTitle, b.DisplayTitle, StringComparison.Ordinal)
+        && string.Equals(a.Notes, b.Notes, StringComparison.Ordinal)
+        && a.IsCompleted == b.IsCompleted
+        && a.IsFlagged == b.IsFlagged
+        && string.Equals(a.Metadata, b.Metadata, StringComparison.Ordinal)
+        && a.IsOverdue == b.IsOverdue
+        && a.Depth == b.Depth
+        && a.SubtaskCount == b.SubtaskCount
+        && a.IsSubtasksExpanded == b.IsSubtasksExpanded
+        && string.Equals(a.RepeatLabel, b.RepeatLabel, StringComparison.Ordinal)
+        && a.IsUrgent == b.IsUrgent
+        && string.Equals(a.TagsSummary, b.TagsSummary, StringComparison.Ordinal)
+        && string.Equals(a.Url, b.Url, StringComparison.Ordinal)
+        && string.Equals(a.LocationText, b.LocationText, StringComparison.Ordinal)
+        && string.Equals(a.MessagingText, b.MessagingText, StringComparison.Ordinal)
+        && a.CanChange == b.CanChange;
 
     private List<ReminderRow> BuildHierarchyRows(List<ReminderEntry> items, bool hideDateInMetadata, bool hideListName)
     {

@@ -104,14 +104,72 @@ public sealed partial class RemindersWorkspacePage
             await ViewModel.CreateSectionAsync(list.Id, input.Text.Trim());
     }
 
-    private async void RenameSectionButton_Click(object sender, RoutedEventArgs args)
+    private void SectionActionsButton_Click(object sender, RoutedEventArgs args)
     {
-        if (sender is not Button { Tag: string sectionId })
+        if (sender is not Button { Tag: string sectionId } button)
             return;
-        var current = ViewModel.CurrentSections.FirstOrDefault(s => s.Id == sectionId);
-        if (current is null)
+        var currentSections = ViewModel.CurrentSections.ToList();
+        int idx = currentSections.FindIndex(s => s.Id == sectionId);
+        if (idx < 0)
             return;
+        var current = currentSections[idx];
 
+        var menu = new MenuFlyout { Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedRight };
+
+        var renameItem = new MenuFlyoutItem
+        {
+            Text = ViewModel.Text("RenameSection"),
+            Icon = new FontIcon { Glyph = "\uE70F" },
+        };
+        renameItem.Click += async (_, _) => await ShowRenameSectionDialogAsync(current);
+        menu.Items.Add(renameItem);
+
+        if (currentSections.Count > 1)
+        {
+            menu.Items.Add(new MenuFlyoutSeparator());
+
+            var moveUpItem = new MenuFlyoutItem
+            {
+                Text = ViewModel.Text("MoveSectionUp"),
+                Icon = new FontIcon { Glyph = "\uE74A" },
+                IsEnabled = idx > 0,
+            };
+            moveUpItem.Click += async (_, _) => await ViewModel.MoveSectionAsync(sectionId, -1);
+            menu.Items.Add(moveUpItem);
+
+            var moveDownItem = new MenuFlyoutItem
+            {
+                Text = ViewModel.Text("MoveSectionDown"),
+                Icon = new FontIcon { Glyph = "\uE74B" },
+                IsEnabled = idx < currentSections.Count - 1,
+            };
+            moveDownItem.Click += async (_, _) => await ViewModel.MoveSectionAsync(sectionId, 1);
+            menu.Items.Add(moveDownItem);
+
+            var reorderItem = new MenuFlyoutItem
+            {
+                Text = ViewModel.Text("ReorderSections"),
+                Icon = new FontIcon { Glyph = "\uE8CB" },
+            };
+            reorderItem.Click += async (_, _) => await ShowReorderSectionsDialogAsync();
+            menu.Items.Add(reorderItem);
+        }
+
+        menu.Items.Add(new MenuFlyoutSeparator());
+
+        var deleteItem = new MenuFlyoutItem
+        {
+            Text = ViewModel.Text("DeleteSection"),
+            Icon = new FontIcon { Glyph = "\uE74D" },
+        };
+        deleteItem.Click += async (_, _) => await ConfirmDeleteSectionAsync(current);
+        menu.Items.Add(deleteItem);
+
+        menu.ShowAt(button);
+    }
+
+    private async Task ShowRenameSectionDialogAsync(ReminderSectionInfo current)
+    {
         var input = Label(new TextBox
         {
             PlaceholderText = ViewModel.Text("SectionName"),
@@ -123,7 +181,55 @@ public sealed partial class RemindersWorkspacePage
         input.TextChanged += (_, _) => dialog.IsPrimaryButtonEnabled = !string.IsNullOrWhiteSpace(input.Text);
         dialog.Opened += (_, _) => input.Focus(FocusState.Programmatic);
         if (await dialog.ShowAsync() == ContentDialogResult.Primary)
-            await ViewModel.RenameSectionAsync(sectionId, input.Text.Trim());
+            await ViewModel.RenameSectionAsync(current.Id, input.Text.Trim());
+    }
+
+    private async Task ConfirmDeleteSectionAsync(ReminderSectionInfo current)
+    {
+        string message = ViewModel.IsPreview
+            ? current.Title
+            : string.Format(CultureInfo.CurrentCulture, ViewModel.Text("DeleteSectionConfirm"), current.Title);
+        if (await ConfirmDeleteAsync("DeleteSection", message))
+            await ViewModel.DeleteSectionAsync(current.Id);
+    }
+
+    private async Task ShowReorderSectionsDialogAsync()
+    {
+        var items = new System.Collections.ObjectModel.ObservableCollection<ReminderSectionInfo>(ViewModel.CurrentSections);
+        if (items.Count < 2)
+            return;
+
+        var listView = new ListView
+        {
+            ItemsSource = items,
+            CanDragItems = true,
+            CanReorderItems = true,
+            AllowDrop = true,
+            SelectionMode = ListViewSelectionMode.Single,
+            MaxHeight = 320,
+            MinWidth = 300,
+        };
+        listView.ItemTemplate = (DataTemplate)Microsoft.UI.Xaml.Markup.XamlReader.Load("""
+            <DataTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                <StackPanel Orientation="Horizontal" Spacing="10" Padding="4,6">
+                    <FontIcon FontSize="12" Glyph="&#xE700;" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
+                </StackPanel>
+            </DataTemplate>
+            """);
+
+        var panel = new StackPanel { Spacing = 8 };
+        panel.Children.Add(new TextBlock
+        {
+            Text = ViewModel.Text("ReorderSectionsHint"),
+            Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
+            Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
+        });
+        panel.Children.Add(listView);
+
+        var dialog = Dialog("ReorderSections", "Save", panel);
+        if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+            await ViewModel.ReorderSectionsAsync(items.Select(s => s.Id).ToList());
     }
 
     private async void ClearCompleted_Click(object sender, RoutedEventArgs args)

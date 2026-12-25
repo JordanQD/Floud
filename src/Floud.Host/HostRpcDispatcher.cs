@@ -443,6 +443,18 @@ internal sealed class HostRpcDispatcher
                 await backend.MoveReminderToSectionAsync(req.ListId, req.Id, req.SectionId).ConfigureAwait(false);
                 return null;
             }
+            case "Reminders.DeleteSection":
+            {
+                var req = HostJson.Deserialize<DeleteSectionRequest>(payload);
+                await backend.DeleteReminderSectionAsync(req.ListId, req.SectionId).ConfigureAwait(false);
+                return null;
+            }
+            case "Reminders.ReorderSections":
+            {
+                var req = HostJson.Deserialize<ReorderSectionsRequest>(payload);
+                await backend.ReorderReminderSectionsAsync(req.ListId, req.OrderedSectionIds).ConfigureAwait(false);
+                return null;
+            }
             case "Reminders.CreateList":
                 await backend.CreateReminderListAsync(HostJson.Deserialize<string>(payload)).ConfigureAwait(false);
                 return null;

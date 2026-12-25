@@ -340,4 +340,10 @@
   <data name="SettingsCloneRepoHeader" xml:space="preserve"><value>克隆此仓库</value></data>
   <data name="SettingsReportBugHeader" xml:space="preserve"><value>报告问题或提出建议</value></data>
   <data name="SettingsDependenciesHeader" xml:space="preserve"><value>依赖与参考</value></data>
+  <data name="DeleteSection" xml:space="preserve"><value>删除分区</value></data>
+  <data name="DeleteSectionConfirm" xml:space="preserve"><value>将从 iCloud 删除分区“{0}”以及其中的所有提醒事项。</value></data>
+  <data name="MoveSectionUp" xml:space="preserve"><value>上移</value></data>
+  <data name="MoveSectionDown" xml:space="preserve"><value>下移</value></data>
+  <data name="ReorderSections" xml:space="preserve"><value>调整分区顺序</value></data>
+  <data name="ReorderSectionsHint" xml:space="preserve"><value>拖动以调整此列表中的分区顺序</value></data>
 </root>

@@ -486,6 +486,10 @@ public sealed class LocalCloudBackend : IAsyncDisposable
         RunAsync(c => c.Reminders.RenameSectionAsync(sectionId, title));
     public Task MoveReminderToSectionAsync(string listId, string id, string? sectionId) =>
         RunAsync(c => c.Reminders.MoveToSectionAsync(listId, id, sectionId));
+    public Task DeleteReminderSectionAsync(string listId, string sectionId) =>
+        RunAsync(c => c.Reminders.DeleteSectionAsync(listId, sectionId));
+    public Task ReorderReminderSectionsAsync(string listId, IReadOnlyList<string> orderedSectionIds) =>
+        RunAsync(c => c.Reminders.ReorderSectionsAsync(listId, orderedSectionIds));
     public Task CreateReminderListAsync(string name) => RunAsync(c => c.Reminders.CreateListAsync(name));
     public Task<ReminderList?> CreateReminderListAsync(string name, string? colourName) => RunAsync(async c =>
     {

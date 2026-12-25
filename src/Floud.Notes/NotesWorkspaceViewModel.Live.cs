@@ -190,16 +190,15 @@ public sealed partial class NotesWorkspaceViewModel
         removableFolders = source.Where(folder => !IsTrashFolder(folder) && !IsDefaultFolder(folder) && folder.SharedBy is null && folder.Count == 0 && !parents.Contains(folder.Id))
             .Select(folder => folder.Id).ToHashSet();
         AllFolder.Count = source.Where(folder => !IsTrashFolder(folder)).Sum(folder => (int)folder.Count);
-        Folders.Clear();
-        Folders.Add(AllFolder);
+        var desiredFolders = new List<NotesFolder> { AllFolder };
         foreach (var folder in source.Where(folder => !IsTrashFolder(folder) && IsDefaultFolder(folder)))
-            Folders.Add(new NotesFolder(folder.Id, LocalizeFolderTitle(folder),
+            desiredFolders.Add(new NotesFolder(folder.Id, LocalizeFolderTitle(folder),
                 FolderKind.Folder, (int)folder.Count, folder.SharedBy, isDefault: true));
         foreach (var folder in ApplySavedFolderOrder(source.Where(folder => !IsTrashFolder(folder) && !IsDefaultFolder(folder))))
-            Folders.Add(new NotesFolder(folder.Id, LocalizeFolderTitle(folder),
+            desiredFolders.Add(new NotesFolder(folder.Id, LocalizeFolderTitle(folder),
                 FolderKind.Folder, (int)folder.Count, folder.SharedBy));
         foreach (var folder in source.Where(IsTrashFolder))
-            Folders.Add(new NotesFolder(folder.Id, LocalizeFolderTitle(folder),
+            desiredFolders.Add(new NotesFolder(folder.Id, LocalizeFolderTitle(folder),
                 FolderKind.Trash, (int)folder.Count, folder.SharedBy));
 
         var tags = await Account.ReadAsync(session => session.NoteTagsAsync());
@@ -207,22 +206,61 @@ public sealed partial class NotesWorkspaceViewModel
             return;
 
         tagNoteIds.Clear();
-        TagFolders.Clear();
+        var desiredTags = new List<NotesFolder>();
         if (tags is not null)
         {
             foreach (var group in tags)
             {
                 string tagId = "tag:" + group.Tag.ToLowerInvariant();
                 tagNoteIds[tagId] = group.NoteIds.ToHashSet(StringComparer.Ordinal);
-                TagFolders.Add(new NotesFolder(tagId, "#" + group.Tag, FolderKind.Tag, group.NoteIds.Count));
+                desiredTags.Add(new NotesFolder(tagId, "#" + group.Tag, FolderKind.Tag, group.NoteIds.Count));
             }
         }
 
-        SelectedFolder = Folders.FirstOrDefault(folder => folder.Id == selectedId)
+        bool foldersChanged = !AreFolderListsEqual(Folders, desiredFolders);
+        if (foldersChanged)
+        {
+            Folders.Clear();
+            foreach (var f in desiredFolders)
+                Folders.Add(f);
+        }
+
+        bool tagsChanged = !AreFolderListsEqual(TagFolders, desiredTags);
+        if (tagsChanged)
+        {
+            TagFolders.Clear();
+            foreach (var t in desiredTags)
+                TagFolders.Add(t);
+        }
+
+        NotesFolder nextSelected = Folders.FirstOrDefault(folder => folder.Id == selectedId)
             ?? TagFolders.FirstOrDefault(folder => folder.Id == selectedId)
             ?? AllFolder;
+        if (!ReferenceEquals(SelectedFolder, nextSelected))
+            SelectedFolder = nextSelected;
 
         await SearchLiveAsync(preferredId, silent);
+    }
+
+    private static bool AreFolderListsEqual(IList<NotesFolder> current, IList<NotesFolder> desired)
+    {
+        if (current.Count != desired.Count)
+            return false;
+        for (int i = 0; i < current.Count; i++)
+        {
+            var a = current[i];
+            var b = desired[i];
+            if (!string.Equals(a.Id, b.Id, StringComparison.Ordinal)
+                || !string.Equals(a.Name, b.Name, StringComparison.Ordinal)
+                || a.Kind != b.Kind
+                || a.Count != b.Count
+                || !string.Equals(a.SharedBy, b.SharedBy, StringComparison.Ordinal)
+                || a.IsDefault != b.IsDefault)
+            {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static IEnumerable<NoteFolder> ApplySavedFolderOrder(IEnumerable<NoteFolder> folders)
@@ -333,6 +371,8 @@ public sealed partial class NotesWorkspaceViewModel
             byte[]? bytes;
             if (thumbnailCache.TryGetValue(entry.Id, out var cached) && cached.Modified == modifiedKey)
             {
+                if (entry.Thumbnail is not null)
+                    continue;
                 bytes = cached.Bytes;
             }
             else if (attachmentPreviewCache.TryGetValue(attachmentId, out byte[]? cachedAttachment))

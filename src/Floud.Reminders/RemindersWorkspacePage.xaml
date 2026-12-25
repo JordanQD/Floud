@@ -646,7 +646,7 @@
                                                     FontSize="14"
                                                     FontWeight="SemiBold"
                                                     Foreground="{ThemeResource TextFillColorPrimaryBrush}"
-                                                    Text="{x:Bind Title, Mode=OneTime}" />
+                                                    Text="{x:Bind Title, Mode=OneWay}" />
                                                 <Button
                                                     Grid.Column="2"
                                                     Height="24"
@@ -657,8 +657,8 @@
                                                     BorderThickness="0"
                                                     Tag="{x:Bind SectionId, Mode=OneTime}"
                                                     Visibility="{x:Bind local:RemindersWorkspacePage.Show(CanRenameSection), Mode=OneTime}"
-                                                    Click="RenameSectionButton_Click">
-                                                    <FontIcon FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Glyph="&#xE70F;" />
+                                                    Click="SectionActionsButton_Click">
+                                                    <FontIcon FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Glyph="&#xE712;" />
                                                 </Button>
                                             </Grid>
                                         </Border>

@@ -554,15 +554,19 @@ public sealed partial class RemindersWorkspaceViewModel
         await Account.WriteAsync(session => session.CreateReminderSectionAsync(listId, title), queued: false);
     }
 
-    private async Task RenameSectionLiveAsync(string sectionId, string title)
-    {
-        await Account.WriteAsync(session => session.RenameReminderSectionAsync(sectionId, title), queued: false);
-    }
+    private Task<bool> RenameSectionLiveAsync(string sectionId, string title) =>
+        Account.WriteAsync(session => session.RenameReminderSectionAsync(sectionId, title), queued: false);
 
     private async Task MoveToSectionLiveAsync(ReminderEntry entry, string? sectionId)
     {
         await Account.WriteAsync(session => session.MoveReminderToSectionAsync(entry.ListId, entry.Id, sectionId), queued: false);
     }
+
+    private Task<bool> DeleteSectionLiveAsync(string listId, string sectionId) =>
+        Account.WriteAsync(session => session.DeleteReminderSectionAsync(listId, sectionId), queued: false);
+
+    private Task<bool> ReorderSectionsLiveAsync(string listId, IReadOnlyList<string> orderedSectionIds) =>
+        Account.WriteAsync(session => session.ReorderReminderSectionsAsync(listId, orderedSectionIds), queued: false);
 
     private async Task ReorderLiveAsync(string listId, string movedId, string? beforeId)
     {

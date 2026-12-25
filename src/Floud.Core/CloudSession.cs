@@ -459,6 +459,14 @@ public sealed class CloudSession : IAsyncDisposable
         ? hostClient.CallVoidAsync("Reminders.MoveToSection", new MoveToSectionRequest(listId, id, sectionId))
         : localBackend!.MoveReminderToSectionAsync(listId, id, sectionId);
 
+    public Task DeleteReminderSectionAsync(string listId, string sectionId) => hostClient is not null
+        ? hostClient.CallVoidAsync("Reminders.DeleteSection", new DeleteSectionRequest(listId, sectionId))
+        : localBackend!.DeleteReminderSectionAsync(listId, sectionId);
+
+    public Task ReorderReminderSectionsAsync(string listId, IReadOnlyList<string> orderedSectionIds) => hostClient is not null
+        ? hostClient.CallVoidAsync("Reminders.ReorderSections", new ReorderSectionsRequest(listId, [.. orderedSectionIds]))
+        : localBackend!.ReorderReminderSectionsAsync(listId, orderedSectionIds);
+
     public Task CreateReminderListAsync(string name) => hostClient is not null
         ? hostClient.CallVoidAsync("Reminders.CreateList", name)
         : localBackend!.CreateReminderListAsync(name);

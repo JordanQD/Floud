@@ -94,16 +94,28 @@ public sealed record ReminderRow(
 
 public sealed class ReminderRowGroup : ObservableCollection<ReminderRow>
 {
+    private string title;
+
     public ReminderRowGroup(string key, string title, string? sectionId = null, string? colorHex = null)
     {
         Key = key;
-        Title = title;
+        this.title = title;
         SectionId = sectionId;
         ColorHex = colorHex;
     }
 
     public string Key { get; }
-    public string Title { get; }
+    public string Title
+    {
+        get => title;
+        set
+        {
+            if (string.Equals(title, value, StringComparison.Ordinal))
+                return;
+            title = value;
+            OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(nameof(Title)));
+        }
+    }
     public string? SectionId { get; }
     public string? ColorHex { get; }
     public bool CanRenameSection => !string.IsNullOrWhiteSpace(SectionId);

@@ -192,6 +192,8 @@ public sealed record SetReminderUrlRequest(string Id, string? Url);
 public sealed record SetReminderEarlyAlertRequest(string Id, long? Count, long? Unit);
 public sealed record CreateSectionRequest(string ListId, string Title);
 public sealed record MoveToSectionRequest(string ListId, string Id, string? SectionId);
+public sealed record DeleteSectionRequest(string ListId, string SectionId);
+public sealed record ReorderSectionsRequest(string ListId, string[] OrderedSectionIds);
 public sealed record CreateReminderListRequest(string Name, string? ColourName);
 public sealed record ColourReminderListRequest(string Id, string Colour);
 public sealed record SetReminderListSortingRequest(string ListId, string Sorting);
