@@ -62,15 +62,15 @@ jobs:
 
       - name: Build and sign MSIX (${{ matrix.arch }})
         env:
-          SIGNING_CERT_BASE64: ${{ secrets.SIGNING_CERT_BASE64 }}
+          SIGNING_CERT_PFX_BASE64: ${{ secrets.SIGNING_CERT_PFX_BASE64 }}
           SIGNING_CERT_PASSWORD: ${{ secrets.SIGNING_CERT_PASSWORD }}
         run: |
           $ErrorActionPreference = 'Stop'
           $certFile = Join-Path $env:RUNNER_TEMP 'floud-signing.pfx'
           $outDir = Join-Path $env:GITHUB_WORKSPACE 'artifacts/release'
           try {
-            if (-not [string]::IsNullOrWhiteSpace($env:SIGNING_CERT_BASE64)) {
-              [IO.File]::WriteAllBytes($certFile, [Convert]::FromBase64String($env:SIGNING_CERT_BASE64.Trim()))
+            if (-not [string]::IsNullOrWhiteSpace($env:SIGNING_CERT_PFX_BASE64)) {
+              [IO.File]::WriteAllBytes($certFile, [Convert]::FromBase64String($env:SIGNING_CERT_PFX_BASE64.Trim()))
               pwsh -NoProfile -File ./scripts/package-msix.ps1 `
                 -Configuration Release `
                 -Architecture ${{ matrix.arch }} `
@@ -79,7 +79,7 @@ jobs:
                 -ReleaseFileName `
                 -OutputDir $outDir
             } else {
-              Write-Warning 'SIGNING_CERT_BASE64 secret is not configured; building unsigned MSIX.'
+              Write-Warning 'SIGNING_CERT_PFX_BASE64 secret is not configured; building unsigned MSIX.'
               pwsh -NoProfile -File ./scripts/package-msix.ps1 `
                 -Configuration Release `
                 -Architecture ${{ matrix.arch }} `
