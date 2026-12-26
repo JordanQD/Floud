@@ -12,7 +12,7 @@
 <p align="center">
   <a href="https://github.com/JordanQD/Floud/releases"><img src="https://img.shields.io/github/v/release/JordanQD/Floud?include_prereleases&label=Release" alt="Release" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPLv3-blue.svg" alt="License: GPL v3" /></a>
-  <img src="https://img.shields.io/badge/Platform-Windows%2011%20(x64)-0078D6.svg" alt="Platform: Windows 11 x64" />
+  <img src="https://img.shields.io/badge/Platform-Windows%2011%20(x64%20%7C%20ARM64)-0078D6.svg" alt="Platform: Windows 11 x64 / ARM64" />
   <img src="https://img.shields.io/badge/UI-WinUI%203-512BD4.svg" alt="WinUI 3" />
 </p>
 
@@ -58,17 +58,16 @@ Floud 将 **Floud Notes（备忘录）** 与 **Floud Reminders（提醒事项）
 ## 下载与安装
 
 ### 系统要求
-- **操作系统**：Windows 11（64 位 / x64，Build 22000 及以上）
-- **运行库**：首次运行前请确保已安装 [Visual C++ v14 (x64) 运行库](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist/)（底层原生引擎依赖 `VCRUNTIME140.dll`）
+- **操作系统**：Windows 11（x64 或 ARM64，Build 22000 及以上）
+- **运行库**：首次运行前请确保已安装 [Visual C++ v14 运行库](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist/)（底层原生引擎依赖 `VCRUNTIME140.dll`）
 
 ### 安装步骤
-1. 前往 [GitHub Releases](https://github.com/JordanQD/Floud/releases) 下载最新版本的 `.msix` 安装包。
+1. 前往 [GitHub Releases](https://github.com/JordanQD/Floud/releases) 下载对应架构的 `.msix` 安装包（`x64` 或 `arm64`）。
 2. 由于当前使用自签名证书发布，**首次安装**需要先信任安装包内置的数字证书，请按照 **[安装教程](docs/INSTALL.md)** 完成证书信任与安装。
 3. 后续版本更新时，直接双击新版 `.msix` 覆盖安装即可，无需重复信任证书。
 
-### 已知说明
-- 当前版本一次仅支持 Notes 或 Reminders 其中一个窗口连接共享的 iCloud 资料库；切换另一端时关闭当前窗口即可，登录会话会自动保留。
-- ARM64 原生支持计划在后续版本中提供。
+### 多窗口并行说明
+- Floud 内置共享的本地后台宿主 `Floud.Host`，**Floud Notes 与 Floud Reminders 支持同时打开并共用同一套 iCloud 登录会话**，互不冲突。
 
 ---
 
