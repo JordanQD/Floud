@@ -65,6 +65,7 @@ $buildArgs = @(
 )
 $buildArgs += "-p:FloudSelfContained=$($SelfContained.IsPresent.ToString().ToLowerInvariant())"
 $originalPassword = $env:PackageCertificatePassword
+$importedThumbprint = $null
 try {
     if ($skipSigning) {
         $buildArgs += "-p:AppxPackageSigningEnabled=false"
@@ -72,8 +73,11 @@ try {
         $buildArgs += @("-p:AppxPackageSigningEnabled=true", "-p:PackageCertificateThumbprint=$thumbprint")
     } else {
         $CertPath = (Resolve-Path -LiteralPath $CertPath).Path
-        $env:PackageCertificatePassword = $CertPassword
-        $buildArgs += @("-p:AppxPackageSigningEnabled=true", "-p:PackageCertificateThumbprint=", "-p:PackageCertificateKeyFile=$CertPath")
+        $securePwd = ConvertTo-SecureString -String $CertPassword -Force -AsPlainText
+        $importedCert = Import-PfxCertificate -FilePath $CertPath -CertStoreLocation "Cert:\CurrentUser\My" -Password $securePwd
+        $importedThumbprint = $importedCert.Thumbprint
+        Write-Output "Imported signing certificate: $($importedCert.Subject) (Thumbprint: $importedThumbprint)"
+        $buildArgs += @("-p:AppxPackageSigningEnabled=true", "-p:PackageCertificateThumbprint=$importedThumbprint", "-p:PackageCertificateKeyFile=")
     }
 
     & dotnet @buildArgs
@@ -82,6 +86,9 @@ try {
     }
 } finally {
     $env:PackageCertificatePassword = $originalPassword
+    if ($importedThumbprint) {
+        Remove-Item -LiteralPath "Cert:\CurrentUser\My\$importedThumbprint" -ErrorAction SilentlyContinue
+    }
 }
 
 $package = Get-Item -LiteralPath $outputMsix
