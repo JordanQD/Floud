@@ -19,17 +19,17 @@ public sealed partial class FloudFloatingToast : UserControl
     public FloudFloatingToast()
     {
         InitializeComponent();
-        ToastBar.Translation = new Vector3(0, 0, 32);
         autoDismissTimer = DispatcherQueue.CreateTimer();
         autoDismissTimer.IsRepeating = false;
         autoDismissTimer.Tick += (_, _) => Dismiss();
         Loaded += (_, _) =>
         {
-            if (ToastBar.Shadow is null && Parent is UIElement parent)
+            if (ToastHost.Shadow is null && Parent is UIElement parent)
             {
                 var shadow = new ThemeShadow();
                 shadow.Receivers.Add(parent);
-                ToastBar.Shadow = shadow;
+                ToastHost.Shadow = shadow;
+                ToastHost.Translation = new Vector3(0, 0, 32);
             }
         };
     }
@@ -104,7 +104,7 @@ public sealed partial class FloudFloatingToast : UserControl
         Vector3KeyFrameAnimation slideOut = compositor.CreateVector3KeyFrameAnimation();
         slideOut.Target = "Translation";
         slideOut.Duration = TimeSpan.FromMilliseconds(160);
-        slideOut.InsertKeyFrame(1.0f, new Vector3(0f, 16f, 0f), ease);
+        slideOut.InsertKeyFrame(1.0f, new Vector3(0f, 16f, 32f), ease);
 
         ScalarKeyFrameAnimation fadeOut = compositor.CreateScalarKeyFrameAnimation();
         fadeOut.Target = "Opacity";
@@ -124,7 +124,7 @@ public sealed partial class FloudFloatingToast : UserControl
                 ToastBar.IsOpen = false;
                 Visibility = Visibility.Collapsed;
                 isClosing = false;
-                visual.Properties.InsertVector3("Translation", Vector3.Zero);
+                visual.Properties.InsertVector3("Translation", new Vector3(0f, 0f, 32f));
                 visual.Opacity = 1.0f;
                 var dismissed = currentDismissed;
                 currentDismissed = null;
@@ -148,8 +148,8 @@ public sealed partial class FloudFloatingToast : UserControl
         Vector3KeyFrameAnimation slideIn = compositor.CreateVector3KeyFrameAnimation();
         slideIn.Target = "Translation";
         slideIn.Duration = TimeSpan.FromMilliseconds(200);
-        slideIn.InsertKeyFrame(0.0f, new Vector3(0f, 16f, 0f));
-        slideIn.InsertKeyFrame(1.0f, Vector3.Zero, ease);
+        slideIn.InsertKeyFrame(0.0f, new Vector3(0f, 16f, 32f));
+        slideIn.InsertKeyFrame(1.0f, new Vector3(0f, 0f, 32f), ease);
 
         ScalarKeyFrameAnimation fadeIn = compositor.CreateScalarKeyFrameAnimation();
         fadeIn.Target = "Opacity";

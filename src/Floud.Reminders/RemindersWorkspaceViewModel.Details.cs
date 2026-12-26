@@ -230,10 +230,6 @@ public sealed partial class RemindersWorkspaceViewModel
     public async Task OpenDetailsAsync(ReminderEntry entry, bool openPane = true)
     {
         int request = ++detailRequest;
-        IsCreatingDraft = false;
-        SelectedReminder = entry;
-        if (openPane)
-            IsInspectorOpen = true;
         DetailError = string.Empty;
         NewTagInput = string.Empty;
 
@@ -263,6 +259,12 @@ public sealed partial class RemindersWorkspaceViewModel
         DetailLocationText = meta?.LocationText ?? string.Empty;
         DetailMessagingText = !string.IsNullOrWhiteSpace(meta?.MessagingText) ? Format("MessagingPrefix", meta.MessagingText) : string.Empty;
         DetailImageAttachmentIds = [];
+
+        IsCreatingDraft = false;
+        SelectedReminder = entry;
+        if (openPane)
+            IsInspectorOpen = true;
+        OnPropertyChanged(nameof(SelectedReminder));
 
         if (IsPreview || !Account.ShowLibrary)
             return;

@@ -2,7 +2,7 @@
 param(
     [ValidateSet("Release", "Debug")]
     [string]$Configuration = "Release",
-    [ValidateSet("x64")]
+    [ValidateSet("x64", "ARM64")]
     [string]$Architecture = "x64",
     [switch]$SelfContained = $true,
     [switch]$StoreUpload,
@@ -10,6 +10,7 @@ param(
     [string]$CertPassword = "password",
     [switch]$GenerateCert,
     [switch]$Unsigned,
+    [switch]$ReleaseFileName,
     [string]$OutputDir = ""
 )
 
@@ -44,10 +45,16 @@ if ($useSharedCertificate) {
 [xml]$manifest = Get-Content -Raw -LiteralPath $manifestPath
 $version = $manifest.Package.Identity.Version
 $signatureLabel = if ($useSharedCertificate) { "Jordan_QD" } elseif ($skipSigning) { "unsigned" } else { "custom" }
-$outputMsix = Join-Path $OutputDir ("Floud_{0}_{1}_{2}_{3}.msix" -f $version, $Configuration, $Architecture, $signatureLabel)
+$archFileTag = $Architecture.ToLowerInvariant()
+$outputMsix = if ($ReleaseFileName) {
+    Join-Path $OutputDir ("Floud_{0}_{1}.msix" -f $version, $archFileTag)
+} else {
+    Join-Path $OutputDir ("Floud_{0}_{1}_{2}_{3}.msix" -f $version, $Configuration, $Architecture, $signatureLabel)
+}
 $buildArgs = @(
     "build", $projectPath, "-c", $Configuration, "--nologo", "-v:minimal",
     "-p:Platform=$Architecture",
+    "-p:RuntimeIdentifier=win-$archFileTag",
     "-p:UseProductionPackageIdentity=true",
     "-p:GenerateAppxPackageOnBuild=true",
     "-p:UapAppxPackageBuildMode=SideloadOnly",
@@ -83,6 +90,12 @@ if ($useSharedCertificate) {
     if ($signature.SignerCertificate.Thumbprint -ne $thumbprint -or $signature.Status -ne "Valid") {
         throw "The finished MSIX did not verify with the shared $publisher certificate: $($signature.StatusMessage)"
     }
+} elseif (-not $skipSigning) {
+    $signature = Get-AuthenticodeSignature -LiteralPath $package.FullName
+    if (-not $signature.SignerCertificate) {
+        throw "The finished MSIX is not signed: $($signature.StatusMessage)"
+    }
+    Write-Output "Signer: $($signature.SignerCertificate.Subject) (Thumbprint: $($signature.SignerCertificate.Thumbprint), Status: $($signature.Status))"
 }
 
 Write-Output "Package: $($package.FullName)"

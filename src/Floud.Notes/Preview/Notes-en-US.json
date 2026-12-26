@@ -1,16 +1,20 @@
 {
   "folders": [
     {
-      "id": "work",
-      "name": "Work"
+      "id": "notes",
+      "name": "Notes"
     },
     {
-      "id": "research",
-      "name": "Research"
+      "id": "design",
+      "name": "Design Studio"
     },
     {
-      "id": "personal",
-      "name": "Personal"
+      "id": "travel",
+      "name": "Travel Journal"
+    },
+    {
+      "id": "reading",
+      "name": "Reading List"
     },
     {
       "id": "archive-folder",
@@ -19,56 +23,56 @@
   ],
   "notes": [
     {
-      "id": "weekly",
-      "folderId": "work",
-      "title": "Weekly planning",
-      "body": "Review the workshop outline and confirm the remaining items.\n\nMonday\nReview the reading list and choose two examples for the workshop.\n\nWednesday\nShare the revised outline and collect feedback.\n\nFriday\nSet aside an hour to turn the feedback into next week’s plan.",
-      "modified": "2026-11-28T09:20:00+08:00",
+      "id": "kyoto-trip",
+      "folderId": "travel",
+      "title": "Autumn in Kyoto · Itinerary",
+      "body": "Start at 7:00 AM along the Philosopher's Path toward Nanzen-ji before the crowds arrive, with a pour-over stop at Blue Bottle.\n\nHighlights\n• Morning: Nanzen-ji Aqueduct & Eikan-do maples\n• Afternoon: Kamo River walk & Keibunsha bookstore\n• Evening: Counter seats in Pontocho (reserve one week ahead)\n\n#travel #photography",
+      "modified": "2026-12-26T10:15:00+08:00",
       "isPinned": true
     },
     {
-      "id": "trip",
-      "folderId": "personal",
-      "title": "Weekend day trip",
-      "body": "Take the early train and follow the trail from the north entrance.\n\nPack water, a light jacket and a notebook. Save the trail map before leaving.",
-      "modified": "2026-11-25T16:10:00+08:00",
+      "id": "desk-setup",
+      "folderId": "design",
+      "title": "Minimalist Workspace Refresh",
+      "body": "Focus on calm visual hierarchy: zero visible cables, matte anodized aluminum paired with warm walnut.\n\n• 4K display paired with Mica translucency and a warm monitor light bar\n• Consolidate frequent actions into predictable keyboard shortcuts\n• Route audio interface under the desk tray\n\n#design #workflow",
+      "modified": "2026-12-25T19:40:00+08:00",
       "isPinned": true
     },
     {
-      "id": "workshop",
-      "folderId": "research",
-      "title": "Workshop reading list",
-      "body": "Compare the two case studies and note what each team measured.\n\nBring one discussion question for each case.",
-      "modified": "2026-11-29T14:55:00+08:00"
+      "id": "coffee-brew",
+      "folderId": "notes",
+      "title": "Light Roast Pour-Over Recipe",
+      "body": "Ethiopia Yirgacheffe · Washed\n\n15g dose / 92°C water / 1:15 ratio\n0:00 Bloom 35g for 30s\n0:30 Circular pour to 135g\n1:15 Gentle second pour to 225g, total drawdown ~2:05.\n\nClean jasmine aroma with crisp bergamot finish. #life",
+      "modified": "2026-12-25T08:30:00+08:00"
     },
     {
-      "id": "grocery",
-      "folderId": "personal",
-      "title": "Grocery list",
-      "body": "Oats, apples, coffee and sparkling water.\n\nCheck whether the shop has fresh sourdough.",
-      "modified": "2026-11-27T18:35:00+08:00"
+      "id": "book-notes",
+      "folderId": "reading",
+      "title": "The Design of Everyday Things",
+      "body": "Great design needs no manual — affordances, signifiers, and timely feedback work together to build effortless intuition.\n\nWhen users make mistakes, the system usually failed to make state and constraints visible.\n\n#books #design",
+      "modified": "2026-12-23T22:10:00+08:00"
     },
     {
-      "id": "ideas",
-      "folderId": "work",
-      "title": "Ideas for the next review",
-      "body": "Start the review with a short example and end with one decision for the team.",
-      "modified": "2026-11-26T11:30:00+08:00"
+      "id": "reading-list",
+      "folderId": "reading",
+      "title": "Annual Reading Shelf",
+      "body": "1. The Timeless Way of Building — Christopher Alexander\n2. Grid Systems in Graphic Design — Josef Müller-Brockmann\n3. Out of Control — Kevin Kelly\n4. Designing Design — Kenya Hara\n\nSummarize three transferable mental models after each book. #books",
+      "modified": "2026-12-21T15:20:00+08:00"
     },
     {
       "id": "locked",
-      "folderId": "personal",
-      "title": "Private reference",
+      "folderId": "notes",
+      "title": "Private Recovery Keys",
       "body": "",
-      "modified": "2026-11-24T08:00:00+08:00",
+      "modified": "2026-12-19T09:00:00+08:00",
       "isLocked": true
     },
     {
       "id": "archive",
-      "folderId": "work",
-      "title": "Earlier workshop outline",
-      "body": "A previous draft with three session topics.",
-      "modified": "2026-11-21T10:15:00+08:00",
+      "folderId": "archive-folder",
+      "title": "Early Kansai Draft",
+      "body": "Initial five-day Kansai itinerary draft, merged into the updated Kyoto journal.",
+      "modified": "2026-12-12T11:05:00+08:00",
       "isTrashed": true
     }
   ]

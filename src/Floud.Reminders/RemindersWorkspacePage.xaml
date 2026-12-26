@@ -580,6 +580,13 @@
                         <TextBlock x:Uid="Loading" Style="{StaticResource FloudSecondaryTextStyle}" />
                     </StackPanel>
 
+                    <!-- Floating transient toast centered strictly within the reminder list column -->
+                    <uiControls:FloudFloatingToast
+                        x:Name="FloatingToast"
+                        Grid.Row="2"
+                        Margin="16,0,16,12"
+                        Canvas.ZIndex="10" />
+
                     <!-- Quick-Add Bar with natural-language live preview -->
                     <StackPanel
                         Grid.Row="3"
@@ -673,9 +680,6 @@
                     Visibility="Collapsed" />
                 </Grid>
                 <ui:CloudSettingsView x:Name="SettingsView" Visibility="Collapsed" />
-                <uiControls:FloudFloatingToast
-                    x:Name="FloatingToast"
-                    Margin="24,0,24,68" />
             </Grid>
         </uiControls:FloudSidebarView>
 

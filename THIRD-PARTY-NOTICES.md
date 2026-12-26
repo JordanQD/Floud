@@ -41,7 +41,7 @@ Floud is distributed with open-source components and references the following pr
 - **Usage**: TitleBar search and overhanging sync button UX pattern reference.
 
 ### WinUIRichEditor
-- **Repository**: https://github.com/centwon/WinUIRichEditor
+- **Repository**: https://github.com/centwon/WinUIRichEditor (with interactive checklist extensions maintained at https://github.com/JordanQD/WinUIRichEditor)
 - **License**: MIT License
 - **Usage**: Rich text editor control used in Floud Notes.
 

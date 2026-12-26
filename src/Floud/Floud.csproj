@@ -3,7 +3,7 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>$(FloudWindowsTargetFramework)</TargetFramework>
     <TargetPlatformMinVersion>$(FloudWindowsMinVersion)</TargetPlatformMinVersion>
-    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <RuntimeIdentifier>$(FloudRuntimeIdentifier)</RuntimeIdentifier>
     <UseWinUI>true</UseWinUI>
     <WinUISDKReferences>false</WinUISDKReferences>
     <EnableMsixTooling>true</EnableMsixTooling>

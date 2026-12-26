@@ -1,16 +1,20 @@
 {
   "folders": [
     {
-      "id": "work",
-      "name": "工作"
+      "id": "notes",
+      "name": "备忘录"
     },
     {
-      "id": "research",
-      "name": "调研"
+      "id": "design",
+      "name": "设计灵感"
     },
     {
-      "id": "personal",
-      "name": "个人"
+      "id": "travel",
+      "name": "旅行手记"
+    },
+    {
+      "id": "reading",
+      "name": "阅读与书单"
     },
     {
       "id": "archive-folder",
@@ -19,56 +23,56 @@
   ],
   "notes": [
     {
-      "id": "weekly",
-      "folderId": "work",
-      "title": "本周计划",
-      "body": "核对工作坊大纲，确认剩余事项。\n\n周一\n检查阅读清单，挑选两个工作坊案例。\n\n周三\n分享修订后的大纲，收集反馈。\n\n周五\n留出一小时，把反馈整理成下周计划。",
-      "modified": "2026-11-28T09:20:00+08:00",
+      "id": "kyoto-trip",
+      "folderId": "travel",
+      "title": "京都秋日漫游手记",
+      "body": "清早七点沿哲学之道步行至南禅寺，避开人流，顺路在 Blue Bottle 喝一杯手冲。\n\n路线备忘\n• 上午：南禅寺水路阁 → 永观堂红叶\n• 午后：鸭川沿岸散步、惠文社一乘寺店\n• 傍晚：先斗町晚餐，提前一周预约吧台位\n\n#旅行 #摄影",
+      "modified": "2026-12-26T10:15:00+08:00",
       "isPinned": true
     },
     {
-      "id": "trip",
-      "folderId": "personal",
-      "title": "周末短途旅行",
-      "body": "坐早班车，从北入口沿步道出发。\n\n带水、薄外套和笔记本。出发前离线保存步道地图。",
-      "modified": "2026-11-25T16:10:00+08:00",
+      "id": "desk-setup",
+      "folderId": "design",
+      "title": "极简桌面与工作流改造",
+      "body": "以「无视觉干扰」为核心，减少线缆暴露，统一铝合金与胡桃木材质。\n\n• 4K 高分屏配合 Mica 亚克力半透明窗口，夜间使用低亮度暖光屏幕挂灯\n• 将常用快捷操作统一收敛至键盘快捷键\n• 音频接口隐藏于桌下理线槽\n\n#设计 #效率",
+      "modified": "2026-12-25T19:40:00+08:00",
       "isPinned": true
     },
     {
-      "id": "workshop",
-      "folderId": "research",
-      "title": "工作坊阅读清单",
-      "body": "比较两个案例，记录各团队采用的衡量方式。\n\n每个案例准备一道讨论题。",
-      "modified": "2026-11-29T14:55:00+08:00"
+      "id": "coffee-brew",
+      "folderId": "notes",
+      "title": "浅烘手冲萃取参数",
+      "body": "埃塞俄比亚耶加雪菲 · 水洗处理\n\n粉量 15g / 水温 92°C / 粉水比 1:15\n0:00 闷蒸 35g（30 秒）\n0:30 中心绕圈注水至 135g\n1:15 第二段轻柔注水至 225g，总时长约 2:05。\n\n尾段花香与柑橘酸质非常干净。#生活",
+      "modified": "2026-12-25T08:30:00+08:00"
     },
     {
-      "id": "grocery",
-      "folderId": "personal",
-      "title": "采购清单",
-      "body": "燕麦、苹果、咖啡和气泡水。\n\n看看店里有没有新鲜的酸面包。",
-      "modified": "2026-11-27T18:35:00+08:00"
+      "id": "book-notes",
+      "folderId": "reading",
+      "title": "《设计心理学》核心摘录",
+      "body": "好的设计不需要说明书——示能（Affordance）、意符（Signifier）与即时反馈共同构成了直觉体验。\n\n当用户犯错时，往往不是用户的问题，而是系统没有把状态和约束清晰地呈现出来。\n\n#书单 #设计",
+      "modified": "2026-12-23T22:10:00+08:00"
     },
     {
-      "id": "ideas",
-      "folderId": "work",
-      "title": "下次评审的想法",
-      "body": "用一个简短案例开启评审，最后形成一项团队决定。",
-      "modified": "2026-11-26T11:30:00+08:00"
+      "id": "reading-list",
+      "folderId": "reading",
+      "title": "年度精读清单",
+      "body": "1. 《建筑的永恒之道》— 克里斯托弗·亚历山大\n2. 《平面设计中的网格系统》— 约瑟夫·米勒-布罗克曼\n3. 《失控》— 凯文·凯利\n4. 《东京一年》— 蒋方舟\n\n每读完一本整理三点可迁移的思考模型。#书单",
+      "modified": "2026-12-21T15:20:00+08:00"
     },
     {
       "id": "locked",
-      "folderId": "personal",
-      "title": "私人参考",
+      "folderId": "notes",
+      "title": "私人备份与恢复密钥",
       "body": "",
-      "modified": "2026-11-24T08:00:00+08:00",
+      "modified": "2026-12-19T09:00:00+08:00",
       "isLocked": true
     },
     {
       "id": "archive",
-      "folderId": "work",
-      "title": "早期工作坊大纲",
-      "body": "曾用草稿，包含三个议题。",
-      "modified": "2026-11-21T10:15:00+08:00",
+      "folderId": "archive-folder",
+      "title": "早期版本行程草稿",
+      "body": "最初的五日关西行程草稿，已合并至新版京都手记。",
+      "modified": "2026-12-12T11:05:00+08:00",
       "isTrashed": true
     }
   ]

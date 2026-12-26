@@ -1,73 +1,139 @@
-# Floud
+<p align="center">
+  <img src="assets/icons/Floud.svg" width="96" height="96" alt="Floud" />
+</p>
 
-在 Windows 上，以原生体验使用你的 iCloud。
+<h1 align="center">Floud</h1>
 
-Floud Notes 和 Floud Reminders 是两个独立的 WinUI 3 应用。两个应用共用 Fluent 主题和 Skykeep 基础设施。Notes 提供三栏界面，Reminders 提供双栏界面。两个应用均有显式启用的示例预览。
+<p align="center">
+  在 Windows 11 上，以原生 Fluent Design 体验使用你的 iCloud 备忘录与提醒事项。<br />
+  Native WinUI 3 iCloud Notes &amp; Reminders clients for Windows 11.
+</p>
 
-## 本地构建和启动
+<p align="center">
+  <a href="https://github.com/JordanQD/Floud/releases"><img src="https://img.shields.io/github/v/release/JordanQD/Floud?include_prereleases&label=Release" alt="Release" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPLv3-blue.svg" alt="License: GPL v3" /></a>
+  <img src="https://img.shields.io/badge/Platform-Windows%2011%20(x64)-0078D6.svg" alt="Platform: Windows 11 x64" />
+  <img src="https://img.shields.io/badge/UI-WinUI%203-512BD4.svg" alt="WinUI 3" />
+</p>
 
-需要 Windows 11 x64、.NET 10 SDK、Windows App Runtime 2.7.0，以及用于部署开发包的 WinApp CLI 0.8.0 或兼容版本。开发包部署使用 Windows 开发人员模式。
+---
 
-连接 iCloud 还需要 Visual C++ v14 x64 运行库。Skykeep 的原生引擎依赖其中的 `VCRUNTIME140.dll`。在干净的 Windows 上先安装微软提供的运行库，再启动 Floud。 [微软下载说明](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist/)
+> **声明**：Floud 是独立第三方开源客户端，与 Apple Inc. 无任何隶属、背书或赞助关系。Floud **不设任何开发者服务器，不收集任何遥测数据**，你的账户凭据与所有资料仅在你的设备与 Apple 官方 iCloud 服务器之间直连通信。详情见 [隐私政策](PRIVACY.md)。
 
-应用通过 `Floud.Core` 精确依赖 `Skykeep.Windows.SDK` **0.2.1-win.2**。`NuGet.Config` 将 `SkykeepSdk` 源指向同级 SDK 仓库中的 `artifacts/nuget`。从 SDK 的 **Build Windows SDK** 工作流下载 `skykeep-windows-sdk-nuget-from-native` 产物，将其中的 `Skykeep.Windows.SDK.0.2.1-win.2.nupkg` 放入该目录。单独检出应用时，将包源指向解压后包含该文件的目录即可。NuGet 包自带 Windows x64 原生引擎。 [SDK 仓库](https://github.com/JordanQD/iCloud-Windows-SDK) · [打包工作流](https://github.com/JordanQD/iCloud-Windows-SDK/actions/runs/49967686877)
+## 界面预览
 
-在 `Floud.App` 中执行整个解决方案的构建。
+### Floud Notes（备忘录）
+
+![Floud Notes 主界面](docs/assets/备忘录-主要页面.png)
+
+### Floud Reminders（提醒事项）
+
+![Floud Reminders 主界面](docs/assets/提醒事项-主要页面.png)
+
+### 设置与同步
+
+![Floud 设置页面](docs/assets/提醒事项-设置.png)
+
+## 主要特性
+
+Floud 将 **Floud Notes（备忘录）** 与 **Floud Reminders（提醒事项）** 打包为同一套 WinUI 3 原生应用，安装后在开始菜单分别提供独立入口，共享 iCloud 会话与后台同步宿主。
+
+### Floud Notes（备忘录）
+- **三栏原生布局**：可折叠文件夹与 `#标签` 侧栏、支持置顶与按日期分组的备忘录列表、流畅的富文本编辑区。
+- **完整富文本与清单**：支持标题/小标题/正文样式、粗体/斜体/下划线/删除线、项目符号/编号列表、**原生交互式复选框清单**、表格编辑与附件查看。
+- **安全与搜索**：支持锁定备忘录（仅内存解密，明文不落盘）、全局快速搜索、废纸篓恢复与永久删除。
+
+### Floud Reminders（提醒事项）
+- **智能列表与自定义列表**：支持「今天」「计划」「全部」「旗标」「已完成」及 `#标签` 筛选，自定义列表支持图标与颜色。
+- **分区管理与子任务**：支持创建、重命名、删除、上下移动与拖拽排序分区，支持嵌套子任务、优先级、重复规则、提前提醒与 URL 链接。
+- **自适应详情面板**：宽屏常驻右侧详情编辑栏，窄屏自动切换为弹窗；支持底部快速新建与后台到期 Windows 通知。
+
+### 通用体验
+- **Windows 11 原生质感**：Mica 材质、深浅色自适应、系统强调色跟随、流畅的切换与排序动画。
+- **中英双语**：完整支持简体中文与英文界面。
+- **本地离线缓存与后台同步**：可选开启 `Floud.Host` 后台宿主，开机自启并同步待上传队列与提醒通知。
+
+---
+
+## 下载与安装
+
+### 系统要求
+- **操作系统**：Windows 11（64 位 / x64，Build 22000 及以上）
+- **运行库**：首次运行前请确保已安装 [Visual C++ v14 (x64) 运行库](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist/)（底层原生引擎依赖 `VCRUNTIME140.dll`）
+
+### 安装步骤
+1. 前往 [GitHub Releases](https://github.com/JordanQD/Floud/releases) 下载最新版本的 `.msix` 安装包。
+2. 由于当前使用自签名证书发布，**首次安装**需要先信任安装包内置的数字证书，请按照 **[安装教程](docs/INSTALL.md)** 完成证书信任与安装。
+3. 后续版本更新时，直接双击新版 `.msix` 覆盖安装即可，无需重复信任证书。
+
+### 已知说明
+- 当前版本一次仅支持 Notes 或 Reminders 其中一个窗口连接共享的 iCloud 资料库；切换另一端时关闭当前窗口即可，登录会话会自动保留。
+- ARM64 原生支持计划在后续版本中提供。
+
+---
+
+## 本地构建与开发
+
+### 环境要求
+- Windows 11 x64
+- .NET 10 SDK
+- Windows App Runtime 2.7.0
+- WinApp CLI 0.8.0 或兼容版本（开启 Windows 开发人员模式以部署开发包）
+
+### 依赖包说明
+`Floud` 依赖以下两个自维护 NuGet 包（版本定义于 [Directory.Packages.props](Directory.Packages.props)，包源配置于 [NuGet.Config](NuGet.Config)）：
+- **`Skykeep.Windows.SDK` (`0.3.0-win.3`)**：支持 Windows x64 与 ARM64，来自 [JordanQD/iCloud-Windows-SDK](https://github.com/JordanQD/iCloud-Windows-SDK) Releases。
+- **`WinUIRichEditor` (`1.4.2-floud.9`)**：带原生清单支持的 fork，来自 [JordanQD/WinUIRichEditor](https://github.com/JordanQD/WinUIRichEditor) Releases。
+
+首次构建前运行一键还原脚本自动拉取依赖包至 `artifacts/nuget`：
 
 ```powershell
-dotnet build ./Floud.slnx -c Release -p:Platform=x64
+pwsh -NoProfile -File ./scripts/restore-packages.ps1
 ```
 
-可以单独构建包含 Notes、Reminders 和后台宿主的应用项目。
+### 构建命令
 
 ```powershell
+# 构建整个解决方案
+dotnet build ./Floud.slnx -c Release -p:Platform=x64
+
+# 仅构建主应用项目（含 Notes、Reminders 与 Floud.Host）
 dotnet build ./src/Floud/Floud.csproj -c Release -p:Platform=x64
 ```
 
-在 VS 打开 `Floud.slnx`，选 `x64`，并将 **Floud** 主项目设为启动项目。在运行下拉框选择启动配置：
+### 运行与调试
 
-| 启动配置 | 打开的窗口 |
-| --- | --- |
-| **Floud (Package)** | 从整包的默认入口启动 Notes |
-| **Floud Notes (Package)** | Notes |
-| **Floud Reminders (Package)** | Reminders |
-
-**F5** 构建、部署并附加调试器，**Ctrl+F5** 启动开发包供手动测试，**Ctrl+Shift+B** 只执行生成。三个配置都部署同一个 `Floud.Dev` 包，Notes 和 Reminders 的开始菜单入口均隐藏。Reminders 调试项通过启动参数选择窗口。要验证系统从 Reminders 自身的应用标识激活，请使用正式安装包的 Reminders 入口。移动源码目录后，从新路径打开解决方案并重新部署开发包。
-
-也可以从 `Floud.App` 使用 WinApp CLI 启动开发包。
+在 Visual Studio 中打开 `Floud.slnx`，选择 `x64`，将 **Floud** 设为启动项目后可选择 `Floud Notes (Package)` / `Floud Reminders (Package)` 启动，或直接使用 WinApp CLI：
 
 ```powershell
+# 启动正式数据模式
 winapp run ./src/Floud/Floud.csproj -c Release --arch x64 --devtools off --detach
 winapp run ./src/Floud/Floud.csproj -c Release --arch x64 --devtools off --detach -- --reminders
-```
 
-## 生成并安装 MSIX
-
-在 Visual Studio 中选择 **Release | x64**，右键 **Floud → 打包和发布 → 创建应用程序包 → 旁加载**，选择 `CN=Jordan_QD` 签名证书。也可以在仓库根目录运行：
-
-```powershell
-.\scripts\package-msix.ps1 -Configuration Release -Architecture x64
-```
-
-脚本默认从当前用户证书库选用已有的 `CN=Jordan_QD` 证书。输出在 `artifacts/packages`，文件名结尾为 `_Jordan_QD.msix`。也可用 `-CertPath` 指定其他签名证书，或用 `-Unsigned` 生成供检查的未签名包。 正式包包含 Notes、Reminders、后台宿主和应用运行时。
-
-在已信任这张 `Jordan_QD` 证书的电脑上直接双击签名后的 `.msix` 或 `.msixbundle`。其他电脑首次安装时须信任对应的公钥证书 `.cer`。安装正式包后，分别从开始菜单打开 Notes 和 Reminders 验证两个入口。
-
-## 应用界面预览
-
-从应用仓库启动带隔离示例数据的界面预览。
-
-```powershell
+# 启动隔离示例数据预览模式（适合界面调试与截图）
 winapp run ./src/Floud/Floud.csproj -c Release --arch x64 --devtools off --detach -- --preview
 winapp run ./src/Floud/Floud.csproj -c Release --arch x64 --devtools off --detach -- --reminders --preview
 ```
 
-Notes 预览支持浏览和搜索。打开普通示例或「富文本编辑预览」后，可以直接在正文区输入并格式化，停顿后更改会自动保存到当前预览。“富文本与表格预览”可通过“编辑单元格”试改已有表格。Reminders 预览支持智能列表、搜索、快速添加、完成和详情编辑。预览更改只保留在当前窗口内，重新启动即复原。
+### 打包 MSIX
 
-普通启动会尝试恢复已保存的会话。首次连接时，从 Notes 或 Reminders 打开共享的 **Floud · iCloud** 引导窗口。引导已打开时，再启动任一应用会激活同一个窗口，登录完成后进入首先打开的应用。当前 SDK 一次只能由一个应用连接共享资料。要切换应用，可以关闭已连接的窗口，然后在另一端重试，登录会话会保留。
+```powershell
+pwsh -NoProfile -File ./scripts/package-msix.ps1 -Configuration Release -Architecture x64
+```
 
-- [开发路线图](docs/ROADMAP.md)
+脚本默认使用本地证书库中的签名证书并输出至 `artifacts/packages`，也支持 `-CertPath` 或 `-Unsigned` 参数。
+
+---
+
+## 文档与合规
+
+- [安装教程](docs/INSTALL.md)
+- [隐私政策](PRIVACY.md)
+- [第三方开源声明](THIRD-PARTY-NOTICES.md)
 - [应用架构](docs/ARCHITECTURE.md)
+- [开发路线图](docs/ROADMAP.md)
 - [开发约束](AGENTS.md)
-- [SDK 交付核查与接口需求](docs/SDK-REQUIREMENTS.md)
-- [阶段 4.1 富文本控件调研](docs/PHASE-4.1-EDITOR-RESEARCH.md)
+
+## 开源许可
+
+本项目采用 [GNU General Public License v3.0 (GPL-3.0)](LICENSE) 开源许可协议。底层 iCloud 同步引擎基于 [Skykeep](https://github.com/YashwanthKamireddi/Skykeep)（GPL-3.0）。
