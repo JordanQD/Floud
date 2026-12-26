@@ -64,6 +64,7 @@ public sealed partial class NotesWorkspacePage : Page
         };
         InitializeSidebarFooter();
         ViewModel.Groups.CollectionChanged += (_, _) => SyncNotesListSelection();
+        ViewModel.ListTransitionRequested += (_, _) => MotionHelper.PlayEntrance(NotesList);
         ViewModel.PropertyChanged += ViewModel_PropertyChanged;
         ViewModel.Account.PropertyChanged += Account_PropertyChanged;
         Loaded += Workspace_Loaded;
@@ -192,7 +193,7 @@ public sealed partial class NotesWorkspacePage : Page
                 if (!ViewModel.IsSuppressingListSelection)
                 {
                     LockedPasswordInput.Password = string.Empty;
-                    ActionStatusBar.IsOpen = false;
+                    FloatingToast.Dismiss();
                     ReaderScroll.ChangeView(null, 0, null, true);
                     NativeReaderScroll.ChangeView(null, 0, null, true);
                 }
@@ -844,12 +845,8 @@ public sealed partial class NotesWorkspacePage : Page
         ShowActionStatus(ViewModel.Text("ExportMarkdownSuccess"), InfoBarSeverity.Success);
     }
 
-    private void ShowActionStatus(string message, InfoBarSeverity severity)
-    {
-        ActionStatusBar.Severity = severity;
-        ActionStatusBar.Message = message;
-        ActionStatusBar.IsOpen = true;
-    }
+    private void ShowActionStatus(string message, InfoBarSeverity severity) =>
+        FloatingToast.Show(message, severity);
 
     private ContentDialog CreateDialog(string titleKey, string primaryKey, object content) => new ContentDialog
     {

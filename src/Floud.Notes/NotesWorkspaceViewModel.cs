@@ -98,6 +98,8 @@ public sealed partial class NotesWorkspaceViewModel : ObservableObject
 
     private bool animateNextListTransition;
 
+    public event EventHandler? ListTransitionRequested;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowEmptyList), nameof(ListHeaderCountLabel))]
     public partial ObservableCollection<NoteGroup> Groups { get; private set; } = [];
@@ -446,6 +448,7 @@ public sealed partial class NotesWorkspaceViewModel : ObservableObject
             return;
         SortOrder = order;
         SaveListPreferences();
+        animateNextListTransition = true;
         ReapplyCurrentGroups();
     }
 
@@ -455,6 +458,7 @@ public sealed partial class NotesWorkspaceViewModel : ObservableObject
             return;
         GroupByDate = enabled;
         SaveListPreferences();
+        animateNextListTransition = true;
         ReapplyCurrentGroups();
     }
 
@@ -808,7 +812,8 @@ public sealed partial class NotesWorkspaceViewModel : ObservableObject
             desiredGroups.Add((groupHeader, unpinned.ToList()));
         }
 
-        if (animateNextListTransition)
+        bool playTransition = animateNextListTransition;
+        if (playTransition)
         {
             animateNextListTransition = false;
             Groups = new ObservableCollection<NoteGroup>(desiredGroups.Select(g => new NoteGroup(g.Name, g.Items)));
@@ -821,6 +826,8 @@ public sealed partial class NotesWorkspaceViewModel : ObservableObject
         NoteEntry? nextSelected = Groups.SelectMany(group => group).FirstOrDefault(note => note.Id == selectedId)
             ?? Groups.FirstOrDefault()?.FirstOrDefault();
         SelectedNote = nextSelected;
+        if (playTransition)
+            ListTransitionRequested?.Invoke(this, EventArgs.Empty);
     }
 
     private void SyncGroupsInPlace(List<(string Name, List<NoteEntry> Items)> desiredGroups)

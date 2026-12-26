@@ -1,0 +1,21 @@
+<UserControl
+    x:Class="Floud.UI.Controls.FloudFloatingToast"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    HorizontalAlignment="Center"
+    VerticalAlignment="Bottom"
+    IsHitTestVisible="False"
+    Visibility="Collapsed">
+    <Grid
+        x:Name="ToastHost"
+        MinWidth="300"
+        MaxWidth="540"
+        IsHitTestVisible="True">
+        <InfoBar
+            x:Name="ToastBar"
+            IsClosable="True"
+            IsOpen="False"
+            Closing="ToastBar_Closing"
+            Closed="ToastBar_Closed" />
+    </Grid>
+</UserControl>

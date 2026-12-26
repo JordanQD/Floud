@@ -15,10 +15,14 @@ public sealed partial class RemindersWorkspacePage
     private async Task ShowDetailsDialogAsync(ReminderEntry entry)
     {
         await ViewModel.OpenDetailsAsync(entry, openPane: false);
-        var editor = new ReminderDetailPaneControl { ShowChrome = false, MaxHeight = 500 };
+        double scrollMaxHeight = ActualHeight > 0 ? Math.Clamp(ActualHeight - 230, 260, 560) : 480;
+        var editor = new ReminderDetailPaneControl { ShowChrome = false, DialogScrollMaxHeight = scrollMaxHeight };
         editor.Bind(ViewModel);
 
         var dialog = Dialog("Details", "Save", editor);
+        dialog.Title = new TextBlock { Text = ViewModel.Text("Details"), Margin = new Thickness(24, 0, 24, 0) };
+        dialog.Padding = new Thickness(0, 24, 0, 0);
+        dialog.Resources["ContentDialogMinWidth"] = 420.0;
         dialog.PrimaryButtonClick += async (_, args) =>
         {
             var deferral = args.GetDeferral();
@@ -35,10 +39,14 @@ public sealed partial class RemindersWorkspacePage
     private async Task ShowNewDraftDialogAsync()
     {
         ViewModel.OpenNewDraft(ViewModel.DraftTitle, openPane: false);
-        var editor = new ReminderDetailPaneControl { ShowChrome = false, MaxHeight = 500 };
+        double scrollMaxHeight = ActualHeight > 0 ? Math.Clamp(ActualHeight - 230, 260, 560) : 480;
+        var editor = new ReminderDetailPaneControl { ShowChrome = false, DialogScrollMaxHeight = scrollMaxHeight };
         editor.Bind(ViewModel);
 
         var dialog = Dialog("NewReminderDetails", "Save", editor);
+        dialog.Title = new TextBlock { Text = ViewModel.Text("NewReminderDetails"), Margin = new Thickness(24, 0, 24, 0) };
+        dialog.Padding = new Thickness(0, 24, 0, 0);
+        dialog.Resources["ContentDialogMinWidth"] = 420.0;
         dialog.Opened += (_, _) => editor.FocusTitle();
         dialog.PrimaryButtonClick += async (_, args) =>
         {

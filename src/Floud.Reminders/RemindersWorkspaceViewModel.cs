@@ -226,7 +226,7 @@ public sealed partial class RemindersWorkspaceViewModel(bool isPreview) : Observ
     public bool HasTransientNotice => TransientNotice.Length > 0;
     public bool HasUndoDelete => UndoDeleteMessage.Length > 0
         && (IsPreview ? lastPreviewDeleted is { Count: > 0 } : !string.IsNullOrEmpty(lastDeleteUndoToken));
-    public bool HasAnyBanner => HasRefusedChanges || HasSmartFilterNotice || HasTransientNotice || HasUndoDelete;
+    public bool HasAnyBanner => HasRefusedChanges || HasSmartFilterNotice;
     public string ActiveListSorting => string.IsNullOrWhiteSpace(ActiveList?.Sorting) ? "manual" : ActiveList.Sorting;
     public string RefusedBannerTitle => Format("RefusedBannerTitle", RefusedChanges.Count);
     public string FirstRefusedSummary => RefusedChanges.Count > 0
@@ -390,6 +390,8 @@ public sealed partial class RemindersWorkspaceViewModel(bool isPreview) : Observ
             return;
 
         bool changed = SelectedId != id;
+        if (changed)
+            CloseDetails();
         SelectedId = id;
         committedScope = ReminderSearchScope.CurrentView;
         SmartFilterNotice = string.Empty;
@@ -404,12 +406,15 @@ public sealed partial class RemindersWorkspaceViewModel(bool isPreview) : Observ
 
         if (IsPreview)
         {
+            if (changed)
+                animateNextListTransition = true;
             RefreshRows();
             return;
         }
 
         if (changed)
         {
+            animateNextListTransition = true;
             reminders.Clear();
             Rows = [];
             GroupedRows = [];
@@ -638,6 +643,7 @@ public sealed partial class RemindersWorkspaceViewModel(bool isPreview) : Observ
         if (string.Equals(ActiveListSorting, sorting, StringComparison.Ordinal))
             return;
 
+        animateNextListTransition = true;
         if (IsPreview)
         {
             int idx = lists.FindIndex(l => l.Id == list.Id);
@@ -1242,6 +1248,11 @@ public sealed partial class RemindersWorkspaceViewModel(bool isPreview) : Observ
         OnPropertyChanged(nameof(IsGroupedView));
         OnPropertyChanged(nameof(IsFlatView));
         OnPropertyChanged(nameof(CanReorderCurrentList));
+        if (animateNextListTransition)
+        {
+            animateNextListTransition = false;
+            ListTransitionRequested?.Invoke(this, EventArgs.Empty);
+        }
     }
 
     private bool MatchesActiveFilters(ReminderEntry item, DateOnly today)
@@ -1401,6 +1412,11 @@ public sealed partial class RemindersWorkspaceViewModel(bool isPreview) : Observ
         SyncRowCollectionInPlace(Rows, flat);
     }
 
+    private bool animateNextListTransition;
+
+    public event EventHandler? GroupedRowsApplied;
+    public event EventHandler? ListTransitionRequested;
+
     private void ApplyGroupedRows(ObservableCollection<ReminderRowGroup> desired)
     {
         if (Rows.Count > 0)
@@ -1409,6 +1425,7 @@ public sealed partial class RemindersWorkspaceViewModel(bool isPreview) : Observ
         if (GroupedRows.Count == 0 && desired.Count > 0)
         {
             GroupedRows = desired;
+            GroupedRowsApplied?.Invoke(this, EventArgs.Empty);
             return;
         }
 
@@ -1447,6 +1464,8 @@ public sealed partial class RemindersWorkspaceViewModel(bool isPreview) : Observ
 
             SyncRowCollectionInPlace(existing, target);
         }
+
+        GroupedRowsApplied?.Invoke(this, EventArgs.Empty);
     }
 
     private static void SyncRowCollectionInPlace(ObservableCollection<ReminderRow> current, IList<ReminderRow> desired)

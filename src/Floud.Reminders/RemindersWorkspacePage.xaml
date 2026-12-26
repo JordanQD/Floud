@@ -19,11 +19,6 @@
     </Page.KeyboardAccelerators>
 
     <Page.Resources>
-        <CollectionViewSource
-            x:Name="GroupedRemindersSource"
-            IsSourceGrouped="True"
-            Source="{x:Bind ViewModel.GroupedRows, Mode=OneWay}" />
-
         <Style x:Key="ReminderListViewItemStyle" TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
             <Setter Property="Margin" Value="0" />
@@ -40,7 +35,7 @@
 
         <DataTemplate x:Key="ReminderRowTemplate" x:DataType="library:ReminderRow">
             <Grid
-                ColumnDefinitions="Auto,*,Auto,Auto,Auto"
+                ColumnDefinitions="Auto,*,Auto,Auto"
                 ColumnSpacing="6"
                 Padding="{x:Bind RowPadding, Mode=OneTime}">
                 <!-- Completion checkbox -->
@@ -194,7 +189,7 @@
                     Glyph="&#xE7C1;"
                     Visibility="{x:Bind local:RemindersWorkspacePage.Show(IsFlagged), Mode=OneTime}" />
 
-                <!-- Subtask expand/collapse chevron (placed to the left of the details button) -->
+                <!-- Subtask expand/collapse chevron -->
                 <Button
                     Grid.Column="3"
                     Width="28"
@@ -208,21 +203,6 @@
                     Visibility="{x:Bind local:RemindersWorkspacePage.Show(HasSubtasks), Mode=OneTime}"
                     Click="ToggleSubtasks_Click">
                     <FontIcon FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Glyph="{x:Bind SubtaskChevronGlyph, Mode=OneTime}" />
-                </Button>
-
-                <!-- Quick details button -->
-                <Button
-                    Grid.Column="4"
-                    Width="28"
-                    Height="28"
-                    Padding="0"
-                    VerticalAlignment="Top"
-                    Margin="0,2,0,0"
-                    Background="Transparent"
-                    BorderThickness="0"
-                    Tag="{x:Bind Id, Mode=OneTime}"
-                    Click="RowDetailsButton_Click">
-                    <FontIcon FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Glyph="&#xE946;" />
                 </Button>
             </Grid>
         </DataTemplate>
@@ -453,16 +433,6 @@
                             Style="{StaticResource FloudPageTitleStyle}"
                             Text="{x:Bind ViewModel.Heading, Mode=OneWay}" />
                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                            <ToggleButton
-                                x:Name="DetailsToggleButton"
-                                AutomationProperties.AutomationId="ToggleDetailsPane"
-                                Width="32"
-                                Height="32"
-                                Padding="0"
-                                IsChecked="{x:Bind ViewModel.IsDetailsToggleChecked, Mode=OneWay}"
-                                Click="DetailsToggleButton_Click">
-                                <FontIcon FontSize="14" Glyph="&#xE946;" />
-                            </ToggleButton>
                             <Button
                                 x:Name="ListActions"
                                 x:Uid="ListActions"
@@ -518,16 +488,17 @@
                         </StackPanel>
                     </Grid>
 
-                    <!-- Non-blocking InfoBars -->
+                    <!-- Non-blocking InfoBars (persistent context banners only; transient notices use FloatingToast) -->
                     <StackPanel
                         Grid.Row="1"
-                        Margin="0,4,0,4"
+                        Margin="0,0,0,8"
                         Spacing="6"
                         Visibility="{x:Bind local:RemindersWorkspacePage.Show(ViewModel.HasAnyBanner), Mode=OneWay}">
                         <InfoBar
                             x:Name="RefusedInfoBar"
                             Severity="Warning"
                             IsClosable="False"
+                            Visibility="{x:Bind local:RemindersWorkspacePage.Show(ViewModel.HasRefusedChanges), Mode=OneWay}"
                             IsOpen="{x:Bind ViewModel.HasRefusedChanges, Mode=OneWay}"
                             Title="{x:Bind ViewModel.RefusedBannerTitle, Mode=OneWay}"
                             Message="{x:Bind ViewModel.FirstRefusedSummary, Mode=OneWay}">
@@ -542,31 +513,9 @@
                         <InfoBar
                             Severity="Informational"
                             IsClosable="False"
+                            Visibility="{x:Bind local:RemindersWorkspacePage.Show(ViewModel.HasSmartFilterNotice), Mode=OneWay}"
                             IsOpen="{x:Bind ViewModel.HasSmartFilterNotice, Mode=OneWay}"
                             Message="{x:Bind ViewModel.SmartFilterNotice, Mode=OneWay}" />
-
-                        <InfoBar
-                            Severity="Success"
-                            IsClosable="True"
-                            IsOpen="{x:Bind ViewModel.HasTransientNotice, Mode=OneWay}"
-                            Message="{x:Bind ViewModel.TransientNotice, Mode=OneWay}"
-                            Closed="TransientNotice_Closed" />
-
-                        <InfoBar
-                            x:Name="UndoDeleteBar"
-                            AutomationProperties.AutomationId="UndoDeleteBar"
-                            Severity="Informational"
-                            IsClosable="True"
-                            IsOpen="{x:Bind ViewModel.HasUndoDelete, Mode=OneWay}"
-                            Message="{x:Bind ViewModel.UndoDeleteMessage, Mode=OneWay}"
-                            Closed="UndoDeleteBar_Closed">
-                            <InfoBar.ActionButton>
-                                <Button
-                                    x:Name="UndoDeleteButton"
-                                    AutomationProperties.AutomationId="UndoDeleteButton"
-                                    Click="UndoDelete_Click" />
-                            </InfoBar.ActionButton>
-                        </InfoBar>
                     </StackPanel>
 
                     <!-- Flat ListView (supports manual drag reorder when applicable) -->
@@ -589,84 +538,18 @@
                         DragItemsCompleted="ReminderList_DragItemsCompleted"
                         ContextRequested="ReminderList_ContextRequested" />
 
-                    <!-- Grouped ListView (Scheduled / All / Sectioned lists) -->
-                    <ListView
+                    <!-- Grouped Reminders (ScrollViewer + StackPanel with native UIElementCollection.Move + Composition Offset ImplicitAnimation) -->
+                    <ScrollViewer
                         x:Name="GroupedReminderList"
                         Grid.Row="2"
                         Margin="-12,0,-12,0"
                         AutomationProperties.AutomationId="GroupedReminderList"
-                        IsItemClickEnabled="True"
-                        SelectionMode="Single"
-                        ItemContainerStyle="{StaticResource ReminderListViewItemStyle}"
-                        ItemTemplate="{StaticResource ReminderRowTemplate}"
-                        ItemsSource="{x:Bind GroupedRemindersSource.View, Mode=OneWay}"
-                        Visibility="{x:Bind local:RemindersWorkspacePage.Show(ViewModel.IsGroupedView), Mode=OneWay}"
-                        ItemClick="ReminderList_ItemClick"
-                        ContextRequested="ReminderList_ContextRequested">
-                        <ListView.GroupStyle>
-                            <GroupStyle HidesIfEmpty="False">
-                                <GroupStyle.HeaderContainerStyle>
-                                    <Style TargetType="ListViewHeaderItem">
-                                        <Setter Property="MinHeight" Value="0" />
-                                        <Setter Property="Margin" Value="0" />
-                                        <Setter Property="Padding" Value="12,0,12,0" />
-                                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                                        <Setter Property="Template">
-                                            <Setter.Value>
-                                                <ControlTemplate TargetType="ListViewHeaderItem">
-                                                    <ContentPresenter
-                                                        Margin="{TemplateBinding Padding}"
-                                                        Content="{TemplateBinding Content}"
-                                                        ContentTemplate="{TemplateBinding ContentTemplate}"
-                                                        HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                                        VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
-                                                </ControlTemplate>
-                                            </Setter.Value>
-                                        </Setter>
-                                    </Style>
-                                </GroupStyle.HeaderContainerStyle>
-                                <GroupStyle.HeaderTemplate>
-                                    <DataTemplate x:DataType="library:ReminderRowGroup">
-                                        <Border
-                                            Margin="0,12,0,4"
-                                            Padding="0,0,0,4"
-                                            BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
-                                            BorderThickness="0,0,0,1">
-                                            <Grid ColumnDefinitions="Auto,*,Auto">
-                                                <Ellipse
-                                                    Width="10"
-                                                    Height="10"
-                                                    Margin="0,0,8,0"
-                                                    VerticalAlignment="Center"
-                                                    Fill="{x:Bind ColorBrush, Mode=OneTime}"
-                                                    Visibility="{x:Bind local:RemindersWorkspacePage.Show(HasColorDot), Mode=OneTime}" />
-                                                <TextBlock
-                                                    Grid.Column="1"
-                                                    VerticalAlignment="Center"
-                                                    FontSize="14"
-                                                    FontWeight="SemiBold"
-                                                    Foreground="{ThemeResource TextFillColorPrimaryBrush}"
-                                                    Text="{x:Bind Title, Mode=OneWay}" />
-                                                <Button
-                                                    Grid.Column="2"
-                                                    Height="24"
-                                                    Padding="6,0"
-                                                    FontSize="12"
-                                                    VerticalAlignment="Center"
-                                                    Background="Transparent"
-                                                    BorderThickness="0"
-                                                    Tag="{x:Bind SectionId, Mode=OneTime}"
-                                                    Visibility="{x:Bind local:RemindersWorkspacePage.Show(CanRenameSection), Mode=OneTime}"
-                                                    Click="SectionActionsButton_Click">
-                                                    <FontIcon FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Glyph="&#xE712;" />
-                                                </Button>
-                                            </Grid>
-                                        </Border>
-                                    </DataTemplate>
-                                </GroupStyle.HeaderTemplate>
-                            </GroupStyle>
-                        </ListView.GroupStyle>
-                    </ListView>
+                        HorizontalScrollBarVisibility="Disabled"
+                        HorizontalScrollMode="Disabled"
+                        VerticalScrollBarVisibility="Auto"
+                        Visibility="{x:Bind local:RemindersWorkspacePage.Show(ViewModel.IsGroupedView), Mode=OneWay}">
+                        <StackPanel x:Name="GroupedReminderPanel" />
+                    </ScrollViewer>
 
                     <!-- Empty state -->
                     <StackPanel
@@ -751,6 +634,8 @@
                                 VerticalAlignment="Center"
                                 AutomationProperties.AutomationId="QuickTitle"
                                 Text="{x:Bind ViewModel.DraftTitle, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                GotFocus="QuickTitle_GotFocus"
+                                TextChanged="QuickTitle_TextChanged"
                                 KeyDown="QuickTitle_KeyDown" />
                             <Button
                                 x:Name="QuickAddDetailsButton"
@@ -788,6 +673,9 @@
                     Visibility="Collapsed" />
                 </Grid>
                 <ui:CloudSettingsView x:Name="SettingsView" Visibility="Collapsed" />
+                <uiControls:FloudFloatingToast
+                    x:Name="FloatingToast"
+                    Margin="24,0,24,68" />
             </Grid>
         </uiControls:FloudSidebarView>
 

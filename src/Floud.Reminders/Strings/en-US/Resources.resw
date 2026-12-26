@@ -346,4 +346,7 @@
   <data name="MoveSectionDown" xml:space="preserve"><value>Move down</value></data>
   <data name="ReorderSections" xml:space="preserve"><value>Reorder sections</value></data>
   <data name="ReorderSectionsHint" xml:space="preserve"><value>Drag to reorder sections in this list</value></data>
+  <data name="UnsavedChangesTitle" xml:space="preserve"><value>Unsaved changes</value></data>
+  <data name="UnsavedChangesMessage" xml:space="preserve"><value>You have unsaved reminder changes. Would you like to save them first?</value></data>
+  <data name="DiscardChanges" xml:space="preserve"><value>Discard</value></data>
 </root>

@@ -14,6 +14,7 @@ public static class DialogExtensions
     /// </summary>
     public static ContentDialog EnableEscapeClose(this ContentDialog dialog)
     {
+        dialog.KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden;
         var esc = new KeyboardAccelerator { Key = VirtualKey.Escape };
         esc.Invoked += (_, args) =>
         {

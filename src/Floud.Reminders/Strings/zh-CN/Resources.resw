@@ -346,4 +346,7 @@
   <data name="MoveSectionDown" xml:space="preserve"><value>下移</value></data>
   <data name="ReorderSections" xml:space="preserve"><value>调整分区顺序</value></data>
   <data name="ReorderSectionsHint" xml:space="preserve"><value>拖动以调整此列表中的分区顺序</value></data>
+  <data name="UnsavedChangesTitle" xml:space="preserve"><value>未保存的更改</value></data>
+  <data name="UnsavedChangesMessage" xml:space="preserve"><value>当前有尚未保存的提醒事项编辑内容，是否先保存？</value></data>
+  <data name="DiscardChanges" xml:space="preserve"><value>不保存</value></data>
 </root>

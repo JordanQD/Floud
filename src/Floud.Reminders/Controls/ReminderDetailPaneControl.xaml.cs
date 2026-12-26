@@ -23,6 +23,8 @@ public sealed partial class ReminderDetailPaneControl : UserControl
     private bool syncingFromVm;
     private bool pushingToVm;
     private int imageRequest;
+    private string? lastDisplayedKey;
+    private bool hasInitializedDisplayState;
 
     public event EventHandler? CloseRequested;
     public event EventHandler<ReminderEntry>? DeleteRequested;
@@ -58,10 +60,20 @@ public sealed partial class ReminderDetailPaneControl : UserControl
             HeaderBorder.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
             FooterBorder.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
             OuterCard.BorderThickness = value ? new Thickness(1) : new Thickness(0);
+            OuterCard.CornerRadius = value ? new CornerRadius(8) : new CornerRadius(0);
             OuterCard.Background = value
                 ? (Brush)Application.Current.Resources["CardBackgroundFillColorSecondaryBrush"]
                 : new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+            EditorContentPanel.Padding = value
+                ? new Thickness(16, 4, 16, 12)
+                : new Thickness(24, 4, 24, 16);
         }
+    }
+
+    public double DialogScrollMaxHeight
+    {
+        get => EditorScroll.MaxHeight;
+        set => EditorScroll.MaxHeight = value;
     }
 
     public void Bind(RemindersWorkspaceViewModel vm)
@@ -76,6 +88,49 @@ public sealed partial class ReminderDetailPaneControl : UserControl
     }
 
     public void FocusTitle() => TitleInput.Focus(FocusState.Programmatic);
+
+    public void SyncDraftTitle(string text)
+    {
+        if (viewModel is not { IsCreatingDraft: true })
+            return;
+        string value = text ?? string.Empty;
+        if (string.Equals(TitleInput.Text, value, StringComparison.Ordinal))
+            return;
+        syncingFromVm = true;
+        try
+        {
+            TitleInput.Text = value;
+            SaveButton.IsEnabled = !viewModel.IsSavingDetails && !string.IsNullOrWhiteSpace(value);
+        }
+        finally { syncingFromVm = false; }
+    }
+
+    public bool HasUnsavedChanges()
+    {
+        if (viewModel is null || !viewModel.HasSelectedReminder)
+            return false;
+
+        if (viewModel.IsCreatingDraft)
+        {
+            return !string.IsNullOrWhiteSpace(TitleInput.Text)
+                || !string.IsNullOrWhiteSpace(NotesInput.Text)
+                || !string.IsNullOrWhiteSpace(UrlInput.Text)
+                || DatePicker.Date.HasValue
+                || FlagToggle.IsOn
+                || PriorityCombo.SelectedIndex > 0
+                || viewModel.EditTags.Count > 0;
+        }
+
+        if (viewModel.SelectedReminder is not { } item)
+            return false;
+
+        DateOnly? uiDate = DatePicker.Date is DateTimeOffset dt ? DateOnly.FromDateTime(dt.DateTime) : null;
+        return !string.Equals(TitleInput.Text.Trim(), item.Title, StringComparison.Ordinal)
+            || !string.Equals(NotesInput.Text.Trim(), item.Notes, StringComparison.Ordinal)
+            || FlagToggle.IsOn != item.IsFlagged
+            || Math.Max(0, PriorityCombo.SelectedIndex) != item.Priority
+            || uiDate != item.Date;
+    }
 
     public async Task<bool> CommitAsync()
     {
@@ -230,9 +285,21 @@ public sealed partial class ReminderDetailPaneControl : UserControl
         try
         {
             bool hasItem = viewModel.HasSelectedReminder;
+            string? currentKey = viewModel.IsCreatingDraft ? "__draft__" : viewModel.SelectedReminder?.Id;
+            bool stateChanged = hasInitializedDisplayState && !string.Equals(lastDisplayedKey, currentKey, StringComparison.Ordinal);
+            lastDisplayedKey = currentKey;
+            hasInitializedDisplayState = true;
+
             HeaderTitleText.Text = viewModel.DetailHeaderTitle;
             EmptySelectionPanel.Visibility = hasItem ? Visibility.Collapsed : Visibility.Visible;
             EditorScroll.Visibility = hasItem ? Visibility.Visible : Visibility.Collapsed;
+            if (stateChanged && ShowChrome)
+            {
+                if (hasItem)
+                    MotionHelper.PlayEntrance(EditorScroll, offsetY: 10f, durationMs: 180);
+                else
+                    MotionHelper.PlayEntrance(EmptySelectionPanel, offsetY: 8f, durationMs: 160);
+            }
             SaveButton.IsEnabled = hasItem && !string.IsNullOrWhiteSpace(viewModel.EditTitle);
             DeleteButton.Visibility = viewModel.CanDeleteSelected ? Visibility.Visible : Visibility.Collapsed;
             DeleteButton.IsEnabled = viewModel.CanDeleteSelected;
@@ -745,7 +812,11 @@ public sealed partial class ReminderDetailPaneControl : UserControl
     private void TitleInput_TextChanged(object sender, TextChangedEventArgs e)
     {
         if (!syncingFromVm && viewModel is not null)
+        {
             SaveButton.IsEnabled = !viewModel.IsSavingDetails && !string.IsNullOrWhiteSpace(TitleInput.Text);
+            if (viewModel.IsCreatingDraft && ShowChrome && !string.Equals(viewModel.DraftTitle, TitleInput.Text, StringComparison.Ordinal))
+                viewModel.DraftTitle = TitleInput.Text;
+        }
     }
 
     private void DatePicker_DateChanged(CalendarDatePicker sender, CalendarDatePickerDateChangedEventArgs args)

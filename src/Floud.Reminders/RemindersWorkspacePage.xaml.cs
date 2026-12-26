@@ -1,8 +1,10 @@
 using System.ComponentModel;
 using System.Globalization;
+using System.Numerics;
 using Floud.Reminders.Library;
 using Floud.UI;
 using Floud.UI.Controls;
+using Microsoft.UI.Composition;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -23,13 +25,20 @@ public sealed partial class RemindersWorkspacePage : Page
     private bool syncingFilterControls;
     private bool isSettingsOpen;
     private bool isTagsExpanded;
+    private sealed record GroupContainer(StackPanel Root, TextBlock TitleText, ListView InnerList);
+
     private readonly HashSet<string> collapsedListGroups = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, GroupContainer> groupContainers = new(StringComparer.Ordinal);
+    private bool? wasWideLayout;
+    private bool promptingUnsavedChanges;
     private float? shellTitleOpacity;
 
     public RemindersWorkspacePage(RemindersWorkspaceViewModel viewModel)
     {
         ViewModel = viewModel;
         viewModel.AttachAccount();
+        viewModel.GroupedRowsApplied += ViewModel_GroupedRowsApplied;
+        viewModel.ListTransitionRequested += ViewModel_ListTransitionRequested;
         InitializeComponent();
         ShellTitleText.Text = ViewModel.Text("AppTitle");
         TitleBarSyncButton.Description = ViewModel.Text("CloudSyncRunning");
@@ -45,6 +54,8 @@ public sealed partial class RemindersWorkspacePage : Page
 
         ViewModel.PropertyChanged += ViewModel_PropertyChanged;
         ViewModel.Account.PropertyChanged += Account_PropertyChanged;
+        ListContentGrid.Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        ListContentGrid.PointerPressed += ListContentGrid_PointerPressed;
         InitializeSidebarFooter();
         ActualThemeChanged += (_, _) =>
         {
@@ -100,7 +111,6 @@ public sealed partial class RemindersWorkspacePage : Page
 
     private void ApplyLocalizedMenuChrome()
     {
-        ToolTipService.SetToolTip(DetailsToggleButton, ViewModel.Text("DetailsPaneTooltip"));
         SortBySubMenu.Text = ViewModel.Text("SortBy");
         SortManualItem.Text = ViewModel.Text("SortByManual");
         SortDueAscItem.Text = ViewModel.Text("SortByDueDateAsc");
@@ -111,7 +121,6 @@ public sealed partial class RemindersWorkspacePage : Page
         SortPriorityAscItem.Text = ViewModel.Text("SortByPriorityAsc");
         SortTitleAscItem.Text = ViewModel.Text("SortByTitleAsc");
         SortTitleDescItem.Text = ViewModel.Text("SortByTitleDesc");
-        UndoDeleteButton.Content = ViewModel.Text("UndoAction");
         NewSectionMenuItem.Text = ViewModel.Text("NewSection");
         ClearCompletedSubMenu.Text = ViewModel.Text("ClearCompleted");
         ClearCompletedAllItem.Text = ViewModel.Text("ClearCompletedAll");
@@ -259,7 +268,7 @@ public sealed partial class RemindersWorkspacePage : Page
         await ViewModel.CommitSearchAsync();
         if (!ListNavigation.IsExpandedDisplayMode)
             ListNavigation.IsPaneOpen = false;
-        (ViewModel.IsGroupedView ? GroupedReminderList : ReminderList).Focus(FocusState.Programmatic);
+        (ViewModel.IsGroupedView ? (Control)GroupedReminderList : ReminderList).Focus(FocusState.Programmatic);
     }
 
     private async void Search_QueryCleared(object? sender, EventArgs args) =>
@@ -286,8 +295,31 @@ public sealed partial class RemindersWorkspacePage : Page
                 SyncListSelection();
                 break;
             case nameof(RemindersWorkspaceViewModel.Rows):
-            case nameof(RemindersWorkspaceViewModel.GroupedRows):
                 DispatcherQueue.TryEnqueue(SyncListSelection);
+                break;
+            case nameof(RemindersWorkspaceViewModel.GroupedRows):
+                SyncGroupedPanel();
+                DispatcherQueue.TryEnqueue(SyncListSelection);
+                break;
+            case nameof(RemindersWorkspaceViewModel.UndoDeleteMessage):
+                if (ViewModel.HasUndoDelete)
+                {
+                    FloatingToast.Show(
+                        ViewModel.UndoDeleteMessage,
+                        InfoBarSeverity.Informational,
+                        actionLabel: ViewModel.Text("UndoAction"),
+                        onAction: () => _ = ViewModel.UndoLastDeleteAsync(),
+                        onDismissed: () => ViewModel.DismissUndoDelete());
+                }
+                break;
+            case nameof(RemindersWorkspaceViewModel.TransientNotice):
+                if (ViewModel.HasTransientNotice)
+                {
+                    FloatingToast.Show(
+                        ViewModel.TransientNotice,
+                        InfoBarSeverity.Success,
+                        onDismissed: () => ViewModel.DismissTransientNotice());
+                }
                 break;
         }
     }
@@ -298,15 +330,24 @@ public sealed partial class RemindersWorkspacePage : Page
         if (ViewModel.IsGroupedView)
         {
             ReminderList.SelectedItem = null;
-            ReminderRow? match = selectedId is null
-                ? null
-                : ViewModel.GroupedRows.SelectMany(g => g).FirstOrDefault(r => r.Id == selectedId);
-            if (!ReferenceEquals(GroupedReminderList.SelectedItem, match))
-                GroupedReminderList.SelectedItem = match;
+            foreach (var group in ViewModel.GroupedRows)
+            {
+                if (!groupContainers.TryGetValue(group.Key, out var container))
+                    continue;
+                ReminderRow? match = selectedId is null
+                    ? null
+                    : group.FirstOrDefault(r => r.Id == selectedId);
+                if (!ReferenceEquals(container.InnerList.SelectedItem, match))
+                    container.InnerList.SelectedItem = match;
+            }
         }
         else
         {
-            GroupedReminderList.SelectedItem = null;
+            foreach (var container in groupContainers.Values)
+            {
+                if (container.InnerList.SelectedItem is not null)
+                    container.InnerList.SelectedItem = null;
+            }
             ReminderRow? match = selectedId is null
                 ? null
                 : ViewModel.Rows.FirstOrDefault(r => r.Id == selectedId);
@@ -315,22 +356,230 @@ public sealed partial class RemindersWorkspacePage : Page
         }
     }
 
+    private void ViewModel_GroupedRowsApplied(object? sender, EventArgs args)
+    {
+        SyncGroupedPanel();
+        SyncListSelection();
+    }
+
+    private void ViewModel_ListTransitionRequested(object? sender, EventArgs args)
+    {
+        UIElement target = ViewModel.IsGroupedView ? GroupedReminderList : ReminderList;
+        MotionHelper.PlayEntrance(target);
+    }
+
+    private void SyncGroupedPanel()
+    {
+        var groups = ViewModel.GroupedRows;
+        if (groups.Count == 0)
+        {
+            if (GroupedReminderPanel.Children.Count > 0)
+                GroupedReminderPanel.Children.Clear();
+            groupContainers.Clear();
+            return;
+        }
+
+        var activeKeys = groups.Select(g => g.Key).ToHashSet(StringComparer.Ordinal);
+        foreach (string staleKey in groupContainers.Keys.Where(k => !activeKeys.Contains(k)).ToList())
+        {
+            GroupedReminderPanel.Children.Remove(groupContainers[staleKey].Root);
+            groupContainers.Remove(staleKey);
+        }
+
+        for (int i = 0; i < groups.Count; i++)
+        {
+            ReminderRowGroup group = groups[i];
+            if (groupContainers.TryGetValue(group.Key, out var existing))
+            {
+                if (!string.Equals(existing.TitleText.Text, group.Title, StringComparison.Ordinal))
+                    existing.TitleText.Text = group.Title;
+                if (!ReferenceEquals(existing.InnerList.ItemsSource, group))
+                    existing.InnerList.ItemsSource = group;
+
+                int currentIdx = GroupedReminderPanel.Children.IndexOf(existing.Root);
+                if (currentIdx >= 0 && currentIdx != i)
+                    GroupedReminderPanel.Children.Move((uint)currentIdx, (uint)i);
+            }
+            else
+            {
+                var created = CreateGroupContainer(group);
+                groupContainers[group.Key] = created;
+                GroupedReminderPanel.Children.Insert(i, created.Root);
+            }
+        }
+    }
+
+    private GroupContainer CreateGroupContainer(ReminderRowGroup group)
+    {
+        var headerBorder = (Border)Microsoft.UI.Xaml.Markup.XamlReader.Load("""
+            <Border xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    Margin="12,12,12,4"
+                    Padding="0,0,0,4"
+                    BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                    BorderThickness="0,0,0,1">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                    <Ellipse Width="10" Height="10" Margin="0,0,8,0" VerticalAlignment="Center" Visibility="Collapsed" />
+                    <TextBlock Grid.Column="1" VerticalAlignment="Center" FontSize="14" FontWeight="SemiBold"
+                               Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                    <Button Grid.Column="2" Height="24" Padding="6,0" FontSize="12" VerticalAlignment="Center"
+                            Background="Transparent" BorderThickness="0" Visibility="Collapsed">
+                        <FontIcon FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Glyph="&#xE712;" />
+                    </Button>
+                </Grid>
+            </Border>
+            """);
+
+        var headerGrid = (Grid)headerBorder.Child;
+        var dot = (Microsoft.UI.Xaml.Shapes.Ellipse)headerGrid.Children[0];
+        var titleText = (TextBlock)headerGrid.Children[1];
+        var actionsBtn = (Button)headerGrid.Children[2];
+
+        if (group.HasColorDot)
+        {
+            dot.Fill = group.ColorBrush;
+            dot.Visibility = Visibility.Visible;
+        }
+        titleText.Text = group.Title;
+        if (group.CanRenameSection)
+        {
+            actionsBtn.Tag = group.SectionId;
+            actionsBtn.Visibility = Visibility.Visible;
+            actionsBtn.Click += SectionActionsButton_Click;
+        }
+
+        var innerList = new ListView
+        {
+            IsItemClickEnabled = true,
+            SelectionMode = ListViewSelectionMode.Single,
+            ItemContainerStyle = (Style)Resources["ReminderListViewItemStyle"],
+            ItemTemplate = (DataTemplate)Resources["ReminderRowTemplate"],
+            ItemsSource = group,
+            ItemContainerTransitions = [],
+        };
+        ScrollViewer.SetVerticalScrollMode(innerList, ScrollMode.Disabled);
+        ScrollViewer.SetVerticalScrollBarVisibility(innerList, ScrollBarVisibility.Disabled);
+        ScrollViewer.SetHorizontalScrollMode(innerList, ScrollMode.Disabled);
+        ScrollViewer.SetHorizontalScrollBarVisibility(innerList, ScrollBarVisibility.Disabled);
+        innerList.ItemClick += ReminderList_ItemClick;
+        innerList.ContextRequested += ReminderList_ContextRequested;
+
+        var root = new StackPanel { Tag = group.Key };
+        root.Children.Add(headerBorder);
+        root.Children.Add(innerList);
+        root.Loaded += GroupRoot_Loaded;
+        return new GroupContainer(root, titleText, innerList);
+    }
+
+    private void GroupRoot_Loaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement element)
+            return;
+        element.Loaded -= GroupRoot_Loaded;
+
+        // Attach Composition Offset ImplicitAnimation after first layout pass so initial load doesn't fly in,
+        // while subsequent moves / removals / expansions animate smoothly at 60fps.
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            Visual visual = ElementCompositionPreview.GetElementVisual(element);
+            Compositor compositor = visual.Compositor;
+
+            Vector3KeyFrameAnimation offsetAnim = compositor.CreateVector3KeyFrameAnimation();
+            offsetAnim.Target = "Offset";
+            offsetAnim.Duration = TimeSpan.FromMilliseconds(260);
+            CubicBezierEasingFunction ease = compositor.CreateCubicBezierEasingFunction(
+                new Vector2(0.1f, 0.9f),
+                new Vector2(0.2f, 1.0f));
+            offsetAnim.InsertExpressionKeyFrame(1.0f, "this.FinalValue", ease);
+
+            ImplicitAnimationCollection implicitAnims = compositor.CreateImplicitAnimationCollection();
+            implicitAnims["Offset"] = offsetAnim;
+            visual.ImplicitAnimations = implicitAnims;
+        });
+    }
+
     private void UpdateInspectorLayout()
     {
         bool wide = ActualWidth >= InspectorInlineMinWidth || ActualWidth <= 0;
-        bool showInline = ViewModel.IsInspectorOpen && wide;
-        DetailsHostColumn.Width = showInline ? new GridLength(348) : new GridLength(0);
-        DetailPane.Visibility = showInline ? Visibility.Visible : Visibility.Collapsed;
+        bool shrunkFromWide = wasWideLayout == true && !wide;
+        wasWideLayout = wide;
 
-        double listAvailableWidth = ActualWidth > 0
-            ? ActualWidth - (ListNavigation.IsPaneOpen && ListNavigation.IsExpandedDisplayMode ? 242 : 0) - (showInline ? 348 : 0)
-            : 1000;
-        ListContentGrid.Padding = listAvailableWidth >= 720
+        DetailsHostColumn.Width = wide ? new GridLength(348) : new GridLength(0);
+        DetailPane.Visibility = wide ? Visibility.Visible : Visibility.Collapsed;
+
+        ListContentGrid.Padding = wide
             ? new Thickness(36, 16, 36, 16)
-            : new Thickness(20, 12, 18, 14);
+            : new Thickness(20, 12, 20, 14);
 
         ShellSubtitleText.Visibility = Show(ActualWidth <= 0 || ActualWidth >= 640);
         ShellTitleHost.Visibility = Show(ActualWidth <= 0 || ActualWidth >= 480);
+
+        if (shrunkFromWide && DetailPane.HasUnsavedChanges() && !promptingUnsavedChanges)
+            _ = PromptUnsavedChangesOnShrinkAsync();
+    }
+
+    private async Task PromptUnsavedChangesOnShrinkAsync()
+    {
+        if (promptingUnsavedChanges || XamlRoot is null)
+            return;
+        promptingUnsavedChanges = true;
+        try
+        {
+            var dialog = new ContentDialog
+            {
+                XamlRoot = XamlRoot,
+                RequestedTheme = ActualTheme,
+                Title = ViewModel.Text("UnsavedChangesTitle"),
+                Content = ViewModel.Text("UnsavedChangesMessage"),
+                PrimaryButtonText = ViewModel.Text("Save"),
+                SecondaryButtonText = ViewModel.Text("DiscardChanges"),
+                CloseButtonText = ViewModel.Text("Cancel"),
+                DefaultButton = ContentDialogButton.Primary,
+            }.EnableEscapeClose();
+
+            var result = await dialog.ShowAsync();
+            if (result == ContentDialogResult.Primary)
+                await DetailPane.CommitAsync();
+            else if (result == ContentDialogResult.Secondary)
+                ViewModel.CloseDetails();
+        }
+        finally
+        {
+            promptingUnsavedChanges = false;
+        }
+    }
+
+    private void QuickTitle_GotFocus(object sender, RoutedEventArgs e)
+    {
+        if (!ViewModel.CanQuickAdd || !ViewModel.Account.CanAct)
+            return;
+        if (ActualWidth >= InspectorInlineMinWidth && !ViewModel.IsCreatingDraft)
+            ViewModel.OpenNewDraft(QuickTitle.Text, openPane: true);
+    }
+
+    private void QuickTitle_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (ActualWidth < InspectorInlineMinWidth || !ViewModel.CanQuickAdd || !ViewModel.Account.CanAct)
+            return;
+        if (!ViewModel.IsCreatingDraft && !string.IsNullOrEmpty(QuickTitle.Text))
+            ViewModel.OpenNewDraft(QuickTitle.Text, openPane: true);
+        if (ViewModel.IsCreatingDraft)
+            DetailPane.SyncDraftTitle(QuickTitle.Text);
+    }
+
+    private void ListContentGrid_PointerPressed(object sender, PointerRoutedEventArgs e)
+    {
+        if (!ViewModel.HasSelectedReminder)
+            return;
+
+        for (DependencyObject? current = e.OriginalSource as DependencyObject;
+             current is not null && !ReferenceEquals(current, ListContentGrid);
+             current = VisualTreeHelper.GetParent(current))
+        {
+            if (current is ListViewItem or ButtonBase or TextBox or ComboBox or CheckBox)
+                return;
+        }
+
+        ViewModel.CloseDetails();
     }
 
     private void RefreshTargetListCombo()
@@ -637,24 +886,6 @@ public sealed partial class RemindersWorkspacePage : Page
         await ShowNewDraftDialogAsync();
     }
 
-    private void DetailsToggleButton_Click(object sender, RoutedEventArgs e)
-    {
-        if (ViewModel.IsInspectorOpen && !ViewModel.IsCreatingDraft)
-        {
-            ViewModel.CloseDetails();
-        }
-        else if (ViewModel.IsCreatingDraft)
-        {
-            ViewModel.CloseDetails();
-            ViewModel.IsInspectorOpen = true;
-        }
-        else
-        {
-            ViewModel.IsInspectorOpen = true;
-        }
-        DetailsToggleButton.IsChecked = ViewModel.IsDetailsToggleChecked;
-    }
-
     private void ToggleCompleted_Click(object sender, RoutedEventArgs e) => ViewModel.ToggleShowCompleted();
 
     private void ToggleSubtasks_Click(object sender, RoutedEventArgs e)
@@ -681,12 +912,6 @@ public sealed partial class RemindersWorkspacePage : Page
     {
         if (ViewModel.Account.CanAct && args.ClickedItem is ReminderRow row)
             await OpenReminderDetailsAsync(row.Entry);
-    }
-
-    private async void RowDetailsButton_Click(object sender, RoutedEventArgs e)
-    {
-        if (ViewModel.Account.CanAct && sender is Button { Tag: string id } && ViewModel.Find(id) is { } entry)
-            await OpenReminderDetailsAsync(entry);
     }
 
     private async void RowUrl_Click(object sender, RoutedEventArgs e)
@@ -805,12 +1030,6 @@ public sealed partial class RemindersWorkspacePage : Page
         if (!ViewModel.IsPreview && ViewModel.Account.ShowLibrary)
             await SyncChangesDialog.ShowAsync(this, ViewModel.Account);
     }
-
-    private void TransientNotice_Closed(InfoBar sender, InfoBarClosedEventArgs args) => ViewModel.DismissTransientNotice();
-
-    private void UndoDeleteBar_Closed(InfoBar sender, InfoBarClosedEventArgs args) => ViewModel.DismissUndoDelete();
-
-    private async void UndoDelete_Click(object sender, RoutedEventArgs e) => await ViewModel.UndoLastDeleteAsync();
 
     private async void UndoDelete_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {

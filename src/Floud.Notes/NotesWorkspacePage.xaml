@@ -619,12 +619,6 @@
                                     <Button x:Name="ManageRefusedButton" Click="ManageSyncQueue_Click" />
                                 </InfoBar.ActionButton>
                             </InfoBar>
-                            <InfoBar
-                                x:Name="ActionStatusBar"
-                                AutomationProperties.AutomationId="ActionStatusBar"
-                                Severity="Informational"
-                                IsClosable="True"
-                                IsOpen="False" />
                             <InfoBar Severity="Error" IsClosable="False"
                                 IsOpen="{x:Bind ViewModel.HasRichDraftError, Mode=OneWay}"
                                 Message="{x:Bind ViewModel.RichDraftError, Mode=OneWay}">
@@ -637,6 +631,9 @@
                 </Grid>
                 </Grid>
                 <ui:CloudSettingsView x:Name="SettingsView" Visibility="Collapsed" />
+                <uiControls:FloudFloatingToast
+                    x:Name="FloatingToast"
+                    Margin="24,0,24,24" />
             </Grid>
         </uiControls:FloudSidebarView>
 
