@@ -10,7 +10,10 @@ public sealed record HostSettings(
     bool KeepRunningInBackground = true,
     bool RemindersNotificationsEnabled = true,
     string? RemindersAumid = null,
-    string[]? NotesFolderOrder = null);
+    string[]? NotesFolderOrder = null,
+    bool AutoDownloadUpdates = true,
+    bool ShowUpdateNotifications = true,
+    long? LastUpdateCheckUnixSeconds = null);
 
 public static class HostSettingsStore
 {

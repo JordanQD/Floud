@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Globalization;
 using Floud.Core;
 using Floud.Core.Host;
+using Floud.Core.Updating;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media.Imaging;
@@ -29,6 +30,25 @@ public sealed partial class CloudSettingsView : UserControl
     {
         InitializeComponent();
         ActualThemeChanged += (_, _) => RefreshDisabledToggleTheme();
+        Loaded += CloudSettingsView_Loaded;
+        Unloaded += CloudSettingsView_Unloaded;
+    }
+
+    private void CloudSettingsView_Loaded(object sender, RoutedEventArgs e)
+    {
+        AppUpdateService.Shared.StateChanged -= UpdateService_StateChanged;
+        AppUpdateService.Shared.StateChanged += UpdateService_StateChanged;
+        SyncUpdateUi(AppUpdateService.Shared.Current);
+    }
+
+    private void CloudSettingsView_Unloaded(object sender, RoutedEventArgs e)
+    {
+        AppUpdateService.Shared.StateChanged -= UpdateService_StateChanged;
+    }
+
+    private void UpdateService_StateChanged(object? sender, AppUpdateSnapshot snapshot)
+    {
+        DispatcherQueue.TryEnqueue(() => SyncUpdateUi(snapshot));
     }
 
     public void Configure(FrameworkElement root, CloudAccountViewModel accountViewModel, string appDisplayName, bool preview)
@@ -55,6 +75,9 @@ public sealed partial class CloudSettingsView : UserControl
         SyncThemeCombo();
         UpdateSectionVisibility();
         VersionSummaryText.Text = GetUnifiedVersion();
+        UpdateExpander.Header = AppUpdateCoordinator.GetCurrentVersionDisplay();
+        SyncUpdatePreferences(HostSettingsStore.Load());
+        SyncUpdateUi(AppUpdateService.Shared.Current);
 
         if (isPreview)
             return;
@@ -86,6 +109,8 @@ public sealed partial class CloudSettingsView : UserControl
         {
             BackgroundSyncToggle.IsOn = currentHostSettings.KeepRunningInBackground;
             NotificationsToggle.IsOn = currentHostSettings.RemindersNotificationsEnabled;
+            AutoDownloadUpdatesCheck.IsChecked = currentHostSettings.AutoDownloadUpdates;
+            ShowUpdateNotificationsCheck.IsChecked = currentHostSettings.ShowUpdateNotifications;
             SyncStartupCard();
         }
         finally
@@ -158,6 +183,14 @@ public sealed partial class CloudSettingsView : UserControl
         StartupSyncToggle.OffContent = account.Text("CloudToggleOff");
 
         AboutSectionHeader.Text = account.Text("SettingsAboutSection");
+        UpdateExpander.Header = AppUpdateCoordinator.GetCurrentVersionDisplay();
+        ReleaseNotesLink.Content = account.Text("UpdateReleaseNotes");
+        AutoDownloadUpdatesTitle.Text = account.Text("UpdateAutoDownloadTitle");
+        AutoDownloadUpdatesSubtitle.Text = account.Text("UpdateAutoDownloadSubtitle");
+        ShowUpdateNotificationsCheck.Content = account.Text("UpdateShowNotifications");
+        SyncUpdatePreferences(HostSettingsStore.Load());
+        SyncUpdateUi(AppUpdateService.Shared.Current);
+
         AboutExpander.Header = appDisplayName;
         AboutExpander.Description = "© 2026 Floud";
         AboutAppIcon.Source = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(new Uri(
@@ -410,4 +443,142 @@ public sealed partial class CloudSettingsView : UserControl
 
     private async void ReportBugCard_Click(object sender, RoutedEventArgs e) =>
         await Launcher.LaunchUriAsync(new Uri("https://github.com/JordanQD/Floud/issues/new/choose"));
+
+    private void SyncUpdatePreferences(HostSettings settings)
+    {
+        currentHostSettings = settings;
+        syncing = true;
+        try
+        {
+            AutoDownloadUpdatesCheck.IsChecked = settings.AutoDownloadUpdates;
+            ShowUpdateNotificationsCheck.IsChecked = settings.ShowUpdateNotifications;
+        }
+        finally
+        {
+            syncing = false;
+        }
+    }
+
+    private void SyncUpdateUi(AppUpdateSnapshot snapshot)
+    {
+        if (account is null)
+            return;
+
+        if (!string.IsNullOrWhiteSpace(snapshot.Release?.ReleasePageUrl)
+            && Uri.TryCreate(snapshot.Release.ReleasePageUrl, UriKind.Absolute, out Uri? releaseUri))
+        {
+            ReleaseNotesLink.NavigateUri = releaseUri;
+        }
+        else
+        {
+            ReleaseNotesLink.NavigateUri = new Uri("https://github.com/JordanQD/Floud/releases");
+        }
+
+        switch (snapshot.State)
+        {
+            case AppUpdateState.Checking:
+                CheckUpdatesButton.Content = account.Text("UpdateChecking");
+                CheckUpdatesButton.IsEnabled = false;
+                UpdateStatusText.Visibility = Visibility.Collapsed;
+                break;
+
+            case AppUpdateState.UpToDate:
+                CheckUpdatesButton.Content = account.Text("UpdateCheckButton");
+                CheckUpdatesButton.IsEnabled = true;
+                UpdateStatusText.Text = account.Text("UpdateUpToDate");
+                UpdateStatusText.Visibility = Visibility.Visible;
+                break;
+
+            case AppUpdateState.UpdateAvailable:
+                CheckUpdatesButton.Content = account.Text("UpdateDownloadButton");
+                CheckUpdatesButton.IsEnabled = true;
+                UpdateStatusText.Text = string.Format(
+                    CultureInfo.CurrentCulture,
+                    account.Text("UpdateAvailableStatus"),
+                    snapshot.Release?.TagName ?? string.Empty);
+                UpdateStatusText.Visibility = Visibility.Visible;
+                break;
+
+            case AppUpdateState.Downloading:
+                CheckUpdatesButton.Content = string.Format(
+                    CultureInfo.CurrentCulture,
+                    account.Text("UpdateDownloadingProgress"),
+                    (int)Math.Round(snapshot.DownloadProgress));
+                CheckUpdatesButton.IsEnabled = true;
+                UpdateStatusText.Text = account.Text("UpdateClickToCancel");
+                UpdateStatusText.Visibility = Visibility.Visible;
+                break;
+
+            case AppUpdateState.ReadyToInstall:
+                CheckUpdatesButton.Content = account.Text("UpdateInstallNow");
+                CheckUpdatesButton.IsEnabled = true;
+                UpdateStatusText.Text = string.Format(
+                    CultureInfo.CurrentCulture,
+                    account.Text("UpdateReadyStatus"),
+                    snapshot.Release?.TagName ?? string.Empty);
+                UpdateStatusText.Visibility = Visibility.Visible;
+                break;
+
+            case AppUpdateState.Error:
+                CheckUpdatesButton.Content = account.Text("UpdateCheckButton");
+                CheckUpdatesButton.IsEnabled = true;
+                UpdateStatusText.Text = account.Text("UpdateCheckFailed");
+                UpdateStatusText.Visibility = Visibility.Visible;
+                break;
+
+            default:
+                CheckUpdatesButton.Content = account.Text("UpdateCheckButton");
+                CheckUpdatesButton.IsEnabled = true;
+                UpdateStatusText.Visibility = Visibility.Collapsed;
+                break;
+        }
+    }
+
+    private async void CheckUpdatesButton_Click(object sender, RoutedEventArgs e)
+    {
+        AppUpdateSnapshot snapshot = AppUpdateService.Shared.Current;
+        switch (snapshot.State)
+        {
+            case AppUpdateState.Downloading:
+                AppUpdateService.Shared.CancelDownload();
+                return;
+
+            case AppUpdateState.ReadyToInstall when !string.IsNullOrWhiteSpace(snapshot.DownloadedFilePath):
+                bool launched = await AppUpdateCoordinator.LaunchInstallerAsync(snapshot.DownloadedFilePath);
+                if (!launched && !string.IsNullOrWhiteSpace(snapshot.Release?.ReleasePageUrl))
+                    await Launcher.LaunchUriAsync(new Uri(snapshot.Release.ReleasePageUrl));
+                return;
+
+            case AppUpdateState.UpdateAvailable:
+                await AppUpdateService.Shared.DownloadUpdateAsync(AppUpdateCoordinator.GetCurrentVersion());
+                return;
+
+            default:
+                await AppUpdateService.Shared.CheckForUpdatesAsync(
+                    AppUpdateCoordinator.GetCurrentVersion(),
+                    isManual: true,
+                    isMeteredNetwork: AppUpdateCoordinator.IsMeteredNetwork());
+                return;
+        }
+    }
+
+    private async void UpdatePreference_Changed(object sender, RoutedEventArgs e)
+    {
+        if (syncing)
+            return;
+
+        HostSettings updated = currentHostSettings with
+        {
+            AutoDownloadUpdates = AutoDownloadUpdatesCheck.IsChecked == true,
+            ShowUpdateNotifications = ShowUpdateNotificationsCheck.IsChecked == true,
+        };
+        if (isPreview)
+        {
+            currentHostSettings = updated;
+            HostSettingsStore.Save(updated);
+            return;
+        }
+
+        await PersistHostSettingsAsync(updated);
+    }
 }

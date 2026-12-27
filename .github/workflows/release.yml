@@ -126,10 +126,25 @@ jobs:
           name: floud-msix-arm64
           path: release-assets
 
-      - name: Stage installer script
+      - name: Stage installer script and appinstaller manifests
         run: |
           $ErrorActionPreference = 'Stop'
           Copy-Item -LiteralPath './scripts/Install-Floud.ps1' -Destination 'release-assets/Install-Floud.ps1' -Force
+          [xml]$manifest = Get-Content -Raw -LiteralPath ./src/Floud/Package.appxmanifest
+          $ver = $manifest.Package.Identity.Version
+          $tag = if ("${{ github.ref }}".StartsWith('refs/tags/')) { "${{ github.ref_name }}" } else { "v$($ver -replace '\.0$', '')" }
+          pwsh -NoProfile -File ./scripts/New-AppInstaller.ps1 `
+            -MsixPath "release-assets/Floud_${ver}_x64.msix" `
+            -Architecture x64 `
+            -Version $ver `
+            -Tag $tag `
+            -OutputPath 'release-assets/Floud_x64.appinstaller'
+          pwsh -NoProfile -File ./scripts/New-AppInstaller.ps1 `
+            -MsixPath "release-assets/Floud_${ver}_arm64.msix" `
+            -Architecture arm64 `
+            -Version $ver `
+            -Tag $tag `
+            -OutputPath 'release-assets/Floud_arm64.appinstaller'
 
       - name: Create Draft GitHub Release
         env:

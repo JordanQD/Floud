@@ -43,6 +43,12 @@ public sealed partial class RemindersWorkspacePage : Page
         ShellTitleText.Text = ViewModel.Text("AppTitle");
         TitleBarSyncButton.Description = ViewModel.Text("CloudSyncRunning");
         SettingsView.Configure(this, ViewModel.Account, ViewModel.Text("AppTitle"), ViewModel.IsPreview);
+        AppUpdateCoordinator.StartBackgroundUpdateCheck(
+            DispatcherQueue,
+            ViewModel.IsPreview,
+            ViewModel.Account.Text,
+            FloatingToast,
+            () => _ = OpenSettingsAsync());
         UpdateTitleHostSyncInset();
         SetShellTitleFaded(ViewModel.Account.IsSyncing);
 

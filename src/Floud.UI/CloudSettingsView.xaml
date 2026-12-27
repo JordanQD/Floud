@@ -142,6 +142,55 @@
                     x:Name="AboutSectionHeader"
                     Style="{StaticResource SettingsSectionHeaderTextBlockStyle}" />
 
+                <toolkit:SettingsExpander x:Name="UpdateExpander">
+                    <toolkit:SettingsExpander.HeaderIcon>
+                        <FontIcon Glyph="&#xE895;" />
+                    </toolkit:SettingsExpander.HeaderIcon>
+                    <toolkit:SettingsExpander.Description>
+                        <StackPanel Orientation="Horizontal" Spacing="12">
+                            <HyperlinkButton
+                                x:Name="ReleaseNotesLink"
+                                Padding="0"
+                                NavigateUri="https://github.com/JordanQD/Floud/releases" />
+                            <TextBlock
+                                x:Name="UpdateStatusText"
+                                VerticalAlignment="Center"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                Visibility="Collapsed" />
+                        </StackPanel>
+                    </toolkit:SettingsExpander.Description>
+                    <Button
+                        x:Name="CheckUpdatesButton"
+                        AutomationProperties.AutomationId="SettingsCheckUpdates"
+                        Style="{StaticResource AccentButtonStyle}"
+                        Click="CheckUpdatesButton_Click" />
+                    <toolkit:SettingsExpander.Items>
+                        <toolkit:SettingsCard ContentAlignment="Left">
+                            <CheckBox
+                                x:Name="AutoDownloadUpdatesCheck"
+                                AutomationProperties.AutomationId="SettingsAutoDownloadUpdates"
+                                Checked="UpdatePreference_Changed"
+                                Unchecked="UpdatePreference_Changed">
+                                <StackPanel Spacing="2">
+                                    <TextBlock x:Name="AutoDownloadUpdatesTitle" />
+                                    <TextBlock
+                                        x:Name="AutoDownloadUpdatesSubtitle"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        Style="{StaticResource CaptionTextBlockStyle}" />
+                                </StackPanel>
+                            </CheckBox>
+                        </toolkit:SettingsCard>
+                        <toolkit:SettingsCard ContentAlignment="Left">
+                            <CheckBox
+                                x:Name="ShowUpdateNotificationsCheck"
+                                AutomationProperties.AutomationId="SettingsShowUpdateNotifications"
+                                Checked="UpdatePreference_Changed"
+                                Unchecked="UpdatePreference_Changed" />
+                        </toolkit:SettingsCard>
+                    </toolkit:SettingsExpander.Items>
+                </toolkit:SettingsExpander>
+
                 <toolkit:SettingsExpander x:Name="AboutExpander">
                     <toolkit:SettingsExpander.HeaderIcon>
                         <ImageIcon x:Name="AboutAppIcon" Source="ms-appx:///Assets/Notes/AppIcon.ico" />
