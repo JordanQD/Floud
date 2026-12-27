@@ -32,6 +32,15 @@ public static class AppUpdateCoordinator
         return $"v{v.Major}.{v.Minor}.{v.Build}.{v.Revision}";
     }
 
+    public static Uri GetCurrentReleasePageUri()
+    {
+        Version v = GetCurrentVersion();
+        string tag = v.Revision == 0
+            ? $"v{v.Major}.{v.Minor}.{v.Build}"
+            : $"v{v.Major}.{v.Minor}.{v.Build}.{v.Revision}";
+        return new Uri($"https://github.com/JordanQD/Floud/releases/tag/{tag}");
+    }
+
     public static bool IsMeteredNetwork()
     {
         try

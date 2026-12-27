@@ -464,14 +464,18 @@ public sealed partial class CloudSettingsView : UserControl
         if (account is null)
             return;
 
-        if (!string.IsNullOrWhiteSpace(snapshot.Release?.ReleasePageUrl)
+        bool hasNewerRelease = snapshot.State is AppUpdateState.UpdateAvailable
+            or AppUpdateState.Downloading
+            or AppUpdateState.ReadyToInstall;
+        if (hasNewerRelease
+            && !string.IsNullOrWhiteSpace(snapshot.Release?.ReleasePageUrl)
             && Uri.TryCreate(snapshot.Release.ReleasePageUrl, UriKind.Absolute, out Uri? releaseUri))
         {
             ReleaseNotesLink.NavigateUri = releaseUri;
         }
         else
         {
-            ReleaseNotesLink.NavigateUri = new Uri("https://github.com/JordanQD/Floud/releases");
+            ReleaseNotesLink.NavigateUri = AppUpdateCoordinator.GetCurrentReleasePageUri();
         }
 
         switch (snapshot.State)
