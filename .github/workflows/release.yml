@@ -126,15 +126,10 @@ jobs:
           name: floud-msix-arm64
           path: release-assets
 
-      - name: Generate SHA256SUMS.txt
+      - name: Stage installer script
         run: |
           $ErrorActionPreference = 'Stop'
           Copy-Item -LiteralPath './scripts/Install-Floud.ps1' -Destination 'release-assets/Install-Floud.ps1' -Force
-          Get-ChildItem release-assets -Filter '*.msix' | Sort-Object Name | ForEach-Object {
-            $hash = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-            "$hash  $($_.Name)"
-          } | Set-Content -LiteralPath 'release-assets/SHA256SUMS.txt' -Encoding utf8
-          Get-Content -LiteralPath 'release-assets/SHA256SUMS.txt'
 
       - name: Create Draft GitHub Release
         env:
