@@ -230,12 +230,6 @@ public sealed partial class NotesWorkspaceViewModel : ObservableObject
             notes.AddRange(preview.Notes.Select(note => note.IsLocked ? note : note.With(
                 body: note.Body.Length == 0 ? note.Title : note.Title + "\n" + note.Body,
                 cloudSnippet: note.Summary)));
-            if (preview.Folders.FirstOrDefault() is { } previewFolder)
-                notes.Add(new NoteEntry(RichPreviewId, previewFolder.Id, Text("ReaderPreviewTitle"),
-                    Text("ReaderPreviewHeading"), DateTimeOffset.Now, isPinned: true));
-            if (preview.Folders.FirstOrDefault() is { } formatFolder)
-                notes.Add(new NoteEntry(RichFormatPreviewId, formatFolder.Id, Text("RichFormatPreviewTitle"),
-                    Text("ReaderPreviewBold"), DateTimeOffset.Now.AddMinutes(-1), isPinned: true));
             PopulatePreviewTags();
             RefreshNotes();
             IsReady = true;

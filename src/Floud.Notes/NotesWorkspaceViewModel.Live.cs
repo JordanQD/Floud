@@ -444,7 +444,7 @@ public sealed partial class NotesWorkspaceViewModel
                 _ = TryAutoUnlockSelectedNoteAsync(value, request);
             return;
         }
-        if (IsPreview && value?.Id == RichPreviewId)
+        if (IsPreview && value?.Id == TablePreviewNoteId)
             ShowRichPreview(value);
         else if (IsPreview && value is not null)
             ShowEditablePreview(value);
