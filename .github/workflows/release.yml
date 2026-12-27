@@ -14,7 +14,7 @@ on:
       prerelease:
         description: 'Mark the Draft Release as a pre-release'
         required: false
-        default: true
+        default: false
         type: boolean
 
 permissions:
@@ -139,7 +139,7 @@ jobs:
           [xml]$manifest = Get-Content -Raw -LiteralPath ./src/Floud/Package.appxmanifest
           $ver = $manifest.Package.Identity.Version
           $tag = if ("${{ github.ref }}".StartsWith('refs/tags/')) { "${{ github.ref_name }}" } else { "v$($ver -replace '\.0$', '')" }
-          $prereleaseFlag = if ("${{ inputs.prerelease }}" -ne 'false') { '--prerelease' } else { '' }
+          $prereleaseFlag = if ("${{ inputs.prerelease }}" -eq 'true') { '--prerelease' } else { '' }
           $files = (Get-ChildItem release-assets -File | ForEach-Object { $_.FullName })
           $args = @('release', 'create', $tag) + $files + @(
             '--draft',
