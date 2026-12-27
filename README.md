@@ -1,11 +1,5 @@
 <p align="center">
-  <img src="assets/icons/Floud.svg" width="96" height="96" alt="Floud" />
-</p>
-
-<h1 align="center">Floud</h1>
-
-<p align="center">
-  Native WinUI 3 iCloud Notes &amp; Reminders clients for Windows 11, built with Fluent Design.
+  <img src="docs/assets/cover-en.png" alt="Floud — Native iCloud Client for Windows 11" />
 </p>
 
 <p align="center">

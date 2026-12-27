@@ -1,11 +1,5 @@
 <p align="center">
-  <img src="assets/icons/Floud.svg" width="96" height="96" alt="Floud" />
-</p>
-
-<h1 align="center">Floud</h1>
-
-<p align="center">
-  在 Windows 11 上，以原生 Fluent Design 体验使用你的 iCloud 备忘录与提醒事项。
+  <img src="docs/assets/cover-zh.png" alt="Floud — 面向 Windows 11 的原生 iCloud 客户端" />
 </p>
 
 <p align="center">
