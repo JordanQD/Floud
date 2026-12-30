@@ -15,7 +15,7 @@
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(UapAppxPackageBuildMode)' == 'SideloadOnly'">
-    <PackageCertificateThumbprint Condition="'$(PackageCertificateThumbprint)' == '' and '$(PackageCertificateKeyFile)' == ''">F22251E008DFF6CDBC87A826CCB806E2708379AE</PackageCertificateThumbprint>
+    <PackageCertificateThumbprint Condition="'$(PackageCertificateThumbprint)' == '' and '$(PackageCertificateKeyFile)' == ''">85ED171C2C9371C9E8A40B32FF616B3F62F74ACF</PackageCertificateThumbprint>
     <AppxPackageSigningEnabled Condition="'$(AppxPackageSigningEnabled)' == ''">true</AppxPackageSigningEnabled>
     <GenerateTemporaryStoreCertificate>false</GenerateTemporaryStoreCertificate>
   </PropertyGroup>
@@ -40,9 +40,14 @@
     <SelfContained>true</SelfContained>
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(FloudSelfContained)' != 'true'">
+    <SelfContained>false</SelfContained>
+    <WindowsAppSDKSelfContained>false</WindowsAppSDKSelfContained>
+  </PropertyGroup>
   <ItemGroup>
     <Content Include="Assets\*.png" />
     <Content Include="Assets\AppIcon.ico" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\Fonts\*.ttf" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\Notes\*.png" />
     <Content Include="Assets\Notes\AppIcon.ico" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\Reminders\*.png" />
@@ -51,7 +56,9 @@
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools.WinApp" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools.WinUIAnalyzer" PrivateAssets="all" />
-    <PackageReference Include="Microsoft.WindowsAppSDK" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.Foundation" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.Runtime" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" />
     <ProjectReference Include="../Floud.Notes/Floud.Notes.csproj" />
     <ProjectReference Include="../Floud.Reminders/Floud.Reminders.csproj" />
     <ProjectReference Include="../Floud.UI/Floud.UI.csproj" />

@@ -1,12 +1,13 @@
 ﻿<#
 .SYNOPSIS
-    Installs Floud from a local signed MSIX or an official .appinstaller file.
-    Trusts only the pinned public Floud signing certificate.
+    Installs Floud (Lite or Full) from a local signed MSIX or an official .appinstaller file.
+    Trusts only the pinned public Floud signing certificate and installs missing runtimes for Lite.
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File .\Install-Floud.ps1
-    powershell -ExecutionPolicy Bypass -File .\Install-Floud.ps1 -MsixPath .\Floud_0.5.3.0_x64.msix
-    powershell -ExecutionPolicy Bypass -File .\Install-Floud.ps1 -AppInstallerPath .\Floud_x64.appinstaller
     powershell -ExecutionPolicy Bypass -File .\Install-Floud.ps1 -Online
+    powershell -ExecutionPolicy Bypass -File .\Install-Floud.ps1 -Online -Variant Full
+    powershell -ExecutionPolicy Bypass -File .\Install-Floud.ps1 -MsixPath .\Floud_0.5.3.0_x64_Lite.msix
+    powershell -ExecutionPolicy Bypass -File .\Install-Floud.ps1 -AppInstallerPath .\Floud_x64_Lite.appinstaller
 #>
 [CmdletBinding(DefaultParameterSetName = "Auto")]
 param(
@@ -16,6 +17,15 @@ param(
     [string]$AppInstallerPath,
     [Parameter(ParameterSetName = "Online", Mandatory = $true)]
     [switch]$Online,
+    [Parameter(ParameterSetName = "Auto")]
+    [Parameter(ParameterSetName = "Online")]
+    [ValidateSet("Lite", "Full")]
+    [string]$Variant = "Lite",
+    [Parameter(ParameterSetName = "Auto")]
+    [Parameter(ParameterSetName = "MSIX")]
+    [Parameter(ParameterSetName = "AppInstaller")]
+    [Parameter(ParameterSetName = "Online")]
+    [switch]$SkipRuntimeCheck,
     [Parameter(ParameterSetName = "Certificate", Mandatory = $true)]
     [switch]$ImportCertOnly
 )
@@ -25,6 +35,7 @@ $publisher = "CN=Jordan_QD"
 $packageName = "Floud"
 $thumbprint = "85ED171C2C9371C9E8A40B32FF616B3F62F74ACF"
 $releaseBase = "https://github.com/JordanQD/Floud/releases"
+$minWindowsAppRuntimeVersion = [version]"2.7.0.0"
 
 # Public DER certificate only; no private key is included.
 # Keep this certificate and pin in sync with the release signing certificate on rotation.
@@ -76,7 +87,7 @@ function Resolve-InstallFile {
 function Find-LocalInstaller {
     param([string]$Architecture)
     $dirs = @($PSScriptRoot, (Get-Location).Path) | Where-Object { $_ } | Select-Object -Unique
-    # Prefer the local package if both formats are present, avoiding a second download.
+    # Prefer the local MSIX if both formats are present, avoiding a second download.
     foreach ($extension in @("msix", "appinstaller")) {
         foreach ($dir in $dirs) {
             $found = Get-ChildItem -LiteralPath $dir -Filter "Floud*_$Architecture*.$extension" -File -ErrorAction SilentlyContinue |
@@ -122,6 +133,138 @@ function Assert-MsixSigner {
     }
 }
 
+function Test-DotNetDesktopRuntime10 {
+    $candidates = @()
+    $pfDotnet = Join-Path $env:ProgramFiles "dotnet\dotnet.exe"
+    if (Test-Path -LiteralPath $pfDotnet) { $candidates += $pfDotnet }
+    $cmd = Get-Command dotnet -ErrorAction SilentlyContinue
+    if ($cmd -and ($candidates -notcontains $cmd.Source)) { $candidates += $cmd.Source }
+
+    foreach ($exe in $candidates) {
+        try {
+            $output = & $exe --list-runtimes 2>$null
+            if ($LASTEXITCODE -eq 0 -and ($output -match '^Microsoft\.WindowsDesktop\.App\s+10\.')) {
+                return $true
+            }
+        } catch {
+        }
+    }
+    return $false
+}
+
+function Test-WindowsAppRuntime27 {
+    param([string]$Architecture)
+    $expectedArch = if ($Architecture -eq "arm64") { "Arm64" } else { "X64" }
+    $framework = Get-AppxPackage -Name "Microsoft.WindowsAppRuntime.2" -ErrorAction SilentlyContinue |
+        Where-Object { $_.Architecture -eq $expectedArch -and ([version]$_.Version -ge $minWindowsAppRuntimeVersion) }
+    $main = Get-AppxPackage -Name "MicrosoftCorporationII.WinAppRuntime.Main.2" -ErrorAction SilentlyContinue |
+        Where-Object { $_.Architecture -eq $expectedArch -and ([version]$_.Version -ge $minWindowsAppRuntimeVersion) }
+    $singleton = Get-AppxPackage -Name "MicrosoftCorporationII.WinAppRuntime.Singleton" -ErrorAction SilentlyContinue |
+        Where-Object { $_.Architecture -eq $expectedArch }
+    return [bool]($framework -and $main -and $singleton)
+}
+
+function Test-VcRedistRuntime {
+    return (Test-Path -LiteralPath (Join-Path $env:SystemRoot "System32\VCRUNTIME140.dll"))
+}
+
+function Assert-MicrosoftSignedInstaller {
+    param([string]$Path)
+    $sig = Get-AuthenticodeSignature -LiteralPath $Path
+    if (-not $sig.SignerCertificate -or $sig.Status -ne "Valid" -or
+        $sig.SignerCertificate.Subject -notmatch '(^|,\s*)O=Microsoft Corporation(,|$)') {
+        throw "下载的官方运行库安装程序签名校验失败（Status: $($sig.Status), Subject: $($sig.SignerCertificate.Subject)），已中止执行。"
+    }
+}
+
+function Install-RuntimeDependency {
+    param(
+        [string]$PackageId,
+        [string]$DisplayName,
+        [string]$Architecture,
+        [string]$DirectUrl,
+        [string[]]$DirectArgs,
+        [string]$FallbackUrl
+    )
+    $winget = Get-Command winget -ErrorAction SilentlyContinue
+    if ($winget) {
+        Write-Host "正在通过 winget 安装缺失依赖: $DisplayName ($PackageId, $Architecture)..." -ForegroundColor Yellow
+        $args = @(
+            "install", "--id", $PackageId, "--exact",
+            "--source", "winget",
+            "--architecture", $Architecture,
+            "--accept-package-agreements", "--accept-source-agreements",
+            "--disable-interactivity"
+        )
+        & $winget.Source @args
+        if ($LASTEXITCODE -eq 0) {
+            return
+        }
+        Write-Host "winget 安装未成功（退出码: $LASTEXITCODE），将改用微软官方直链安装程序..." -ForegroundColor Yellow
+    } else {
+        Write-Host "系统未安装 winget，正在直接下载微软官方安装程序: $DisplayName..." -ForegroundColor Yellow
+    }
+
+    $tempExe = Join-Path ([IO.Path]::GetTempPath()) ("Floud-Dep-" + [guid]::NewGuid().ToString("N") + ".exe")
+    $prevProgress = $ProgressPreference
+    try {
+        $ProgressPreference = "SilentlyContinue"
+        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+        Invoke-WebRequest -Uri $DirectUrl -OutFile $tempExe -UseBasicParsing
+        Assert-MicrosoftSignedInstaller -Path $tempExe
+        Write-Host "签名校验通过（Microsoft Corporation），正在安装 $DisplayName..." -ForegroundColor Cyan
+        $proc = Start-Process -FilePath $tempExe -ArgumentList $DirectArgs -Wait -PassThru
+        if ($proc.ExitCode -notin @(0, 1638, 3010)) {
+            throw "安装依赖「$DisplayName」失败（退出码: $($proc.ExitCode)）。请手动安装：$FallbackUrl，或改用 -Online -Variant Full。"
+        }
+    } finally {
+        $ProgressPreference = $prevProgress
+        if (Test-Path -LiteralPath $tempExe) {
+            Remove-Item -LiteralPath $tempExe -Force -ErrorAction SilentlyContinue
+        }
+    }
+}
+
+function Ensure-LiteRuntimes {
+    param([string]$Architecture)
+
+    Write-Host "正在检查 Lite 版所需系统运行时 ($Architecture)..." -ForegroundColor Cyan
+
+    if (-not (Test-VcRedistRuntime)) {
+        $vcId = "Microsoft.VCRedist.2015+.$Architecture"
+        Install-RuntimeDependency -PackageId $vcId -DisplayName "Visual C++ v14 运行库 ($Architecture)" -Architecture $Architecture `
+            -DirectUrl "https://aka.ms/vs/17/release/vc_redist.$Architecture.exe" `
+            -DirectArgs @("/install", "/quiet", "/norestart") `
+            -FallbackUrl "https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist"
+    } else {
+        Write-Host "  [OK] Visual C++ v14 运行库已就绪" -ForegroundColor Green
+    }
+
+    if (-not (Test-DotNetDesktopRuntime10)) {
+        Install-RuntimeDependency -PackageId "Microsoft.DotNet.DesktopRuntime.10" -DisplayName ".NET 10 Desktop Runtime ($Architecture)" -Architecture $Architecture `
+            -DirectUrl "https://aka.ms/dotnet/10.0/windowsdesktop-runtime-win-$Architecture.exe" `
+            -DirectArgs @("/install", "/quiet", "/norestart") `
+            -FallbackUrl "https://dotnet.microsoft.com/download/dotnet/10.0"
+        if (-not (Test-DotNetDesktopRuntime10)) {
+            throw "未能检测到已安装的 .NET 10 Desktop Runtime ($Architecture)。请重启终端后重试，或改用 -Online -Variant Full。"
+        }
+    } else {
+        Write-Host "  [OK] .NET 10 Desktop Runtime 已就绪" -ForegroundColor Green
+    }
+
+    if (-not (Test-WindowsAppRuntime27 -Architecture $Architecture)) {
+        Install-RuntimeDependency -PackageId "Microsoft.WindowsAppRuntime.2" -DisplayName "Windows App Runtime 2.7+ ($Architecture)" -Architecture $Architecture `
+            -DirectUrl "https://aka.ms/windowsappsdk/2.7/latest/windowsappruntimeinstall-$Architecture.exe" `
+            -DirectArgs @("--quiet") `
+            -FallbackUrl "https://learn.microsoft.com/windows/apps/windows-app-sdk/downloads"
+        if (-not (Test-WindowsAppRuntime27 -Architecture $Architecture)) {
+            throw "未能检测到已安装的 Windows App Runtime 2.7+ ($Architecture)。请手动安装后重试，或改用 -Online -Variant Full。"
+        }
+    } else {
+        Write-Host "  [OK] Windows App Runtime 2.7+ 已就绪" -ForegroundColor Green
+    }
+}
+
 function Read-OfficialManifestInfo {
     param([string]$Path, [string]$Architecture)
 
@@ -140,15 +283,19 @@ function Read-OfficialManifestInfo {
         throw "不是受支持的 AppInstaller XML 文件。"
     }
     $main = @($root.ChildNodes | Where-Object { $_.LocalName -eq "MainPackage" })
-    $expectedUri = "$releaseBase/latest/download/Floud_$Architecture.appinstaller"
-    if ($main.Count -ne 1 -or $root.GetAttribute("Uri") -cne $expectedUri) {
+    $expectedFullUri = "$releaseBase/latest/download/Floud_$Architecture.appinstaller"
+    $expectedLiteUri = "$releaseBase/latest/download/Floud_${Architecture}_Lite.appinstaller"
+    $manifestUri = $root.GetAttribute("Uri")
+    $isLite = $manifestUri -ceq $expectedLiteUri
+    if ($main.Count -ne 1 -or (-not $isLite -and $manifestUri -cne $expectedFullUri)) {
         throw "AppInstaller 并非 Floud 的官方更新通道。"
     }
     $main = $main[0]
     $version = $main.GetAttribute("Version")
     $uri = $main.GetAttribute("Uri")
+    $variantSuffix = if ($isLite) { "_Lite" } else { "" }
     $assetPattern = '^' + [regex]::Escape("$releaseBase/download/") + '([A-Za-z0-9._-]+)/Floud_' +
-        [regex]::Escape($version) + '_' + [regex]::Escape($Architecture) + '\.msix$'
+        [regex]::Escape($version) + '_' + [regex]::Escape($Architecture) + [regex]::Escape($variantSuffix) + '\.msix$'
     $match = [regex]::Match($uri, $assetPattern)
     if ($version -notmatch '^\d+\.\d+\.\d+\.\d+$' -or
         $root.GetAttribute("Version") -ne $version -or
@@ -158,16 +305,20 @@ function Read-OfficialManifestInfo {
         -not $match.Success -or $match.Groups[1].Value -in @(".", "..")) {
         throw "AppInstaller 的包标识、架构、版本或下载地址不符合 Floud 官方发布格式。"
     }
-    return [pscustomobject]@{ Version = $version; PackageUri = $uri; Tag = $match.Groups[1].Value }
+    return [pscustomobject]@{ Version = $version; PackageUri = $uri; Tag = $match.Groups[1].Value; IsLite = $isLite }
 }
 
 function Get-AppInstallerForInstall {
-    param([string]$LocalPath, [string]$Architecture, [string]$Destination)
-    $asset = "Floud_$Architecture.appinstaller"
+    param([string]$LocalPath, [string]$Architecture, [string]$RequestedVariant, [string]$Destination)
+
+    $variantSuffix = if ($RequestedVariant -eq "Lite") { "_Lite" } else { "" }
+    $asset = "Floud_${Architecture}${variantSuffix}.appinstaller"
     $source = "$releaseBase/latest/download/$asset"
     $expected = $null
     if ($LocalPath) {
         $expected = Read-OfficialManifestInfo -Path $LocalPath -Architecture $Architecture
+        $localSuffix = if ($expected.IsLite) { "_Lite" } else { "" }
+        $asset = "Floud_${Architecture}${localSuffix}.appinstaller"
         $source = "$releaseBase/download/$($expected.Tag)/$asset"
     }
 
@@ -178,7 +329,9 @@ function Get-AppInstallerForInstall {
     if ($expected -and ($actual.Version -ne $expected.Version -or $actual.PackageUri -cne $expected.PackageUri)) {
         throw "本地 AppInstaller 与官方发布内容不一致。请重新下载。"
     }
-    Write-Host "将安装 Floud $($actual.Version) ($Architecture)。" -ForegroundColor Cyan
+    $label = if ($actual.IsLite) { "Lite" } else { "Full" }
+    Write-Host "将安装 Floud $($actual.Version) ($Architecture, $label)。" -ForegroundColor Cyan
+    return $actual
 }
 
 $cert = Get-FloudCertificate
@@ -202,12 +355,19 @@ if ($MsixPath) {
 $isAppInstaller = $Online -or ([IO.Path]::GetExtension([string]$target) -eq ".appinstaller")
 $tempManifest = $null
 try {
+    $isLiteInstall = $false
     if ($isAppInstaller) {
         $tempManifest = Join-Path ([IO.Path]::GetTempPath()) ("Floud-" + [guid]::NewGuid().ToString("N") + ".appinstaller")
-        Get-AppInstallerForInstall -LocalPath $target -Architecture $architecture -Destination $tempManifest
+        $manifestInfo = Get-AppInstallerForInstall -LocalPath $target -Architecture $architecture -RequestedVariant $Variant -Destination $tempManifest
+        $isLiteInstall = $manifestInfo.IsLite
     } else {
         Write-Host "本地安装包: $target" -ForegroundColor Cyan
         Assert-MsixSigner -Path $target
+        $isLiteInstall = [IO.Path]::GetFileNameWithoutExtension($target) -like "*_Lite"
+    }
+
+    if ($isLiteInstall -and -not $SkipRuntimeCheck) {
+        Ensure-LiteRuntimes -Architecture $architecture
     }
 
     Write-Host "签名证书: $publisher ($thumbprint)" -ForegroundColor Gray

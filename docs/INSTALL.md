@@ -1,15 +1,17 @@
 # 安装教程
 
-从 [GitHub Releases](../../releases) 下载最新版安装脚本 `Install-Floud.ps1`。如果希望同时下载安装文件，请根据电脑架构选择以下任意一种：
+从 [GitHub Releases](../../releases) 下载最新版安装脚本 `Install-Floud.ps1`。Floud 同时提供 **Lite 轻量版**（共享系统运行时，体积小、更新快，推荐）与 **Full 离线全量版**（内置 .NET 10 与 Windows App Runtime，离线双击即装）：
 
-| 系统架构 | 本地安装（MSIX） | 联网安装（AppInstaller） |
+| 系统架构 | Lite 轻量版（推荐，需运行时） | Full 离线全量版（自包含） |
 | --- | --- | --- |
-| Intel / AMD x64 | `Floud_*_x64.msix` | `Floud_x64.appinstaller` |
-| ARM64 | `Floud_*_arm64.msix` | `Floud_arm64.appinstaller` |
+| Intel / AMD x64 | `Floud_*_x64_Lite.msix` / `Floud_x64_Lite.appinstaller` | `Floud_*_x64.msix` / `Floud_x64.appinstaller` |
+| ARM64 | `Floud_*_arm64_Lite.msix` / `Floud_arm64_Lite.appinstaller` | `Floud_*_arm64.msix` / `Floud_arm64.appinstaller` |
 
 > 不确定架构？脚本会自动识别。也可以在 **设置 → 系统 → 系统信息** 查看「系统类型」。
 >
-> 首次运行前，请确保已安装 [Visual C++ v14 运行库](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist/)（底层同步引擎依赖 `VCRUNTIME140.dll`）。
+> **Lite** 与 **Full** 共享完全相同的包身份与本地资料库，可随时互相覆盖安装，保留全部登录会话与设置。
+>
+> 首次运行 Full 离线版前，请确保已安装 [Visual C++ v14 运行库](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist/)（使用 `Install-Floud.ps1` 安装 Lite 时会自动检测并补齐缺失运行时）。
 
 ## 方式一：一键脚本安装（推荐）
 
@@ -23,13 +25,23 @@ powershell -ExecutionPolicy Bypass -File .\Install-Floud.ps1
 - **AppInstaller**：联网获取对应的官方发布清单，由 Windows 下载安装并注册系统自动更新。
 - 首次安装会请求管理员权限，将脚本内置、经过指纹核验的公开签名证书导入「本地计算机 → 受信任人」，随后为当前用户完成安装。
 
-如果只下载了脚本，也可以直接联网安装最新版本，无需自行选择架构：
+如果只下载了脚本，也可以直接联网安装最新版本（默认安装 **Lite 轻量版**，自动检测并仅补齐缺失的 `.NET 10 Desktop Runtime`、`Windows App Runtime 2.7+` 与 `VC++ v14` 运行库）：
 
 ```powershell
+# 默认联网安装 Lite 轻量版（推荐）
 powershell -ExecutionPolicy Bypass -File .\Install-Floud.ps1 -Online
+
+# 如需离线自包含的 Full 全量版
+powershell -ExecutionPolicy Bypass -File .\Install-Floud.ps1 -Online -Variant Full
 ```
 
 若同一文件夹存在多个安装文件，可用 `-MsixPath` 或 `-AppInstallerPath` 指定文件。
+
+### 权限说明
+
+- **为什么 MSIX 安装提示会显示「完整信任（runFullTrust）」**：这是所有原生 WinUI 3 桌面应用的 Windows 平台底座要求。Floud Manifest 中**仅声明了 `runFullTrust`**，未请求摄像头、麦克风、位置、通讯录、日历或广域文件访问（`broadFileSystemAccess`）权限。
+- **实际运行边界**：开机自启与后台驻留（`StartupTask`）默认关闭，需您在设置中主动开启；文件附件与 Markdown 导出仅通过系统原生文件选择器按次读写您显式选中的文件。
+- **管理员权限**：MSIX 本体仅安装在当前用户下，无需管理员权限；首次侧载仅导入公开自签名证书到「本地计算机 → 受信任人」时触发一次 UAC。
 
 ---
 

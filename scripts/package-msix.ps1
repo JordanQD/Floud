@@ -24,7 +24,7 @@ if ([string]::IsNullOrWhiteSpace($OutputDir)) {
 $OutputDir = (New-Item -ItemType Directory -Force -Path $OutputDir).FullName
 
 $publisher = "CN=Jordan_QD"
-$thumbprint = "F22251E008DFF6CDBC87A826CCB806E2708379AE"
+$thumbprint = "85ED171C2C9371C9E8A40B32FF616B3F62F74ACF"
 $skipSigning = $Unsigned -or $StoreUpload
 $useSharedCertificate = -not ($skipSigning -or $GenerateCert -or $CertPath)
 if ($useSharedCertificate) {
@@ -46,10 +46,11 @@ if ($useSharedCertificate) {
 $version = $manifest.Package.Identity.Version
 $signatureLabel = if ($useSharedCertificate) { "Jordan_QD" } elseif ($skipSigning) { "unsigned" } else { "custom" }
 $archFileTag = $Architecture.ToLowerInvariant()
+$variantSuffix = if ($SelfContained.IsPresent) { "" } else { "_Lite" }
 $outputMsix = if ($ReleaseFileName) {
-    Join-Path $OutputDir ("Floud_{0}_{1}.msix" -f $version, $archFileTag)
+    Join-Path $OutputDir ("Floud_{0}_{1}{2}.msix" -f $version, $archFileTag, $variantSuffix)
 } else {
-    Join-Path $OutputDir ("Floud_{0}_{1}_{2}_{3}.msix" -f $version, $Configuration, $Architecture, $signatureLabel)
+    Join-Path $OutputDir ("Floud_{0}_{1}_{2}_{3}{4}.msix" -f $version, $Configuration, $Architecture, $signatureLabel, $variantSuffix)
 }
 $buildArgs = @(
     "build", $projectPath, "-c", $Configuration, "--nologo", "-v:minimal",
@@ -105,5 +106,7 @@ if ($useSharedCertificate) {
     Write-Output "Signer: $($signature.SignerCertificate.Subject) (Thumbprint: $($signature.SignerCertificate.Thumbprint), Status: $($signature.Status))"
 }
 
+$sizeMiB = [Math]::Round($package.Length / 1MB, 2)
 Write-Output "Package: $($package.FullName)"
+Write-Output "Size: $sizeMiB MiB ($($package.Length) bytes)"
 Write-Output "SHA256: $((Get-FileHash -LiteralPath $package.FullName -Algorithm SHA256).Hash)"

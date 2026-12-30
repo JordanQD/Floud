@@ -67,9 +67,13 @@ Floud bundles **Floud Notes** and **Floud Reminders** into a single native WinUI
    The script detects your native CPU architecture, trusts only the embedded public `CN=Jordan_QD` signing certificate in **Local Machine → Trusted People** on first install, and installs Floud for the current user. If both file types are present, it prefers the local MSIX.
 3. To install online without downloading a package or manifest first, download only `Install-Floud.ps1` and run:
    ```powershell
+   # Recommended: Lite (~22 MiB, automatically installs missing .NET 10 / Windows App Runtime / VC++ runtimes)
    powershell -ExecutionPolicy Bypass -File .\Install-Floud.ps1 -Online
+
+   # Offline self-contained Full package
+   powershell -ExecutionPolicy Bypass -File .\Install-Floud.ps1 -Online -Variant Full
    ```
-   It fetches the official architecture-specific AppInstaller manifest, downloads the MSIX, and registers Windows automatic updates.
+   It fetches the official architecture-specific AppInstaller manifest, installs any missing shared runtimes for Lite, downloads the MSIX, and registers Windows automatic updates. Lite and Full share the exact same package identity and can upgrade over each other without losing data.
 4. For manual installation with screenshots, see **[docs/INSTALL.md](docs/INSTALL.md)** (Chinese).
 5. **Updating**: Use Windows automatic updates after installing via AppInstaller, check **Settings → About**, or double-click a newer `.msix` to upgrade in place.
 

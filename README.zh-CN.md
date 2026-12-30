@@ -65,10 +65,15 @@ Floud 将 **Floud Notes（备忘录）** 与 **Floud Reminders（提醒事项）
    powershell -ExecutionPolicy Bypass -File .\Install-Floud.ps1
    ```
    脚本会自动识别本机架构，首次安装时仅将内置、经指纹核验的公开 `CN=Jordan_QD` 签名证书导入「本地计算机 → 受信任人」，随后为当前用户完成安装。若同一目录同时存在两种文件，默认优先使用本地 MSIX。
-3. 也可以只下载 `Install-Floud.ps1`，直接联网安装最新版本并开启系统自动更新：
+3. 也可以只下载 `Install-Floud.ps1`，直接联网安装最新版本并开启系统自动更新（默认安装 **Lite 轻量版**，自动检测并仅补齐缺失的 `.NET 10 Desktop Runtime` / `Windows App Runtime 2.7+` / `VC++ v14`）：
    ```powershell
+   # 推荐：联网安装 Lite 轻量版
    powershell -ExecutionPolicy Bypass -File .\Install-Floud.ps1 -Online
+
+   # 如需离线自包含的 Full 全量版
+   powershell -ExecutionPolicy Bypass -File .\Install-Floud.ps1 -Online -Variant Full
    ```
+   Lite 与 Full 共享同一包身份，可随时互相覆盖安装且保留全部登录态与数据。
 4. 如需手动安装图文步骤，请查看 **[安装教程 (docs/INSTALL.md)](docs/INSTALL.md)**。
 5. **更新**：通过 AppInstaller 安装后由 Windows 自动检查更新；也可在应用内 **设置 → 关于** 检查更新，或直接双击新版 `.msix` 覆盖升级。
 
