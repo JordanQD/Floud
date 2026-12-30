@@ -17,6 +17,7 @@ public sealed class NoteEntry : INotifyPropertyChanged
     private bool isLocked;
     private bool isTrashed;
     private bool isDraft;
+    private bool showCreatedDate;
     private string? cloudSnippet;
     private ImageSource? thumbnail;
 
@@ -69,8 +70,23 @@ public sealed class NoteEntry : INotifyPropertyChanged
 
     public string Summary => isLocked ? string.Empty : cloudSnippet ?? ExtractSummary(body, title);
     public string ModifiedDate => modified?.ToLocalTime().ToString("d") ?? string.Empty;
+    public string DisplayDate => (showCreatedDate ? (created ?? modified) : modified)?.ToLocalTime().ToString("d") ?? string.Empty;
     public string ToolbarDate => modified?.ToLocalTime().ToString("yyyy/MM/dd", CultureInfo.InvariantCulture) ?? string.Empty;
     public string ModifiedTimeAndWeekday => modified?.ToLocalTime().ToString($"{CultureInfo.CurrentCulture.DateTimeFormat.ShortTimePattern} ddd") ?? string.Empty;
+
+    public bool ShowCreatedDate
+    {
+        get => showCreatedDate;
+        set
+        {
+            if (showCreatedDate == value)
+                return;
+            string oldDisplayDate = DisplayDate;
+            showCreatedDate = value;
+            if (DisplayDate != oldDisplayDate)
+                Notify(nameof(DisplayDate));
+        }
+    }
 
     public ImageSource? Thumbnail
     {
@@ -124,6 +140,7 @@ public sealed class NoteEntry : INotifyPropertyChanged
     {
         string oldSummary = Summary;
         string oldModifiedDate = ModifiedDate;
+        string oldDisplayDate = DisplayDate;
         string oldToolbarDate = ToolbarDate;
         string oldTimeAndWeekday = ModifiedTimeAndWeekday;
         bool titleChanged = title != source.title;
@@ -140,6 +157,7 @@ public sealed class NoteEntry : INotifyPropertyChanged
         isLocked = source.isLocked;
         isTrashed = source.isTrashed;
         isDraft = source.isDraft;
+        showCreatedDate = source.showCreatedDate;
         cloudSnippet = source.cloudSnippet;
 
         if (titleChanged)
@@ -155,6 +173,8 @@ public sealed class NoteEntry : INotifyPropertyChanged
             Notify(nameof(Summary));
         if (ModifiedDate != oldModifiedDate)
             Notify(nameof(ModifiedDate));
+        if (DisplayDate != oldDisplayDate)
+            Notify(nameof(DisplayDate));
         if (ToolbarDate != oldToolbarDate)
             Notify(nameof(ToolbarDate));
         if (ModifiedTimeAndWeekday != oldTimeAndWeekday)
@@ -166,6 +186,7 @@ public sealed class NoteEntry : INotifyPropertyChanged
         bool titleChanged = title != newTitle;
         string oldSummary = Summary;
         string oldModifiedDate = ModifiedDate;
+        string oldDisplayDate = DisplayDate;
         string oldToolbarDate = ToolbarDate;
         string oldTimeAndWeekday = ModifiedTimeAndWeekday;
 
@@ -180,6 +201,8 @@ public sealed class NoteEntry : INotifyPropertyChanged
             Notify(nameof(Summary));
         if (ModifiedDate != oldModifiedDate)
             Notify(nameof(ModifiedDate));
+        if (DisplayDate != oldDisplayDate)
+            Notify(nameof(DisplayDate));
         if (ToolbarDate != oldToolbarDate)
             Notify(nameof(ToolbarDate));
         if (ModifiedTimeAndWeekday != oldTimeAndWeekday)

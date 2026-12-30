@@ -112,9 +112,10 @@ pwsh -NoProfile -File ./scripts/package-msix.ps1 -GenerateCert
 ### 同步上游新版本标准步骤（例如升级到 `v0.2.1`）
 1. **查明目标上游 Release 的完整 Commit SHA**（来自 `YashwanthKamireddi/Skykeep`）。
 2. **核对并适配扩展补丁**：检查 `eng/skykeep/Apply-{Notes,Reminders,Sync}Extension.ps1` 对应的上游文件（`crates/quince-mobile/src/*`、`crates/quince-icloud/src/*`）是否有上下文冲突或已被上游原生吸收（例如锁定备忘录解密）。
-3. **更新版本号与固定提交**：
+3. **更新版本号、固定提交与 SDK README**：
    - `iCloud-Windows-SDK/.github/workflows/build-windows-sdk.yml`：更新 `UPSTREAM_SHA`、`UPSTREAM_VERSION`、缓存 key、Smoke Test 预期版本、产物名。
-   - `iCloud-Windows-SDK/Directory.Build.props`：同步更新 `SkykeepUpstreamVersion`、`SkykeepUpstreamCommit`、`SkykeepPackageVersion`、`SkykeepExtendedNotesPackageVersion`（如 `0.2.1-win.1`）。
+   - `iCloud-Windows-SDK/Directory.Build.props`：同步更新 `SkykeepUpstreamVersion`、`SkykeepUpstreamCommit`、`SkykeepPackageVersion`、`SkykeepExtendedNotesPackageVersion`（如 `0.5.0-win.1`）。
+   - `iCloud-Windows-SDK/README.md`：**每次同步上游版本时必须同步更新**（包括锁定的上游版本与 SHA、最新 NuGet 包版本、扩展能力变更与分发说明）。
 4. **推送到临时分支并在 GitHub Actions 手动运行 `Build Windows SDK`**：先切出临时分支（如 `upgrade/skykeep-0.2.1`）提交并推送，在 GitHub Actions 中选择该临时分支触发 `Build Windows SDK`，确认全部 Rust 单测与 `Pack-And-Test.ps1` 通过后，再决定是否合入 `main`。
 5. **拉取产物接入 `Floud.App`**：
    - 下载 `skykeep-windows-sdk-nuget-from-native`，将 `Skykeep.Windows.SDK.<ver>.nupkg` 放入 `../iCloud-Windows-SDK/artifacts/nuget/`。

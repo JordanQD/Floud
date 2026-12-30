@@ -637,8 +637,7 @@ public sealed partial class RemindersWorkspaceViewModel
     private static ReminderEntry ToEntry(ReminderItem item)
     {
         var due = item.DueUnixSeconds is long seconds ? DateTimeOffset.FromUnixTimeSeconds(seconds) : (DateTimeOffset?)null;
-        DateOnly? date = due is DateTimeOffset value
-            ? DateOnly.FromDateTime(item.AllDay ? value.UtcDateTime : value.LocalDateTime) : null;
+        DateOnly? date = due is DateTimeOffset value ? DateOnly.FromDateTime(value.LocalDateTime) : null;
         TimeOnly? time = due is DateTimeOffset timed && !item.AllDay ? TimeOnly.FromDateTime(timed.LocalDateTime) : null;
         int priority = item.Priority switch { 1 => 3, 5 => 2, 9 => 1, _ => 0 };
         return new ReminderEntry(
@@ -648,9 +647,9 @@ public sealed partial class RemindersWorkspaceViewModel
             item.TimeZone, item.Repeats);
     }
 
-    private static long? ToDueSeconds(DateOnly? date, TimeOnly? time) => date is not DateOnly day ? null
-        : time is TimeOnly clock ? new DateTimeOffset(day.ToDateTime(clock)).ToUnixTimeSeconds()
-        : new DateTimeOffset(day.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero).ToUnixTimeSeconds();
+    private static long? ToDueSeconds(DateOnly? date, TimeOnly? time) => date is not DateOnly day
+        ? null
+        : new DateTimeOffset(day.ToDateTime(time ?? TimeOnly.MinValue)).ToUnixTimeSeconds();
 
     private string? FormatPlaceAlarm(ReminderPlaceAlarm? place)
     {

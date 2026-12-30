@@ -124,7 +124,7 @@ public sealed partial class ReminderDetailPaneControl : UserControl
         if (viewModel.SelectedReminder is not { } item)
             return false;
 
-        DateOnly? uiDate = DatePicker.Date is DateTimeOffset dt ? DateOnly.FromDateTime(dt.DateTime) : null;
+        DateOnly? uiDate = DatePicker.Date is DateTimeOffset dt ? DateOnly.FromDateTime(dt.LocalDateTime) : null;
         return !string.Equals(TitleInput.Text.Trim(), item.Title, StringComparison.Ordinal)
             || !string.Equals(NotesInput.Text.Trim(), item.Notes, StringComparison.Ordinal)
             || FlagToggle.IsOn != item.IsFlagged
@@ -379,7 +379,7 @@ public sealed partial class ReminderDetailPaneControl : UserControl
         {
             viewModel.EditTitle = TitleInput.Text.Trim();
             viewModel.EditNotes = NotesInput.Text;
-            DateOnly? dueDate = DatePicker.Date is DateTimeOffset dt ? DateOnly.FromDateTime(dt.DateTime) : null;
+            DateOnly? dueDate = DatePicker.Date is DateTimeOffset dt ? DateOnly.FromDateTime(dt.LocalDateTime) : null;
             viewModel.EditDate = dueDate;
             viewModel.EditAllDay = AllDayCheck.IsChecked != false;
             viewModel.EditTime = DueTimePicker.Time;
@@ -398,7 +398,7 @@ public sealed partial class ReminderDetailPaneControl : UserControl
             viewModel.DayFri = weekdayButtons[5].IsChecked == true;
             viewModel.DaySat = weekdayButtons[6].IsChecked == true;
             viewModel.EditRepeatEndDate = dueDate.HasValue && EndRepeatDatePicker.Date is DateTimeOffset endDt
-                ? DateOnly.FromDateTime(endDt.DateTime)
+                ? DateOnly.FromDateTime(endDt.LocalDateTime)
                 : null;
 
             if (ListCombo.SelectedIndex >= 0 && ListCombo.SelectedIndex < viewModel.Lists.Count)

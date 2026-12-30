@@ -343,7 +343,11 @@ public sealed class LocalCloudBackend : IAsyncDisposable
     });
 
     public Task<NoteDocument> CheckNoteItemAsync(NoteDocument original, uint offset, bool isChecked) =>
-        RunAsync(c => c.Notes.SetChecklistItemInCloudAsync(original, offset, isChecked));
+        RunAsync(async c =>
+        {
+            await c.Notes.SetChecklistItemAsync(original, offset, isChecked).ConfigureAwait(false);
+            return await c.Notes.GetNoteAsync(original.Id).ConfigureAwait(false);
+        });
     public Task<bool> RefreshSelectedNoteAsync(string id) =>
         RunAsync(c => c.Notes.RefreshNoteFromCloudAsync(id));
     public Task<NoteTable> NoteTableAsync(string id) => RunAsync(async c =>

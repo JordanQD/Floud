@@ -425,7 +425,7 @@
                                                 Visibility="{x:Bind local:NotesWorkspacePage.Show(IsLocked), Mode=OneTime}" />
                                             <TextBlock Style="{StaticResource CaptionTextBlockStyle}"
                                                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                                Text="{x:Bind ModifiedDate, Mode=OneWay}" />
+                                                Text="{x:Bind DisplayDate, Mode=OneWay}" />
                                         </StackPanel>
                                         <Border
                                             Grid.Column="1"

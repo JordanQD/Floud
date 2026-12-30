@@ -59,10 +59,19 @@ Floud bundles **Floud Notes** and **Floud Reminders** into a single native WinUI
 - **Runtime**: Install the [Microsoft Visual C++ v14 Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist/) before first launch (required by the native sync engine `VCRUNTIME140.dll`)
 
 ### Installation Steps
-1. Download the `.msix` package matching your CPU architecture (`x64` or `arm64`) from [GitHub Releases](https://github.com/JordanQD/Floud/releases).
-2. Because packages are currently signed with a self-signed certificate (`CN=Jordan_QD`), **first-time installation** requires trusting the embedded digital certificate in **Local Machine → Trusted Root Certification Authorities**. Follow the step-by-step guide in **[docs/INSTALL.md](docs/INSTALL.md)** (illustrated in Chinese; right-click `.msix` → Properties → Digital Signatures → Details → View Certificate → Install Certificate → Local Machine → Trusted Root Certification Authorities).
-3. Double-click the `.msix` file to install. Both **Floud Notes** and **Floud Reminders** will appear in your Start menu.
-4. For future updates, simply double-click the new `.msix` to upgrade in place without repeating certificate trust.
+1. Download `Install-Floud.ps1` and either the matching `.msix` (offline installation) or `.appinstaller` (online installation with Windows automatic updates) from [GitHub Releases](https://github.com/JordanQD/Floud/releases). Put both files in the same folder.
+2. Open a terminal in that folder and run:
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File .\Install-Floud.ps1
+   ```
+   The script detects your native CPU architecture, trusts only the embedded public `CN=Jordan_QD` signing certificate in **Local Machine → Trusted People** on first install, and installs Floud for the current user. If both file types are present, it prefers the local MSIX.
+3. To install online without downloading a package or manifest first, download only `Install-Floud.ps1` and run:
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File .\Install-Floud.ps1 -Online
+   ```
+   It fetches the official architecture-specific AppInstaller manifest, downloads the MSIX, and registers Windows automatic updates.
+4. For manual installation with screenshots, see **[docs/INSTALL.md](docs/INSTALL.md)** (Chinese).
+5. **Updating**: Use Windows automatic updates after installing via AppInstaller, check **Settings → About**, or double-click a newer `.msix` to upgrade in place.
 
 ---
 
@@ -76,7 +85,7 @@ Floud bundles **Floud Notes** and **Floud Reminders** into a single native WinUI
 
 ### Restore Vendor NuGet Packages
 `Floud` depends on two self-maintained packages pinned in [Directory.Packages.props](Directory.Packages.props) (feed configured in [NuGet.Config](NuGet.Config)):
-- **`Skykeep.Windows.SDK` (`0.3.0-win.3`)**: Native Windows x64 & ARM64 iCloud engine from [JordanQD/iCloud-Windows-SDK](https://github.com/JordanQD/iCloud-Windows-SDK) Releases.
+- **`Skykeep.Windows.SDK` (`0.5.0-win.2`)**: Native Windows x64 & ARM64 iCloud engine from [JordanQD/iCloud-Windows-SDK](https://github.com/JordanQD/iCloud-Windows-SDK) Releases.
 - **`WinUIRichEditor` (`1.4.2-floud.9`)**: Fork with interactive checklist support from [JordanQD/WinUIRichEditor](https://github.com/JordanQD/WinUIRichEditor) Releases.
 
 Run the restore script before your first build to populate `artifacts/nuget`:

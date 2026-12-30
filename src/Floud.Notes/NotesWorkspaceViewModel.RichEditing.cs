@@ -375,8 +375,10 @@ public sealed partial class NotesWorkspaceViewModel
 
             string expectedBucket = saved.Pinned && SelectedFolder.Kind != FolderKind.Trash
                 ? Text("PinnedNotes")
-                : GroupByDate && SortOrder == NoteSortOrder.ModifiedDescending
-                    ? GetDateBucket(modified, DateTime.Now.Date)
+                : GroupByDate && SortOrder is NoteSortOrder.ModifiedDescending or NoteSortOrder.CreatedDescending
+                    ? GetDateBucket(
+                        SortOrder == NoteSortOrder.CreatedDescending ? (existing.Created ?? modified) : modified,
+                        DateTime.Now.Date)
                     : Text(SelectedFolder.Kind == FolderKind.Trash ? "RecentlyDeleted" : "NotesGroup");
 
             if (existingGroup.Name == expectedBucket)

@@ -108,7 +108,11 @@ public sealed partial class NotesWorkspaceViewModel
         }
     }
 
-    private async void Account_LibraryRefreshed(object? sender, EventArgs args) => await RefreshLiveAsync(silent: IsReady);
+    private async void Account_LibraryRefreshed(object? sender, EventArgs args)
+    {
+        await RefreshLiveAsync(silent: IsReady);
+        await SyncSelectedNoteIfChangedAsync();
+    }
 
     private async void Account_RemoteChangesArrived(object? sender, EventArgs args)
     {
@@ -117,21 +121,7 @@ public sealed partial class NotesWorkspaceViewModel
 
         string? currentId = SelectedNote?.Id;
         await RefreshLiveAsync(currentId, silent: true);
-
-        if (currentId is not null && SelectedNote?.Id == currentId && !HasPendingBody && !IsComposing && !IsDetailLoading
-            && liveDocument is { Locked: false } current && current.Id == currentId)
-        {
-            NoteDocument? latest = await Account.ReadAsync(session => session.NoteAsync(currentId));
-            if (latest is not null && !HasPendingBody && !IsComposing && ReferenceEquals(liveDocument, current)
-                && (latest.Text != current.Text || !latest.Spans.SequenceEqual(current.Spans)))
-            {
-                await ReloadSelectedNoteAsync();
-            }
-            else if (latest is not null && ReferenceEquals(liveDocument, current))
-            {
-                liveDocument = latest;
-            }
-        }
+        await SyncSelectedNoteIfChangedAsync();
     }
 
     private async void Account_BackgroundSyncCompleted(object? sender, EventArgs args)
@@ -147,17 +137,26 @@ public sealed partial class NotesWorkspaceViewModel
             return;
         }
 
-        // Silently sync liveDocument metadata (e.g. updated ModifiedUnixSeconds or server-normalized spans)
-        // so the next save won't hit a stale-base conflict.
-        if (liveDocument is { Locked: false } current && SelectedNote?.Id == current.Id)
-        {
-            NoteDocument? latest = await Account.ReadAsync(session => session.NoteAsync(current.Id));
-            if (latest is not null && !HasPendingBody && !IsComposing && ReferenceEquals(liveDocument, current)
-                && latest.Text == current.Text)
-            {
-                liveDocument = latest;
-            }
-        }
+        await SyncSelectedNoteIfChangedAsync();
+    }
+
+    private async Task SyncSelectedNoteIfChangedAsync()
+    {
+        if (IsPreview || !Account.ShowLibrary || HasPendingBody || IsComposing || IsDetailLoading)
+            return;
+
+        if (liveDocument is not { Locked: false } current || SelectedNote?.Id != current.Id)
+            return;
+
+        NoteDocument? latest = await Account.ReadAsync(session => session.NoteAsync(current.Id));
+        if (latest is null || HasPendingBody || IsComposing
+            || !ReferenceEquals(liveDocument, current) || SelectedNote?.Id != current.Id)
+            return;
+
+        if (latest.Text != current.Text || !latest.Spans.SequenceEqual(current.Spans))
+            await ReloadSelectedNoteAsync();
+        else
+            liveDocument = latest;
     }
 
     private async Task RefreshLiveAsync(string? preferredId = null, bool silent = false)

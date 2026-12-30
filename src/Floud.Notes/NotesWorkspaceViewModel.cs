@@ -778,6 +778,10 @@ public sealed partial class NotesWorkspaceViewModel : ObservableObject
                 .ToArray(),
         };
 
+        bool showCreatedDate = SortOrder == NoteSortOrder.CreatedDescending;
+        foreach (NoteEntry note in sorted)
+            note.ShowCreatedDate = showCreatedDate;
+
         List<(string Name, List<NoteEntry> Items)> desiredGroups = [];
         if (SelectedFolder.Kind != FolderKind.Trash)
         {
