@@ -1,6 +1,6 @@
 # 安装教程
 
-从 [GitHub Releases](../../releases) 下载最新版安装脚本 `Install-Floud.ps1`。Floud 同时提供 **Lite 轻量版**（共享系统运行时，体积小、更新快，推荐）与 **Full 离线全量版**（内置 .NET 10 与 Windows App Runtime，离线双击即装）：
+从 [GitHub Releases](../../releases) 下载最新版一键安装脚本 **`Install-Floud.cmd`**（直接双击即可运行）。Floud 同时提供 **Lite 轻量版**（共享系统运行时，体积小、更新快，推荐）与 **Full 离线全量版**（内置 .NET 10 与 Windows App Runtime，离线双击即装）：
 
 | 系统架构 | Lite 轻量版（推荐，需运行时） | Full 离线全量版（自包含） |
 | --- | --- | --- |
@@ -11,31 +11,25 @@
 >
 > **Lite** 与 **Full** 共享完全相同的包身份与本地资料库，可随时互相覆盖安装，保留全部登录会话与设置。
 >
-> 首次运行 Full 离线版前，请确保已安装 [Visual C++ v14 运行库](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist/)（使用 `Install-Floud.ps1` 安装 Lite 时会自动检测并补齐缺失运行时）。
+> 首次运行 Full 离线版前，请确保已安装 [Visual C++ v14 运行库](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist/)（使用 `Install-Floud.cmd` 安装 Lite 时会自动检测并补齐缺失运行时）。
 
-## 方式一：一键脚本安装（推荐）
+## 方式一：双击一键安装（推荐）
 
-将脚本与对应架构的 MSIX 或 AppInstaller 放在**同一个文件夹**，在该文件夹内右键选择「在终端中打开」，运行：
+只下载 **`Install-Floud.cmd`** 并**直接双击运行**即可（如果浏览器下载后弹出 Windows SmartScreen 提示，点「更多信息 → 仍要运行」）：
 
-```powershell
-powershell -ExecutionPolicy Bypass -File .\Install-Floud.ps1
-```
+- **仅下载了 `Install-Floud.cmd`**：自动识别本机架构，联网补齐缺失的 `.NET 10 Desktop Runtime`、`Windows App Runtime 2.7+` 与 `VC++ v14` 运行库，导入签名证书并安装最新 **Lite 轻量版**（同时配置系统自动更新）。
+- **与 `.msix` / `.appinstaller` 放在同一文件夹**：优先使用本地下载好的安装包，无需重复下载。
+- 首次安装会请求一次管理员权限，将脚本内置、经过指纹核验的公开签名证书导入「本地计算机 → 受信任人」，随后为当前用户完成安装。
 
-- **MSIX**：离线安装。若两种文件同时存在，默认优先使用本地 MSIX。
-- **AppInstaller**：联网获取对应的官方发布清单，由 Windows 下载安装并注册系统自动更新。
-- 首次安装会请求管理员权限，将脚本内置、经过指纹核验的公开签名证书导入「本地计算机 → 受信任人」，随后为当前用户完成安装。
-
-如果只下载了脚本，也可以直接联网安装最新版本（默认安装 **Lite 轻量版**，自动检测并仅补齐缺失的 `.NET 10 Desktop Runtime`、`Windows App Runtime 2.7+` 与 `VC++ v14` 运行库）：
+如需在终端指定离线全量版或指定文件路径：
 
 ```powershell
-# 默认联网安装 Lite 轻量版（推荐）
-powershell -ExecutionPolicy Bypass -File .\Install-Floud.ps1 -Online
+# 联网安装离线自包含的 Full 全量版
+.\Install-Floud.cmd -Online -Variant Full
 
-# 如需离线自包含的 Full 全量版
-powershell -ExecutionPolicy Bypass -File .\Install-Floud.ps1 -Online -Variant Full
+# 指定本地安装包
+.\Install-Floud.cmd -MsixPath .\Floud_0.5.4.0_x64.msix
 ```
-
-若同一文件夹存在多个安装文件，可用 `-MsixPath` 或 `-AppInstallerPath` 指定文件。
 
 ### 权限说明
 

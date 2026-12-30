@@ -131,7 +131,7 @@ jobs:
       - name: Stage installer script and appinstaller manifests
         run: |
           $ErrorActionPreference = 'Stop'
-          Copy-Item -LiteralPath './scripts/Install-Floud.ps1' -Destination 'release-assets/Install-Floud.ps1' -Force
+          Copy-Item -LiteralPath './scripts/Install-Floud.cmd' -Destination 'release-assets/Install-Floud.cmd' -Force
           [xml]$manifest = Get-Content -Raw -LiteralPath ./src/Floud/Package.appxmanifest
           $ver = $manifest.Package.Identity.Version
           $tag = if ("${{ github.ref }}".StartsWith('refs/tags/')) { "${{ github.ref_name }}" } else { "v$($ver -replace '\.0$', '')" }

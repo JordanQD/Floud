@@ -59,23 +59,16 @@ Floud 将 **Floud Notes（备忘录）** 与 **Floud Reminders（提醒事项）
 - **运行库**：首次运行前请确保已安装 [Visual C++ v14 运行库](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist/)（底层原生引擎依赖 `VCRUNTIME140.dll`）
 
 ### 安装步骤
-1. 前往 [GitHub Releases](https://github.com/JordanQD/Floud/releases) 下载 `Install-Floud.ps1`，并按需下载对应架构的 `.msix`（离线安装）或 `.appinstaller`（联网安装并注册系统自动更新），放在同一个文件夹。
-2. 在该文件夹内打开终端运行：
+1. 前往 [GitHub Releases](https://github.com/JordanQD/Floud/releases) 下载 **`Install-Floud.cmd`**，直接**双击运行**即可（浏览器下载后如弹出 SmartScreen 提示，点「更多信息 → 仍要运行」）：
+   - 仅下载 `Install-Floud.cmd`：自动识别本机架构、补齐缺失的 `.NET 10 Desktop Runtime` / `Windows App Runtime 2.7+` / `VC++ v14` 运行库、导入签名证书，并联网安装最新 **Lite 轻量版（~24 MiB）** 且开启系统自动更新；
+   - 与下载好的 `.msix` 或 `.appinstaller` 放在同一目录：优先使用本地文件，不重复下载。
+2. 如需联网安装离线自包含的 **Full 全量版（~81 MiB）**，可在终端运行：
    ```powershell
-   powershell -ExecutionPolicy Bypass -File .\Install-Floud.ps1
-   ```
-   脚本会自动识别本机架构，首次安装时仅将内置、经指纹核验的公开 `CN=Jordan_QD` 签名证书导入「本地计算机 → 受信任人」，随后为当前用户完成安装。若同一目录同时存在两种文件，默认优先使用本地 MSIX。
-3. 也可以只下载 `Install-Floud.ps1`，直接联网安装最新版本并开启系统自动更新（默认安装 **Lite 轻量版**，自动检测并仅补齐缺失的 `.NET 10 Desktop Runtime` / `Windows App Runtime 2.7+` / `VC++ v14`）：
-   ```powershell
-   # 推荐：联网安装 Lite 轻量版
-   powershell -ExecutionPolicy Bypass -File .\Install-Floud.ps1 -Online
-
-   # 如需离线自包含的 Full 全量版
-   powershell -ExecutionPolicy Bypass -File .\Install-Floud.ps1 -Online -Variant Full
+   .\Install-Floud.cmd -Online -Variant Full
    ```
    Lite 与 Full 共享同一包身份，可随时互相覆盖安装且保留全部登录态与数据。
-4. 如需手动安装图文步骤，请查看 **[安装教程 (docs/INSTALL.md)](docs/INSTALL.md)**。
-5. **更新**：通过 AppInstaller 安装后由 Windows 自动检查更新；也可在应用内 **设置 → 关于** 检查更新，或直接双击新版 `.msix` 覆盖升级。
+3. 如需手动安装图文步骤，请查看 **[安装教程 (docs/INSTALL.md)](docs/INSTALL.md)**。
+4. **更新**：通过 AppInstaller 安装后由 Windows 自动检查更新；也可在应用内 **设置 → 关于** 检查更新，或直接双击新版 `.msix` 覆盖升级。
 
 ### 多窗口并行说明
 - Floud 内置共享的本地后台宿主 `Floud.Host`，**Floud Notes 与 Floud Reminders 支持同时打开并共用同一套 iCloud 登录会话**，互不冲突。

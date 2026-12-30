@@ -1,13 +1,37 @@
-﻿<#
+@echo off
+setlocal
+chcp 65001 >nul
+set "FLOUD_CMD_SELF=%~f0"
+set "FLOUD_CMD_DIR=%~dp0"
+set "FLOUD_TMP_PS1=%TEMP%\Floud-Install-%RANDOM%%RANDOM%.ps1"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$c=[IO.File]::ReadAllText($env:FLOUD_CMD_SELF,[Text.UTF8Encoding]::new($false)); $m='# --- '+'FLOUD POWERSHELL PAYLOAD ---'; $i=$c.LastIndexOf($m); if($i -lt 0){exit 1}; [IO.File]::WriteAllText($env:FLOUD_TMP_PS1,$c.Substring($i),[Text.UTF8Encoding]::new($true))"
+if errorlevel 1 (
+  echo 无法解析安装脚本内容，请重新下载 Install-Floud.cmd。
+  pause >nul
+  exit /b 1
+)
+powershell -NoProfile -ExecutionPolicy Bypass -File "%FLOUD_TMP_PS1%" %*
+set "EXIT_CODE=%ERRORLEVEL%"
+del /f /q "%FLOUD_TMP_PS1%" >nul 2>&1
+if /i "%~1"=="-ImportCertOnly" exit /b %EXIT_CODE%
+echo.
+if "%EXIT_CODE%"=="0" (
+  echo 按任意键关闭窗口...
+) else (
+  echo 安装未完成（退出码: %EXIT_CODE%），请查看上方提示。按任意键关闭窗口...
+)
+pause >nul
+exit /b %EXIT_CODE%
+# --- FLOUD POWERSHELL PAYLOAD ---
+<#
 .SYNOPSIS
-    Installs Floud (Lite or Full) from a local signed MSIX or an official .appinstaller file.
-    Trusts only the pinned public Floud signing certificate and installs missing runtimes for Lite.
+    Installs Floud (Lite or Full) from a local signed MSIX / .appinstaller, or online automatically.
+    Double-clicking Install-Floud.cmd works out of the box.
 .EXAMPLE
-    powershell -ExecutionPolicy Bypass -File .\Install-Floud.ps1
-    powershell -ExecutionPolicy Bypass -File .\Install-Floud.ps1 -Online
-    powershell -ExecutionPolicy Bypass -File .\Install-Floud.ps1 -Online -Variant Full
-    powershell -ExecutionPolicy Bypass -File .\Install-Floud.ps1 -MsixPath .\Floud_0.5.3.0_x64_Lite.msix
-    powershell -ExecutionPolicy Bypass -File .\Install-Floud.ps1 -AppInstallerPath .\Floud_x64_Lite.appinstaller
+    Install-Floud.cmd
+    Install-Floud.cmd -Online
+    Install-Floud.cmd -Online -Variant Full
+    Install-Floud.cmd -MsixPath .\Floud_0.5.4.0_x64_Lite.msix
 #>
 [CmdletBinding(DefaultParameterSetName = "Auto")]
 param(
@@ -36,6 +60,9 @@ $packageName = "Floud"
 $thumbprint = "85ED171C2C9371C9E8A40B32FF616B3F62F74ACF"
 $releaseBase = "https://github.com/JordanQD/Floud/releases"
 $minWindowsAppRuntimeVersion = [version]"2.7.0.0"
+
+$selfPath = if ($env:FLOUD_CMD_SELF) { $env:FLOUD_CMD_SELF } else { $PSCommandPath }
+$scriptDir = if ($env:FLOUD_CMD_DIR) { $env:FLOUD_CMD_DIR.TrimEnd('\') } else { $PSScriptRoot }
 
 # Public DER certificate only; no private key is included.
 # Keep this certificate and pin in sync with the release signing certificate on rotation.
@@ -86,7 +113,7 @@ function Resolve-InstallFile {
 
 function Find-LocalInstaller {
     param([string]$Architecture)
-    $dirs = @($PSScriptRoot, (Get-Location).Path) | Where-Object { $_ } | Select-Object -Unique
+    $dirs = @($scriptDir, (Get-Location).Path) | Where-Object { $_ } | Select-Object -Unique
     # Prefer the local MSIX if both formats are present, avoiding a second download.
     foreach ($extension in @("msix", "appinstaller")) {
         foreach ($dir in $dirs) {
@@ -95,7 +122,7 @@ function Find-LocalInstaller {
             if ($found) { return $found[0].FullName }
         }
     }
-    throw "未找到与 $Architecture 匹配的 Floud MSIX 或 AppInstaller。请将下载文件与脚本放在同一目录，或者使用 -Online。"
+    return $null
 }
 
 function Test-CertTrusted {
@@ -323,8 +350,14 @@ function Get-AppInstallerForInstall {
     }
 
     Write-Host "正在获取官方 AppInstaller: $source" -ForegroundColor Cyan
-    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-    Invoke-WebRequest -Uri $source -OutFile $Destination -UseBasicParsing
+    $prevProgress = $ProgressPreference
+    try {
+        $ProgressPreference = "SilentlyContinue"
+        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+        Invoke-WebRequest -Uri $source -OutFile $Destination -UseBasicParsing
+    } finally {
+        $ProgressPreference = $prevProgress
+    }
     $actual = Read-OfficialManifestInfo -Path $Destination -Architecture $Architecture
     if ($expected -and ($actual.Version -ne $expected.Version -or $actual.PackageUri -cne $expected.PackageUri)) {
         throw "本地 AppInstaller 与官方发布内容不一致。请重新下载。"
@@ -350,6 +383,10 @@ if ($MsixPath) {
     $target = Resolve-InstallFile -RequestedPath $AppInstallerPath -Extension ".appinstaller"
 } elseif (-not $Online) {
     $target = Find-LocalInstaller -Architecture $architecture
+    if (-not $target) {
+        Write-Host "当前目录未找到本地安装包，自动切换为联网安装最新 $Variant 版 ($architecture)..." -ForegroundColor Cyan
+        $Online = $true
+    }
 }
 
 $isAppInstaller = $Online -or ([IO.Path]::GetExtension([string]$target) -eq ".appinstaller")
@@ -376,9 +413,7 @@ try {
         if (Test-IsAdministrator) {
             Import-FloudCertificate -Cert $cert
         } else {
-            $shellExe = (Get-Process -Id $PID).Path
-            $argList = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", ('"{0}"' -f $PSCommandPath), "-ImportCertOnly")
-            $proc = Start-Process -FilePath $shellExe -ArgumentList $argList -Verb RunAs -Wait -PassThru
+            $proc = Start-Process -FilePath "cmd.exe" -ArgumentList @("/c", ('""{0}" -ImportCertOnly"' -f $selfPath)) -Verb RunAs -Wait -PassThru
             if ($proc.ExitCode -ne 0) { throw "证书导入失败或被取消（退出码: $($proc.ExitCode)）。" }
         }
         if (-not (Test-CertTrusted)) { throw "导入后未找到受信任的 Floud 证书。" }

@@ -59,23 +59,16 @@ Floud bundles **Floud Notes** and **Floud Reminders** into a single native WinUI
 - **Runtime**: Install the [Microsoft Visual C++ v14 Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist/) before first launch (required by the native sync engine `VCRUNTIME140.dll`)
 
 ### Installation Steps
-1. Download `Install-Floud.ps1` and either the matching `.msix` (offline installation) or `.appinstaller` (online installation with Windows automatic updates) from [GitHub Releases](https://github.com/JordanQD/Floud/releases). Put both files in the same folder.
-2. Open a terminal in that folder and run:
+1. Download **`Install-Floud.cmd`** from [GitHub Releases](https://github.com/JordanQD/Floud/releases) and **double-click** it to install (if SmartScreen appears on first run, click **More info → Run anyway**).
+   - If placed alongside a downloaded `.msix` or `.appinstaller`, it installs the local file first.
+   - If downloaded by itself, it automatically detects your CPU architecture, installs any missing shared runtimes (`.NET 10 Desktop Runtime`, `Windows App Runtime 2.7+`, `VC++ v14`), trusts the pinned public `CN=Jordan_QD` certificate on first install, and installs the latest **Lite** build (~24 MiB) with Windows automatic updates.
+2. To install the offline self-contained **Full** build (~81 MiB) from a terminal:
    ```powershell
-   powershell -ExecutionPolicy Bypass -File .\Install-Floud.ps1
+   .\Install-Floud.cmd -Online -Variant Full
    ```
-   The script detects your native CPU architecture, trusts only the embedded public `CN=Jordan_QD` signing certificate in **Local Machine → Trusted People** on first install, and installs Floud for the current user. If both file types are present, it prefers the local MSIX.
-3. To install online without downloading a package or manifest first, download only `Install-Floud.ps1` and run:
-   ```powershell
-   # Recommended: Lite (~22 MiB, automatically installs missing .NET 10 / Windows App Runtime / VC++ runtimes)
-   powershell -ExecutionPolicy Bypass -File .\Install-Floud.ps1 -Online
-
-   # Offline self-contained Full package
-   powershell -ExecutionPolicy Bypass -File .\Install-Floud.ps1 -Online -Variant Full
-   ```
-   It fetches the official architecture-specific AppInstaller manifest, installs any missing shared runtimes for Lite, downloads the MSIX, and registers Windows automatic updates. Lite and Full share the exact same package identity and can upgrade over each other without losing data.
-4. For manual installation with screenshots, see **[docs/INSTALL.md](docs/INSTALL.md)** (Chinese).
-5. **Updating**: Use Windows automatic updates after installing via AppInstaller, check **Settings → About**, or double-click a newer `.msix` to upgrade in place.
+   Lite and Full share the exact same package identity and can upgrade over each other without losing data.
+3. For manual installation with screenshots, see **[docs/INSTALL.md](docs/INSTALL.md)** (Chinese).
+4. **Updating**: Use Windows automatic updates after installing via AppInstaller, check **Settings → About**, or double-click a newer `.msix` to upgrade in place.
 
 ---
 
